@@ -1,6 +1,15 @@
-export default function Field({ label, id, error, hint, ...inputProps }) {
+import React from "react";
+
+interface FieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
+  label: string;
+  id: string;
+  error?: string;
+  hint?: string;
+}
+
+export default function Field({ label, id, error, hint, ...inputProps }: FieldProps) {
   return (
-    <div className={`field${error ? " has-error" : ""}`}>
+    <div className={`field ${error ? "has-error" : ""}`}>
       <label htmlFor={id}>{label}</label>
       <input
         id={id}

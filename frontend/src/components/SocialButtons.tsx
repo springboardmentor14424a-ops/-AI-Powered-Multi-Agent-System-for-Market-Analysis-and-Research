@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { api } from "../api";
 
 const BASE = import.meta.env.VITE_API_URL ?? "";
 
-const ICONS = {
+const ICONS: Record<string, React.ReactNode> = {
   google: (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.81z" />
@@ -32,26 +32,36 @@ const ICONS = {
   ),
 };
 
-const FALLBACK = [
+interface Provider {
+  id: string;
+  label: string;
+  enabled: boolean;
+}
+
+const FALLBACK: Provider[] = [
   { id: "google", label: "Google", enabled: false },
   { id: "microsoft", label: "Microsoft", enabled: false },
   { id: "apple", label: "Apple", enabled: false },
   { id: "x", label: "X", enabled: false },
 ];
 
-export default function SocialButtons({ verb = "Continue", onNotice }) {
-  const [providers, setProviders] = useState(FALLBACK);
+interface SocialButtonsProps {
+  verb?: string;
+  onNotice?: (msg: string) => void;
+}
+
+export default function SocialButtons({ verb = "Continue", onNotice }: SocialButtonsProps) {
+  const [providers, setProviders] = useState<Provider[]>(FALLBACK);
 
   useEffect(() => {
-    api("/auth/providers").then(setProviders).catch(() => {});
+    api<Provider[]>("/auth/providers").then(setProviders).catch(() => {});
   }, []);
 
-  const click = (p) => {
+  const click = (p: Provider) => {
     if (!p.enabled) {
-      onNotice?.(`${p.label} sign-in isn't set up on this server yet. Add its keys to backend/.env (see the README).`);
+      onNotice?.(`${p.label} sign-in isn't configured on this environment.`);
       return;
     }
-    // A full-page navigation: the provider's login page can't be shown inside a fetch call.
     window.location.href = `${BASE}/api/auth/oauth/${p.id}/login`;
   };
 
@@ -62,7 +72,7 @@ export default function SocialButtons({ verb = "Continue", onNotice }) {
           <button
             key={p.id}
             type="button"
-            className={`btn btn-ghost social-btn${p.enabled ? "" : " is-off"}`}
+            className={`btn btn-ghost social-btn ${p.enabled ? "" : "is-off"}`}
             onClick={() => click(p)}
             aria-label={`${verb} with ${p.label}`}
           >
@@ -71,7 +81,7 @@ export default function SocialButtons({ verb = "Continue", onNotice }) {
           </button>
         ))}
       </div>
-      <div className="divider"><span>or use your email</span></div>
+      <div className="divider"><span>or continue with email</span></div>
     </div>
   );
 }

@@ -112,21 +112,50 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _candidate_symbols(symbol: str) -> list[str]:
+    candidates = [symbol]
+    if symbol.endswith(".BO"):
+        scrip = symbol[:-3]
+        from ..stocks import bse_symbol
+
+        eq = bse_symbol(scrip)
+        if eq:
+            # Yahoo Finance often indexes BSE stocks by ticker or has better liquidity on NSE
+            candidates = [f"{eq}.BO", f"{eq}.NS", symbol]
+    return candidates
+
+
 def fetch_live(symbol: str, need: int) -> pd.DataFrame:
     """Download daily prices from Yahoo Finance via yfinance."""
-    try:
-        import yfinance as yf
+    import yfinance as yf
 
-        start = (datetime.now() - timedelta(days=need)).strftime("%Y-%m-%d")
-        raw = yf.Ticker(symbol).history(
-            start=start, interval="1d", auto_adjust=True, timeout=settings.HTTP_TIMEOUT
-        )
-    except Exception as e:
-        log.warning("Yahoo Finance request failed for %s: %s", symbol, e)  # details for the log only
-        raise DataUnavailable(f"Could not download prices for {symbol} from Yahoo Finance (offline or blocked).") from e
-    if raw is None or raw.empty:
-        raise DataUnavailable(f"Yahoo Finance returned no data for {symbol}")
-    return _clean(raw)
+    candidates = _candidate_symbols(symbol)
+    start = (datetime.now() - timedelta(days=need)).strftime("%Y-%m-%d")
+    best_df = None
+    last_err = None
+
+    for cand in candidates:
+        try:
+            raw = yf.Ticker(cand).history(
+                start=start, interval="1d", auto_adjust=True, timeout=settings.HTTP_TIMEOUT
+            )
+            if raw is not None and not raw.empty:
+                df = _clean(raw)
+                if len(df) >= 60:
+                    return df
+                if best_df is None or len(df) > len(best_df):
+                    best_df = df
+        except Exception as e:
+            last_err = e
+            log.warning("Yahoo Finance request failed for %s: %s", cand, e)
+
+    if best_df is not None and not best_df.empty:
+        return best_df
+
+    if last_err is not None:
+        raise DataUnavailable(f"Could not download prices for {symbol} from Yahoo Finance (offline or blocked).") from last_err
+    raise DataUnavailable(f"Yahoo Finance returned no data for {symbol}")
+
 
 
 def load_nifty50(ticker: str, need: int) -> pd.DataFrame:
@@ -169,9 +198,12 @@ def get_prices(market: str, ticker: str, days: int) -> PriceData:
         _write_cache(symbol, need, df, "Yahoo Finance (yfinance)", stamp)
         return PriceData(df, symbol, "Yahoo Finance (yfinance)", stamp, False, df.attrs.get("cleaning", {}))
     except DataUnavailable as live_error:
-        if market == "NSE":
+        if market in ("NSE", "BSE"):
             try:
-                df = load_nifty50(ticker, need)
+                from ..stocks import bse_symbol
+
+                nifty_ticker = ticker if market == "NSE" else (bse_symbol(ticker) or ticker)
+                df = load_nifty50(nifty_ticker, need)
                 return PriceData(
                     df,
                     symbol,

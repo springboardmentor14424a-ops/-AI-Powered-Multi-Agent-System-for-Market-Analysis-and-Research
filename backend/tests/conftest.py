@@ -42,6 +42,10 @@ def isolated_data(monkeypatch, tmp_path):
     )
     monkeypatch.setattr("app.data.fundamentals.get_fundamentals", lambda market, ticker: helpers.make_fundamentals())
     monkeypatch.setattr("app.data.macro.get_volatility_index", lambda market: helpers.make_vol_index())
+    monkeypatch.setattr("app.data.company._yf_statements", lambda symbol: helpers.make_statements())
+    monkeypatch.setattr("app.data.company._yf_profile", lambda symbol: {
+        "longName": "Test Company", "sector": "Technology", "industry": "Software", "marketCap": 1e11
+    })
     from app.data import sentiment_model
 
     sentiment_model.reset_model_cache()

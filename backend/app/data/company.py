@@ -87,15 +87,37 @@ PROFILE_FIELDS = {
 }
 
 
-def _yf_profile(symbol: str) -> dict:
-    try:
-        import yfinance as yf
+def _candidate_symbols(symbol: str) -> list[str]:
+    candidates = [symbol]
+    if symbol.endswith(".BO"):
+        scrip = symbol[:-3]
+        from ..stocks import bse_symbol
 
-        info = yf.Ticker(symbol).info
-    except Exception as e:
-        log.warning("Yahoo Finance profile request failed for %s: %s", symbol, e)
-        raise DataUnavailable("Could not download the company profile from Yahoo Finance.") from e
+        eq = bse_symbol(scrip)
+        if eq:
+            candidates = [f"{eq}.BO", f"{eq}.NS", symbol]
+    return candidates
+
+
+def _yf_profile(symbol: str) -> dict:
+    import yfinance as yf
+
+    candidates = _candidate_symbols(symbol)
+    info = None
+    last_err = None
+    for cand in candidates:
+        try:
+            cand_info = yf.Ticker(cand).info
+            if cand_info and len(cand_info) >= 5:
+                info = cand_info
+                break
+        except Exception as e:
+            last_err = e
+            log.warning("Yahoo Finance profile request failed for %s: %s", cand, e)
+
     if not info or len(info) < 5:
+        if last_err is not None:
+            raise DataUnavailable("Could not download the company profile from Yahoo Finance.") from last_err
         raise DataUnavailable(f"Yahoo Finance has no profile for {symbol}")
     out = {}
     for key, src in PROFILE_FIELDS.items():
@@ -104,6 +126,7 @@ def _yf_profile(symbol: str) -> dict:
             val = _num(val)
         out[key] = val if val not in ("", None) else None
     return out
+
 
 
 def get_profile(market: str, ticker: str) -> CompanyData:
@@ -171,22 +194,33 @@ def _frame_to_rows(df, wanted) -> tuple[list[str], list[dict]]:
 
 
 def _yf_statements(symbol: str) -> dict:
-    try:
-        import yfinance as yf
+    import yfinance as yf
 
-        t = yf.Ticker(symbol)
-        frames = {"income_statement": (t.income_stmt, _INCOME),
-                  "balance_sheet": (t.balance_sheet, _BALANCE),
-                  "cash_flow": (t.cashflow, _CASH)}
-    except Exception as e:
-        log.warning("Yahoo Finance statements request failed for %s: %s", symbol, e)
-        raise DataUnavailable("Could not download financial statements from Yahoo Finance.") from e
+    candidates = _candidate_symbols(symbol)
     out = {}
-    for key, (df, wanted) in frames.items():
-        periods, rows = _frame_to_rows(df, wanted)
-        if rows:
-            out[key] = {"periods": periods, "rows": rows}
+    last_err = None
+
+    for cand in candidates:
+        try:
+            t = yf.Ticker(cand)
+            frames = {"income_statement": (t.income_stmt, _INCOME),
+                      "balance_sheet": (t.balance_sheet, _BALANCE),
+                      "cash_flow": (t.cashflow, _CASH)}
+            cand_out = {}
+            for key, (df, wanted) in frames.items():
+                periods, rows = _frame_to_rows(df, wanted)
+                if rows:
+                    cand_out[key] = {"periods": periods, "rows": rows}
+            if cand_out:
+                out = cand_out
+                break
+        except Exception as e:
+            last_err = e
+            log.warning("Yahoo Finance statements request failed for %s: %s", cand, e)
+
     if not out:
+        if last_err is not None:
+            raise DataUnavailable("Could not download financial statements from Yahoo Finance.") from last_err
         raise DataUnavailable(f"Yahoo Finance has no financial statements for {symbol}")
     return out
 

@@ -55,3 +55,37 @@ def make_fundamentals(**metrics) -> Fundamentals:
 
 def make_vol_index(name="VIX", latest=15.0, percentile=0.2) -> VolIndex:
     return VolIndex(name, latest, percentile, "2026-11-12", "synthetic")
+
+
+def make_statements() -> dict:
+    periods = ["2025-03-31", "2024-03-31", "2023-03-31"]
+    return {
+        "income_statement": {
+            "periods": periods,
+            "rows": [
+                {"item": "Total revenue", "values": [120000.0, 100000.0, 90000.0]},
+                {"item": "Gross profit", "values": [60000.0, 50000.0, 45000.0]},
+                {"item": "Operating income", "values": [30000.0, 25000.0, 22000.0]},
+                {"item": "Net income", "values": [24000.0, 20000.0, 18000.0]},
+            ],
+        },
+        "balance_sheet": {
+            "periods": periods,
+            "rows": [
+                {"item": "Total assets", "values": [200000.0, 180000.0, 160000.0]},
+                {"item": "Total liabilities", "values": [100000.0, 90000.0, 80000.0]},
+                {"item": "Stockholders' equity", "values": [100000.0, 90000.0, 80000.0]},
+                {"item": "Total debt", "values": [30000.0, 28000.0, 25000.0]},
+                {"item": "Cash and equivalents", "values": [20000.0, 15000.0, 12000.0]},
+            ],
+        },
+        "cash_flow": {
+            "periods": periods,
+            "rows": [
+                {"item": "Operating cash flow", "values": [26000.0, 22000.0, 19000.0]},
+                {"item": "Capital expenditure", "values": [5000.0, 4000.0, 3500.0]},
+                {"item": "Free cash flow", "values": [21000.0, 18000.0, 15500.0]},
+            ],
+        },
+    }
+

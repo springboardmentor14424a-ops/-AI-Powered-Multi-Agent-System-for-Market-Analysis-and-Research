@@ -130,7 +130,7 @@ def test_search_still_works_when_live_search_is_down(client, monkeypatch):
 
 
 def test_market_data_requires_login(client):
-    for path in ("/search?q=a", "/NSE/TCS/prices", "/NSE/TCS/profile", "/NSE/TCS/financials", "/retrievals"):
+    for path in ("/search?q=a", "/NSE/TCS/prices", "/NSE/TCS/profile", "/NSE/TCS/financials", "/NSE/TCS/fundamentals", "/retrievals"):
         assert client.get("/api/market" + path).status_code == 401
 
 
@@ -252,6 +252,7 @@ def test_financials_endpoint_and_edgar_fallback(client, monkeypatch):
 
     monkeypatch.setattr(settings, "SEC_USER_AGENT", "")
     assert client.get("/api/market/NYSE/JPM/financials").status_code == 503
+
 
 
 # ---------------- retrieval log ----------------

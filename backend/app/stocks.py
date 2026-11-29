@@ -88,6 +88,15 @@ _STOCKS: list[tuple[str, str, str]] = [
 ]
 
 _INDEX = {(m, t): n for m, t, n in _STOCKS}
+_NSE_BY_NAME = {n: t for m, t, n in _STOCKS if m == "NSE"}
+
+
+def bse_symbol(ticker: str) -> str | None:
+    """Map BSE scrip code (e.g. 500325) to standard equity ticker (e.g. RELIANCE)."""
+    name = _INDEX.get(("BSE", ticker.upper()))
+    if name:
+        return _NSE_BY_NAME.get(name)
+    return None
 
 
 # Approximate calendar days covered by each analysis period.
@@ -141,3 +150,57 @@ def search_stocks(query: str, market: str | None = None, limit: int = 10) -> lis
         scored.append((score, n, m, t))
     scored.sort()
     return [_as_dict(m, t, n) for _, n, m, t in scored[:limit]]
+
+
+PEER_GROUPS: list[list[tuple[str, str]]] = [
+    # US Big Tech
+    [("NASDAQ", "AAPL"), ("NASDAQ", "MSFT"), ("NASDAQ", "GOOGL"), ("NASDAQ", "META"), ("NASDAQ", "AMZN")],
+    # US Semiconductors
+    [("NASDAQ", "NVDA"), ("NASDAQ", "AMD"), ("NASDAQ", "INTC"), ("NASDAQ", "QCOM"), ("NASDAQ", "AVGO")],
+    # US Enterprise Tech & Cloud
+    [("NASDAQ", "MSFT"), ("NYSE", "ORCL"), ("NYSE", "CRM"), ("NASDAQ", "ADBE"), ("NYSE", "IBM"), ("NASDAQ", "CSCO")],
+    # US Banking & Financial Services
+    [("NYSE", "JPM"), ("NYSE", "BAC"), ("NYSE", "GS")],
+    # US Payments & Fintech
+    [("NYSE", "V"), ("NASDAQ", "PYPL")],
+    # US Consumer & Retail
+    [("NYSE", "WMT"), ("NASDAQ", "COST"), ("NYSE", "MCD"), ("NASDAQ", "SBUX"), ("NYSE", "NKE"), ("NYSE", "KO"), ("NASDAQ", "PEP")],
+    # US Healthcare & Pharma
+    [("NYSE", "JNJ"), ("NYSE", "PFE")],
+    # US Media & Telecom
+    [("NYSE", "T"), ("NYSE", "DIS"), ("NASDAQ", "NFLX")],
+    # Indian IT Services
+    [("NSE", "TCS"), ("NSE", "INFY"), ("NSE", "WIPRO"), ("NSE", "HCLTECH"), ("BSE", "532540"), ("BSE", "500209")],
+    # Indian Banking & Finance
+    [("NSE", "HDFCBANK"), ("NSE", "ICICIBANK"), ("NSE", "SBIN"), ("NSE", "KOTAKBANK"), ("NSE", "AXISBANK"), ("NSE", "BAJFINANCE"), ("BSE", "500180"), ("BSE", "532174"), ("BSE", "500112")],
+    # Indian FMCG & Consumer
+    [("NSE", "ITC"), ("NSE", "HINDUNILVR"), ("NSE", "ASIANPAINT"), ("NSE", "TITAN"), ("BSE", "500875"), ("BSE", "500696")],
+    # Indian Energy, Metals & Conglomerate
+    [("NSE", "RELIANCE"), ("NSE", "ONGC"), ("NSE", "NTPC"), ("NSE", "TATASTEEL"), ("BSE", "500325")],
+]
+
+
+def get_peers(market: str, ticker: str, max_peers: int = 4) -> list[tuple[str, str]]:
+    """Return hand-picked peer tuples (market, ticker) for comparable peer analysis."""
+    target = (market.upper(), ticker.upper())
+    peers: list[tuple[str, str]] = []
+    seen_names = set()
+    self_stock = find_stock(market, ticker)
+    if self_stock:
+        seen_names.add(self_stock["company_name"])
+
+    for group in PEER_GROUPS:
+        if target in group:
+            for m, t in group:
+                if (m, t) == target:
+                    continue
+                st = find_stock(m, t)
+                name = st["company_name"] if st else t
+                if name in seen_names:
+                    continue
+                seen_names.add(name)
+                peers.append((m, t))
+                if len(peers) >= max_peers:
+                    return peers
+    return peers
+

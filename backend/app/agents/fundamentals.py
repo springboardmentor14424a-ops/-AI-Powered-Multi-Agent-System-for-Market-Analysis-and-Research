@@ -1,7 +1,14 @@
-"""Fundamentals agent: growth, profitability, leverage and valuation from whichever
-of these figures the data source provides."""
+"""Fundamentals agent: growth, profitability, leverage, valuation, multi-year
+historical trends, peer group comparison, and financial data consistency checks.
+"""
+from __future__ import annotations
+
+import logging
+
 from ..data.fundamentals import Fundamentals
 from .base import AgentResult, clip, pct, stance, unavailable
+
+log = logging.getLogger(__name__)
 
 NAME = "Fundamentals"
 
@@ -13,10 +20,16 @@ def _money(x: float) -> str:
     return f"{x:,.0f}"
 
 
-def analyze(f: Fundamentals) -> AgentResult:
-    m = f.metrics
+def analyze(
+    f: Fundamentals,
+    market: str | None = None,
+    ticker: str | None = None,
+) -> AgentResult:
+    m = dict(f.metrics)
     score, points, scored = 0.0, [], 0
+    warnings = list(f.notes)
 
+    # 1. Base metric evaluation & points
     g = m.get("revenue_growth")
     if g is not None:
         scored += 1
@@ -66,8 +79,49 @@ def analyze(f: Fundamentals) -> AgentResult:
     if scored == 0:
         return unavailable(NAME, "The data source returned no scoreable fundamentals.")
 
+    # 2. Rich statement, trend, peer, and quality analysis when market & ticker are provided
+    analysis_dict = None
+    if market and ticker:
+        try:
+            from ..analysis.fundamentals import analyze_fundamentals
+            from ..data import company
+
+            stmts = None
+            try:
+                c = company.get_statements(market, ticker)
+                stmts = c.payload
+            except Exception as e:
+                log.info("Could not fetch statements for rich fundamentals (%s %s): %s", market, ticker, e)
+
+            fa = analyze_fundamentals(market, ticker, statements=stmts, headline=f)
+            analysis_dict = fa.to_dict()
+
+            # Append historical trends if available
+            if fa.historical_trends:
+                active_trends = [f"{h.metric} is {h.trend}" for h in fa.historical_trends if h.trend in ("improving", "declining")]
+                if active_trends:
+                    points.append(f"Multi-year trend: {', '.join(active_trends[:3])}.")
+
+            # Append peer comparison highlights if available
+            comps = fa.peer_comparison.get("comparisons") or []
+            if comps:
+                peer_highlights = [c["explanation"] for c in comps if c.get("status") in ("favorable", "unfavorable")]
+                if peer_highlights:
+                    points.append(f"Peer comparison: {' '.join(peer_highlights[:2])}")
+
+            # Append data quality checks & inconsistencies
+            for q in fa.data_quality:
+                warnings.append(f"[{q['type'].upper()}]: {q['message']}")
+
+        except Exception as e:
+            log.warning("Advanced fundamental analysis failed for %s %s: %s", market, ticker, e)
+
     score = clip(score)
-    warnings = list(f.notes)
     if f.as_of:
         warnings.append(f"Based on the fiscal year ending {f.as_of}.")
-    return AgentResult(NAME, score, stance(score), points, [f.source], warnings, dict(m))
+
+    res_metrics = dict(m)
+    if analysis_dict:
+        res_metrics["analysis"] = analysis_dict
+
+    return AgentResult(NAME, score, stance(score), points, [f.source], warnings, res_metrics)

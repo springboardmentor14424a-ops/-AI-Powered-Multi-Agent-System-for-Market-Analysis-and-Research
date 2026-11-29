@@ -26,6 +26,7 @@ def init_db() -> None:
     (social accounts have no password, so users.password_hash must allow NULL).
     For bigger schema changes later, move to Alembic migrations."""
     from sqlalchemy import text
+    from . import models  # ensure all models are registered on Base.metadata
 
     Base.metadata.create_all(bind=engine)
     if engine.dialect.name == "postgresql":

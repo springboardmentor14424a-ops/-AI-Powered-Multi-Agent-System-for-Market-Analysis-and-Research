@@ -136,6 +136,49 @@ def financials(market: Market, ticker: str, user: User = Depends(get_current_use
             "provenance": _prov(c), "notes": c.notes}
 
 
+@router.get("/{market}/{ticker}/fundamentals")
+def fundamentals(market: Market, ticker: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The full fundamental analysis used by the Fundamentals agent:
+    financial ratios, multi-year trend comparison, peer benchmarking, and data-quality checks."""
+    ticker = _ticker(market, ticker)
+    from ..analysis.fundamentals import analyze_fundamentals
+    from ..data import fundamentals as fund_data
+
+    try:
+        f = fund_data.get_fundamentals(market, ticker)
+    except DataUnavailable as e:
+        raise _unavailable(e)
+
+    stmts = None
+    try:
+        c = company.get_statements(market, ticker)
+        stmts = c.payload
+    except Exception:
+        pass
+
+    prof = None
+    try:
+        p = company.get_profile(market, ticker)
+        prof = p.payload
+    except Exception:
+        pass
+
+    analysis = analyze_fundamentals(market, ticker, statements=stmts, headline=f, profile=prof)
+
+    _record(db, user, market, ticker, "fundamentals", f.source, f.as_of or "now", False,
+            quality="ok" if not analysis.data_quality else "warnings")
+    stock = find_stock(market, ticker)
+    return {
+        "market": market,
+        "ticker": ticker,
+        "company_name": stock["company_name"] if stock else ticker,
+        "analysis": analysis.to_dict(),
+        "provenance": {"source": f.source, "as_of": f.as_of, "symbol": provider_symbol(market, ticker)},
+        "notes": analysis.notes,
+    }
+
+
+
 def _prov(c) -> dict:
     return {"source": c.source, "retrieved_at": c.retrieved_at, "from_cache": c.from_cache}
 

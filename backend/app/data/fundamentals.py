@@ -151,15 +151,34 @@ _YF_FIELDS = {
 
 
 def fetch_yf_fundamentals(symbol: str) -> Fundamentals:
-    try:
-        import yfinance as yf
+    import yfinance as yf
 
-        info = yf.Ticker(symbol).info
-    except Exception as e:
-        log.warning("Yahoo Finance fundamentals request failed for %s: %s", symbol, e)
-        raise DataUnavailable(f"Could not download fundamentals for {symbol} from Yahoo Finance.") from e
+    candidates = [symbol]
+    if symbol.endswith(".BO"):
+        scrip = symbol[:-3]
+        from ..stocks import bse_symbol
+
+        eq = bse_symbol(scrip)
+        if eq:
+            candidates = [f"{eq}.BO", f"{eq}.NS", symbol]
+
+    info = None
+    last_err = None
+    for cand in candidates:
+        try:
+            cand_info = yf.Ticker(cand).info
+            if cand_info and len(cand_info) >= 5:
+                info = cand_info
+                break
+        except Exception as e:
+            last_err = e
+            log.warning("Yahoo Finance fundamentals request failed for %s: %s", cand, e)
+
     if not info or len(info) < 5:
+        if last_err is not None:
+            raise DataUnavailable(f"Could not download fundamentals for {symbol} from Yahoo Finance.") from last_err
         raise DataUnavailable(f"Yahoo Finance has no fundamentals for {symbol}")
+
     m = {k: info.get(src) for k, src in _YF_FIELDS.items()}
     de = info.get("debtToEquity")  # Yahoo reports this as a percentage (e.g. 145 = 1.45x)
     m["debt_to_equity"] = de / 100 if isinstance(de, (int, float)) else None
