@@ -2,11 +2,13 @@
 import React, { useEffect, useState } from "react";
 import "./Dashboard.css";
 import StockSearch from "./stocksearch";
+import Module2Data from "./module2data";
 
 const API_URL = "http://127.0.0.1:8000";
 
 function Dashboard({ user, token, onLogout }) {
   const [activePage, setActivePage] = useState("My Watchlists");
+  
 
   const [watchlist, setWatchlist] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -342,6 +344,10 @@ function Dashboard({ user, token, onLogout }) {
       name: "User Profile",
       icon: "♙",
       section: "ACCOUNT"
+    },
+    {
+      label: "Stock Market Data",
+      icon: "📈"
     }
   ];
 
@@ -759,6 +765,10 @@ function Dashboard({ user, token, onLogout }) {
 
   return (
     <div className="dashboard-container">
+      {activePage === "Stock Market Data" && (
+        <Module2Data token={token} />
+      )}
+
 
       {/* SIDEBAR */}
 

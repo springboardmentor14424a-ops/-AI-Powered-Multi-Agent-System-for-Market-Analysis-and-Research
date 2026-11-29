@@ -92,6 +92,9 @@ class StockMarketDataResponse(BaseModel):
     ticker: str
     analysis_period: str
 
+    earliest_available_date: str
+    latest_available_date: str
+
     data_start_date: str
     data_end_date: str
     records_count: int

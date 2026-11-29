@@ -3,6 +3,8 @@ import re
 from pathlib import Path
 
 import pandas as pd
+import yfinance as yf
+from datetime import datetime, timezone
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -278,6 +280,9 @@ def get_stock_data(ticker, analysis_period="3 Months"):
 def get_stock_list(limit=100):
     """Return available stocks from the local dataset."""
 
+    if limit < 1 or limit > 1000:
+        raise ValueError("Invalid stock list limit.")
+
     metadata = load_metadata()
     results = []
 
@@ -288,6 +293,7 @@ def get_stock_list(limit=100):
         if csv_path.is_file():
             results.append({
                 "symbol": ticker,
+                "stock_ticker": ticker,
                 "company_name": row["Security Name"],
                 "listing_exchange": str(row["Listing Exchange"])
             })
@@ -296,6 +302,7 @@ def get_stock_list(limit=100):
             break
 
     return results
+
 
 
 def get_stock_by_ticker(ticker):
@@ -371,3 +378,328 @@ def validate_stock_for_market(ticker, market):
             )
 
     return True
+
+
+def get_company_profile(ticker):
+    """
+    Retrieve available company profile information
+    from Yahoo Finance.
+    """
+
+    ticker = str(ticker).strip().upper()
+
+    if not re.fullmatch(r"[A-Z0-9.^_-]+", ticker):
+        raise ValueError("Invalid stock ticker.")
+
+    retrieval_time = datetime.now(timezone.utc)
+
+    stock = yf.Ticker(ticker)
+
+    try:
+        info = stock.get_info()
+    except Exception as error:
+        raise RuntimeError(
+            f"Unable to retrieve company profile: {error}"
+        )
+
+    if not info:
+        raise ValueError(
+            f"Company profile unavailable for {ticker}."
+        )
+
+    profile = {
+
+        "ticker": ticker,
+
+        "company_name": info.get("longName")
+        or info.get("shortName"),
+
+        "sector": info.get("sector"),
+
+        "industry": info.get("industry"),
+
+        "country": info.get("country"),
+
+        "website": info.get("website"),
+
+        "market_cap": info.get("marketCap"),
+
+        "currency": info.get("currency"),
+
+        "exchange": info.get("exchange"),
+
+        "business_summary": info.get("longBusinessSummary"),
+
+        "data_source": "Yahoo Finance",
+
+        "retrieved_at": retrieval_time.isoformat()
+    }
+
+    return profile
+
+
+def get_financial_statements(ticker):
+    """
+    Retrieve available financial statements.
+    """
+
+    ticker = str(ticker).strip().upper()
+
+    if not re.fullmatch(r"[A-Z0-9.^_-]+", ticker):
+        raise ValueError("Invalid stock ticker.")
+
+    retrieval_time = datetime.now(timezone.utc)
+
+    stock = yf.Ticker(ticker)
+
+    try:
+
+        income_statement = stock.income_stmt
+
+        balance_sheet = stock.balance_sheet
+
+        cash_flow = stock.cash_flow
+
+    except Exception as error:
+
+        raise RuntimeError(
+            f"Financial statement retrieval failed: {error}"
+        )
+
+    def convert_statement(statement):
+
+        if statement is None or statement.empty:
+            return {}
+
+        statement = statement.copy()
+
+        statement = statement.where(
+            pd.notna(statement), None
+        )
+
+        statement.columns = [
+            str(column)
+            for column in statement.columns
+        ]
+
+        return statement.to_dict()
+
+    return {
+
+        "ticker": ticker,
+
+        "income_statement": convert_statement(
+            income_statement
+        ),
+
+        "balance_sheet": convert_statement(
+            balance_sheet
+        ),
+
+        "cash_flow": convert_statement(
+            cash_flow
+        ),
+
+        "data_source": "Yahoo Finance",
+
+        "retrieved_at": retrieval_time.isoformat()
+
+    }
+
+
+def get_data_retrieval_metadata(
+    ticker,
+    analysis_period="3 Months"
+):
+    """
+    Record the data source and retrieval timestamp.
+    """
+
+    ticker = str(ticker).strip().upper()
+
+    # Validate ticker and period by calling
+    # the existing historical retrieval service.
+    result = get_stock_data(
+        ticker,
+        analysis_period
+    )
+
+    metadata = {
+
+        "ticker": result["ticker"],
+
+        "analysis_period": result["analysis_period"],
+
+        "data_source": "Yahoo Finance Kaggle Dataset",
+
+        "source_type": "Local CSV Dataset",
+
+        "retrieved_at": datetime.now(
+            timezone.utc
+        ).isoformat(),
+
+        "dataset_latest_date": result["data_end_date"],
+
+        "records_count": result["records_count"]
+
+    }
+
+    return metadata
+
+
+def validate_historical_data(ticker):
+    """
+    Validate historical stock CSV data.
+    """
+
+    ticker = str(ticker).strip().upper()
+
+    if not re.fullmatch(r"[A-Z0-9.^_-]+", ticker):
+        raise ValueError("Invalid stock ticker.")
+
+    file_path = STOCKS_DIR / f"{ticker}.csv"
+
+    if not file_path.is_file():
+        raise FileNotFoundError(
+            f"Historical data not available for {ticker}."
+        )
+
+    df = pd.read_csv(file_path)
+
+    required_columns = [
+        "Date",
+        "Open",
+        "High",
+        "Low",
+        "Close",
+        "Adj Close",
+        "Volume"
+    ]
+
+    missing_columns = set(required_columns) - set(df.columns)
+
+    if missing_columns:
+        raise ValueError(
+            f"Missing CSV columns: {missing_columns}"
+        )
+
+    # Count missing values before cleaning
+    missing_values = df[required_columns].isna().sum()
+
+    missing_report = {
+        column: int(count)
+        for column, count in missing_values.items()
+    }
+
+    # Convert columns
+    df["Date"] = pd.to_datetime(
+        df["Date"], errors="coerce"
+    )
+
+    numeric_columns = [
+        "Open",
+        "High",
+        "Low",
+        "Close",
+        "Adj Close",
+        "Volume"
+    ]
+
+    for column in numeric_columns:
+        df[column] = pd.to_numeric(
+            df[column], errors="coerce"
+        )
+
+    # Count duplicate dates
+    duplicate_dates = int(
+        df["Date"].duplicated().sum()
+    )
+
+    # Check invalid price values
+    price_columns = [
+        "Open", "High", "Low", "Close", "Adj Close"
+    ]
+
+    invalid_price_records = int(
+        (df[price_columns] <= 0).any(axis=1).sum()
+    )
+
+    # Check negative volume
+    negative_volume_records = int(
+        (df["Volume"] < 0).sum()
+    )
+
+    # Check OHLC consistency
+    inconsistent_ohlc = int(
+        (
+            (df["High"] < df["Low"])
+            |
+            (df["High"] < df["Open"])
+            |
+            (df["High"] < df["Close"])
+            |
+            (df["Low"] > df["Open"])
+            |
+            (df["Low"] > df["Close"])
+        ).sum()
+    )
+
+    # Check missing dates after conversion
+    invalid_dates = int(df["Date"].isna().sum())
+
+    # Rows containing missing values
+    missing_record_count = int(
+        df[required_columns].isna().any(axis=1).sum()
+    )
+
+    # Duplicate date details
+    duplicate_date_list = (
+        df.loc[
+            df["Date"].duplicated(keep=False),
+            "Date"
+        ]
+        .dropna()
+        .dt.strftime("%Y-%m-%d")
+        .unique()
+        .tolist()
+    )
+
+    # Validation summary
+    validation = {
+
+        "ticker": ticker,
+
+        "total_records": int(len(df)),
+
+        "missing_values_by_column": missing_report,
+
+        "records_with_missing_values": missing_record_count,
+
+        "invalid_dates": invalid_dates,
+
+        "duplicate_dates_count": duplicate_dates,
+
+        "duplicate_dates": duplicate_date_list,
+
+        "invalid_price_records": invalid_price_records,
+
+        "negative_volume_records": negative_volume_records,
+
+        "inconsistent_ohlc_records": inconsistent_ohlc,
+
+        "validation_passed": (
+            missing_record_count == 0
+            and invalid_dates == 0
+            and duplicate_dates == 0
+            and invalid_price_records == 0
+            and negative_volume_records == 0
+            and inconsistent_ohlc == 0
+        ),
+
+        "validated_at": datetime.now(
+            timezone.utc
+        ).isoformat()
+
+    }
+
+    return validation

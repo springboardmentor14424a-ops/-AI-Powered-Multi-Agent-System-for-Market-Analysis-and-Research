@@ -1,4 +1,6 @@
-from fastapi import HTTPException, Query
+import traceback
+from unittest import result
+from fastapi import HTTPException, Query, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 
@@ -18,7 +20,7 @@ from app.database import (Base, engine, get_db)
 from app.models import (User, ResearchTask, SavedStock, UserPreferences)
 from app.schemas import (UserRegister, UserResponse, ResearchTaskCreate, ResearchTaskResponse, ResearchReportResponse, StockSearchResult, SavedStockCreate, SavedStockResponse, UserPreferencesResponse, UserPreferencesCreate, StockMarketDataResponse)
 from app.security import (hash_password, SECRET_KEY, ALGORITHM)
-from app.yahoo_data_service import (get_stock_data, get_stock_list, search_stocks, get_stock_by_ticker, validate_stock_for_market)
+from app.yahoo_data_service import (get_stock_data, get_stock_list, search_stocks, get_stock_by_ticker, validate_stock_for_market, get_company_profile, get_financial_statements, get_data_retrieval_metadata, validate_historical_data)
 from app.research_service import (
     start_research,
     complete_research,
@@ -468,10 +470,17 @@ def stock_market_data(
     current_user: User = Depends(get_authenticated_user)
 ):
     try:
+        print(f"Fetching market data for: {ticker}", flush=True)
+        print(f"Analysis period: {analysis_period}", flush=True)
+
         result = get_stock_data(
             ticker,
             analysis_period
         )
+
+        print("Market data fetched successfully!", flush=True)
+        result["earliest_available_date"] = result.get("data_start_date")
+        result["latest_available_date"] = result.get("data_end_date")
 
         return result
 
@@ -487,6 +496,15 @@ def stock_market_data(
             detail=str(error)
         )
 
+    except Exception as error:
+        print("\n--- MARKET DATA ERROR ---")
+        traceback.print_exc()
+        print("------------------------\n")
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Market data error: {str(error)}"
+        )
 
 
 # 2. Add a stock to the logged-in user's watchlist
@@ -656,3 +674,132 @@ def save_user_preferences(
     db.refresh(preferences)
 
     return preferences
+
+
+@app.get("/stocks/{ticker}/profile")
+def company_profile_api(
+    ticker: str,
+    current_user: User = Depends(get_authenticated_user)
+):
+    try:
+        return get_company_profile(ticker)
+
+    except FileNotFoundError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+    except RuntimeError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=str(error)
+        )
+
+
+@app.get("/stocks/{ticker}/financial-statements")
+def financial_statements_api(
+    ticker: str,
+    current_user: User = Depends(get_authenticated_user)
+):
+    try:
+        return get_financial_statements(ticker)
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+    except RuntimeError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=str(error)
+        )
+
+
+@app.get("/stocks/{ticker}/data-source")
+def data_source_api(
+    ticker: str,
+    analysis_period: str = "3 Months",
+    current_user: User = Depends(get_authenticated_user)
+):
+    try:
+        return get_data_retrieval_metadata(
+            ticker,
+            analysis_period
+        )
+
+    except FileNotFoundError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+
+@app.get("/stocks/{ticker}/validate-data")
+def validate_stock_data_api(
+    ticker: str,
+    current_user: User = Depends(get_authenticated_user)
+):
+    try:
+        return validate_historical_data(ticker)
+
+    except FileNotFoundError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+
+@app.get("/stocks/{ticker}/market-validation")
+def stock_market_validation_api(
+    ticker: str,
+    market: str,
+    current_user: User = Depends(get_authenticated_user)
+):
+    try:
+
+        result = validate_stock_for_market(
+            ticker,
+            market
+        )
+
+        return {
+            "ticker": ticker.upper(),
+            "market": market.upper(),
+            "valid": result
+        }
+
+    except FileNotFoundError as error:
+
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        )
+
+    except ValueError as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
