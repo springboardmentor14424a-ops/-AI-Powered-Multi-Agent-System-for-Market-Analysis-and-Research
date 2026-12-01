@@ -1,4 +1,5 @@
 from app.fundamental_analysis_agent import run_fundamental_analysis
+from app.technical_analysis_agent import TechnicalAnalysisAgent
 import traceback
 from unittest import result
 from fastapi import HTTPException, Query, Depends
@@ -836,4 +837,57 @@ def fundamental_analysis(
         raise HTTPException(
             status_code=500,
             detail=f"Fundamental analysis failed: {str(error)}"
+        )
+
+technical_agent = TechnicalAnalysisAgent()
+
+@app.get("/stocks/{ticker}/technical-analysis")
+def get_technical_analysis(
+    ticker: str,
+    period: str = "1y",
+    interval: str = "1d"
+):
+    try:
+
+        allowed_periods = [
+            "1mo", "3mo", "6mo", "1y",
+            "2y", "5y", "10y", "max"
+        ]
+
+        allowed_intervals = [
+            "1d", "1wk", "1mo"
+        ]
+
+        if period not in allowed_periods:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid historical period."
+            )
+
+        if interval not in allowed_intervals:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid historical interval."
+            )
+
+        result = technical_agent.analyze_stock(
+            ticker=ticker,
+            period=period,
+            interval=interval
+        )
+
+        return result
+
+    except ValueError as e:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
+
+    except Exception as e:
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Technical analysis failed: {str(e)}"
         )

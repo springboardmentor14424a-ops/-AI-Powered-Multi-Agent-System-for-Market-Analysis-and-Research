@@ -4,7 +4,7 @@ import "./dashboard.css";
 import StockSearch from "./stocksearch";
 import Module2Data from "./module2data";
 import FundamentalAnalysis from "./fundamentalanalysis";
-
+import TechnicalAnalysis from "./technicalanalysis";
 const API_URL = "http://127.0.0.1:8000";
 
 function Dashboard({ user, token, onLogout }) {
@@ -347,6 +347,11 @@ function Dashboard({ user, token, onLogout }) {
   {
     name: "Fundamental Analysis",
     icon: "📊",
+    section: "RESEARCH"
+  },
+  {
+    name: "Technical Analysis",
+    icon: "📉",
     section: "RESEARCH"
   },
   {
@@ -897,6 +902,9 @@ function Dashboard({ user, token, onLogout }) {
 
           {activePage === "Fundamental Analysis" && (
             <FundamentalAnalysis token={token} />
+          )}
+          {activePage === "Technical Analysis" && (
+            <TechnicalAnalysis token={token} />
           )}
 
           {activePage === "Research History" && renderResearchHistory()}

@@ -1,0 +1,301 @@
+
+.technical-analysis-page {
+    padding: 24px;
+    color: #1f2937;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.technical-header {
+    margin-bottom: 24px;
+}
+
+.technical-header h1 {
+    font-size: 28px;
+    margin-bottom: 8px;
+}
+
+.technical-header p {
+    color: #6b7280;
+}
+
+.technical-search-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    align-items: end;
+    padding: 22px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    margin-bottom: 24px;
+}
+
+.technical-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 180px;
+}
+
+.technical-form-group label {
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.technical-form-group input,
+.technical-form-group select {
+    padding: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    outline: none;
+    font-size: 14px;
+    background: white;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.technical-form-group input:focus,
+.technical-form-group select:focus {
+    border-color: #2563eb;
+}
+
+.technical-analyze-btn {
+    padding: 12px 20px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 44px;
+}
+
+.technical-analyze-btn:hover {
+    background: #1d4ed8;
+}
+
+.technical-analyze-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.technical-error {
+    padding: 14px;
+    background: #fee2e2;
+    color: #991b1b;
+    border-radius: 10px;
+    margin-bottom: 20px;
+}
+
+.technical-loading {
+    text-align: center;
+    padding: 40px;
+}
+
+.technical-spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid #e5e7eb;
+    border-top: 4px solid #2563eb;
+    border-radius: 50%;
+    animation: technical-spin 1s linear infinite;
+    margin: auto;
+}
+
+@keyframes technical-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.technical-results {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.technical-trend-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 24px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+}
+
+.technical-trend-card h2 {
+    font-size: 24px;
+    margin: 0 0 8px;
+}
+
+.technical-trend-card h1 {
+    font-size: 32px;
+    margin: 10px 0 0;
+}
+
+.technical-trend-card p {
+    color: #6b7280;
+    margin: 0;
+}
+
+.technical-trend-badge {
+    padding: 12px 18px;
+    border-radius: 12px;
+    font-weight: 700;
+}
+
+.technical-trend-badge.upward-trend {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.technical-trend-badge.downward-trend {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.technical-trend-badge.mixed-signals {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.technical-indicator-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 16px;
+}
+
+.technical-indicator-card {
+    padding: 20px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.technical-indicator-card span {
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.technical-indicator-card strong {
+    font-size: 22px;
+    overflow-wrap: anywhere;
+}
+
+.technical-chart-card {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 24px;
+    overflow: hidden;
+}
+
+.technical-chart-card h2 {
+    margin-bottom: 24px;
+    font-size: 20px;
+}
+
+.technical-condition-card {
+    padding: 24px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+}
+
+.technical-condition-card h2 {
+    margin-bottom: 18px;
+}
+
+.technical-condition-card ul {
+    padding-left: 22px;
+}
+
+.technical-condition-card li {
+    margin-bottom: 12px;
+    line-height: 1.6;
+}
+
+.technical-score-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 20px;
+}
+
+.technical-score-grid div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px;
+    background: #f9fafb;
+    border-radius: 12px;
+}
+
+.technical-score-grid span {
+    color: #6b7280;
+}
+
+.technical-score-grid strong {
+    font-size: 28px;
+}
+
+.technical-summary-card {
+    background: white;
+    border: 1px solid #e5e7eb;
+    padding: 24px;
+    border-radius: 16px;
+}
+
+.technical-summary-card h2 {
+    margin-bottom: 18px;
+}
+
+.technical-summary-card p {
+    line-height: 1.7;
+    margin-bottom: 10px;
+}
+
+.technical-disclaimer {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    padding: 18px;
+    border-radius: 12px;
+    color: #92400e;
+}
+
+.technical-disclaimer p {
+    line-height: 1.6;
+    margin-top: 8px;
+}
+
+@media (max-width: 768px) {
+
+    .technical-analysis-page {
+        padding: 14px;
+    }
+
+    .technical-search-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .technical-analyze-btn {
+        width: 100%;
+    }
+
+    .technical-trend-card {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .technical-chart-card {
+        padding: 14px;
+    }
+}
