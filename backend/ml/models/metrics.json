@@ -1,0 +1,38 @@
+{
+  "best_model": "Random Forest",
+  "test_accuracy": 0.7778,
+  "features": [
+    "revenue_growth",
+    "earnings_growth",
+    "gross_margin",
+    "operating_margin",
+    "net_margin",
+    "debt_to_equity",
+    "roe",
+    "asset_turnover"
+  ],
+  "train_rows": 143,
+  "test_rows": 36,
+  "all_results": [
+    {
+      "Model": "Baseline (Majority Class)",
+      "Test Accuracy": 0.8056
+    },
+    {
+      "Model": "Logistic Regression",
+      "Test Accuracy": 0.75
+    },
+    {
+      "Model": "KNN (k=5)",
+      "Test Accuracy": 0.75
+    },
+    {
+      "Model": "Decision Tree",
+      "Test Accuracy": 0.7222
+    },
+    {
+      "Model": "Random Forest",
+      "Test Accuracy": 0.7778
+    }
+  ]
+}

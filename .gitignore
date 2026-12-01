@@ -17,3 +17,5 @@ dist/
 # Editor and OS files
 .vscode/
 Thumbs.db
+
+.ipynb_checkpoints/

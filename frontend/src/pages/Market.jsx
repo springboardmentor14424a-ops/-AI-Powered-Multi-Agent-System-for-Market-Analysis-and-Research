@@ -3,6 +3,7 @@ import Plotly from 'plotly.js-dist-min'
 import Navbar from '../components/Navbar'
 import api, { getErrorMessage } from '../api'
 import CompanyInfo from '../components/CompanyInfo'
+import FundamentalAnalysis from '../components/FundamentalAnalysis'
 
 const PERIODS = ['1M', '3M', '6M', '1Y', '5Y']
 
@@ -297,8 +298,9 @@ export default function Market() {
                 </div>
               </>
             )}
-
+            
             <CompanyInfo symbol={selected.symbol} market={selected.market} />
+            <FundamentalAnalysis symbol={selected.symbol} market={selected.market} />
           </section>
         )}
       </main>
