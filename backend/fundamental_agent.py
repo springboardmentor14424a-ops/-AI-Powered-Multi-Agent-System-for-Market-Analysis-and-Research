@@ -30,7 +30,7 @@ SECTOR_DEFAULT_PEERS = {
 }
 
 
-def _safe_float(val):
+def _safe_float(val, decimals: int = 4):
     """Convert to float safely; return None if NaN, inf, or invalid."""
     try:
         if val is None or pd.isna(val):
@@ -38,7 +38,7 @@ def _safe_float(val):
         f = float(val)
         if math.isnan(f) or math.isinf(f):
             return None
-        return round(f, 4)
+        return round(f, decimals)
     except Exception:
         return None
 
@@ -88,9 +88,10 @@ def _fetch_peer_snapshot(peer_symbol: str) -> dict | None:
         return {
             "symbol": peer_symbol,
             "name": info.get("shortName") or info.get("longName") or peer_symbol,
+            "currency": info.get("currency", "USD"),
             "market_cap": _safe_float(info.get("marketCap")),
-            "pe_ratio": _safe_float(info.get("trailingPE")),
-            "pb_ratio": _safe_float(info.get("priceToBook")),
+            "pe_ratio": _safe_float(info.get("trailingPE"), 2),
+            "pb_ratio": _safe_float(info.get("priceToBook"), 2),
             "roe_pct": round(roe * 100, 2) if roe is not None else None,
             "profit_margin_pct": round(margin * 100, 2) if margin is not None else None,
         }
@@ -108,7 +109,6 @@ def run_fundamental_analysis(symbol: str, market: str = "NASDAQ") -> dict:
 
     income_stmt = ticker.financials
     balance_sheet = ticker.balance_sheet
-    cash_flow = ticker.cashflow
 
     data_issues = []
 
@@ -150,10 +150,10 @@ def run_fundamental_analysis(symbol: str, market: str = "NASDAQ") -> dict:
         earnings_growth_yoy = round(float(info["earningsGrowth"]) * 100, 2)
 
     # 2. Valuation & Financial Ratios (P/E, P/B, ROE, EPS)
-    pe_ratio = _safe_float(info.get("trailingPE"))
-    forward_pe = _safe_float(info.get("forwardPE"))
-    pb_ratio = _safe_float(info.get("priceToBook"))
-    eps = _safe_float(info.get("trailingEps"))
+    pe_ratio = _safe_float(info.get("trailingPE"), 2)
+    forward_pe = _safe_float(info.get("forwardPE"), 2)
+    pb_ratio = _safe_float(info.get("priceToBook"), 2)
+    eps = _safe_float(info.get("trailingEps"), 2)
 
     raw_roe = _safe_float(info.get("returnOnEquity"))
     roe_pct = round(raw_roe * 100, 2) if raw_roe is not None else None
@@ -187,8 +187,8 @@ def run_fundamental_analysis(symbol: str, market: str = "NASDAQ") -> dict:
     total_debt = _safe_float(info.get("totalDebt"))
     total_cash = _safe_float(info.get("totalCash"))
     debt_to_equity = _safe_float(info.get("debtToEquity"))
-    current_ratio = _safe_float(info.get("currentRatio"))
-    quick_ratio = _safe_float(info.get("quickRatio"))
+    current_ratio = _safe_float(info.get("currentRatio"), 2)
+    quick_ratio = _safe_float(info.get("quickRatio"), 2)
     free_cash_flow = _safe_float(info.get("freeCashflow"))
 
     # Note: yfinance returns debtToEquity as a percentage (e.g. 150.0 = 1.50x)

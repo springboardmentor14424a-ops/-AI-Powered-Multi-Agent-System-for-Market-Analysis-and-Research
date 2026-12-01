@@ -229,7 +229,7 @@ export default function FundamentalPanel({ defaultMarket = 'NASDAQ' }) {
                     {data.peer_comparison.map((peer) => (
                       <tr key={peer.symbol} style={{ borderBottom: '1px solid #e2e8f0' }}>
                         <td style={{ padding: '10px', fontWeight: '600' }}>{peer.name} ({peer.symbol})</td>
-                        <td style={{ padding: '10px' }}>{formatBillions(peer.market_cap, currency)}</td>
+                        <td style={{ padding: '10px' }}>{formatBillions(peer.market_cap, peer.currency || currency)}</td>
                         <td style={{ padding: '10px' }}>{formatNum(peer.pe_ratio)}</td>
                         <td style={{ padding: '10px' }}>{formatNum(peer.pb_ratio)}</td>
                         <td style={{ padding: '10px' }}>{formatNum(peer.roe_pct, '%')}</td>

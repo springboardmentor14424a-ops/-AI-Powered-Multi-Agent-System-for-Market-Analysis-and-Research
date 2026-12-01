@@ -1,4 +1,5 @@
 import FundamentalPanel from './FundamentalPanel';
+import TechnicalPanel from './TechnicalPanel';
 import MLPredictionPanel from './MLPredictionPanel';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -693,6 +694,11 @@ function Dashboard() {
           <div style={{ width: '100%' }}>
             <FundamentalPanel defaultMarket={preferredMarket} />
             <MLPredictionPanel defaultMarket={preferredMarket} />
+          </div>
+
+          {/* MODULE 4: Technical Analysis Agent */}
+          <div style={{ width: '100%' }}>
+            <TechnicalPanel defaultMarket="NSE" />
           </div>
 
           {/* Research History Section */}
