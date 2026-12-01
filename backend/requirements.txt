@@ -7,3 +7,4 @@ passlib[bcrypt]
 email-validator
 python-dotenv
 psycopg[binary]
+yfinance

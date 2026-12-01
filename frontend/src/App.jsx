@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import "./App.css";
+import Login from "./login";
 
 function App() {
   const [formData, setFormData] = useState({
@@ -14,6 +15,14 @@ function App() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const path = window.location.pathname;
+
+  // Login page
+  if (path === "/login") {
+    return <Login />;
+  }
+
+  // Registration form
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -47,18 +56,26 @@ function App() {
           headers: {
             "Content-Type": "application/json"
           },
-          body: JSON.stringify(formData)
+          body: JSON.stringify({
+            full_name: formData.full_name,
+            email: formData.email,
+            password: formData.password
+          })
         }
       );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.detail || "Registration failed");
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Registration failed"
+        );
       }
 
       setMessage(
-        `Registration successful! Welcome, ${data.full_name}.`
+        `Registration successful! Welcome, ${data.full_name || formData.full_name}.`
       );
 
       setFormData({
@@ -87,9 +104,11 @@ function App() {
 
         <form onSubmit={handleSubmit}>
 
-          <label>Full Name</label>
+          <label htmlFor="full_name">Full Name</label>
+
           <input
             type="text"
+            id="full_name"
             name="full_name"
             placeholder="Enter your full name"
             value={formData.full_name}
@@ -99,9 +118,11 @@ function App() {
             maxLength={100}
           />
 
-          <label>Email Address</label>
+          <label htmlFor="email">Email Address</label>
+
           <input
             type="email"
+            id="email"
             name="email"
             placeholder="Enter your email"
             value={formData.email}
@@ -109,9 +130,11 @@ function App() {
             required
           />
 
-          <label>Password</label>
+          <label htmlFor="password">Password</label>
+
           <input
             type="password"
+            id="password"
             name="password"
             placeholder="Create a password"
             value={formData.password}
@@ -121,9 +144,13 @@ function App() {
             required
           />
 
-          <label>Confirm Password</label>
+          <label htmlFor="confirm_password">
+            Confirm Password
+          </label>
+
           <input
             type="password"
+            id="confirm_password"
             name="confirm_password"
             placeholder="Confirm your password"
             value={formData.confirm_password}
@@ -134,11 +161,15 @@ function App() {
           />
 
           {error && (
-            <p className="error">{error}</p>
+            <p className="error">
+              {error}
+            </p>
           )}
 
           {message && (
-            <p className="success">{message}</p>
+            <p className="success">
+              {message}
+            </p>
           )}
 
           <button type="submit" disabled={loading}>
@@ -151,24 +182,14 @@ function App() {
           Multi-Agent Stock Research Analyst
         </p>
 
+        <p className="login-link">
+          Already have an account?{" "}
+          <a href="/login">Login</a>
+        </p>
+
       </div>
     </div>
   );
-}
-
-
-
-import Login from "./login";
-import Dashboard from "./Dashboard";
-
-function App() {
-    const path = window.location.pathname;
-
-    if (path === "/dashboard") {
-        return <Dashboard />;
-    }
-
-    return <Login />;
 }
 
 export default App;

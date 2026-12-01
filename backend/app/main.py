@@ -1,3 +1,4 @@
+from app.fundamental_analysis_agent import run_fundamental_analysis
 import traceback
 from unittest import result
 from fastapi import HTTPException, Query, Depends
@@ -803,3 +804,36 @@ def stock_market_validation_api(
             detail=str(error)
         )
 
+@app.get("/stocks/{ticker}/fundamental-analysis")
+def fundamental_analysis(
+    ticker: str,
+    peers: str = "",
+    current_user: User = Depends(get_authenticated_user)
+):
+    try:
+        peer_list = [
+            symbol.strip().upper()
+            for symbol in peers.split(",")
+            if symbol.strip()
+        ]
+
+        result = run_fundamental_analysis(
+            ticker=ticker,
+            peer_tickers=peer_list
+        )
+
+        return result
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+    except Exception as error:
+        print(f"Fundamental analysis error: {error}")
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Fundamental analysis failed: {str(error)}"
+        )

@@ -1,8 +1,9 @@
 
 import React, { useEffect, useState } from "react";
-import "./Dashboard.css";
+import "./dashboard.css";
 import StockSearch from "./stocksearch";
 import Module2Data from "./module2data";
+import FundamentalAnalysis from "./fundamentalanalysis";
 
 const API_URL = "http://127.0.0.1:8000";
 
@@ -221,22 +222,25 @@ function Dashboard({ user, token, onLogout }) {
     setError("");
   };
   const handleSelectStockForResearch = (stock) => {
-    setForm((previousForm) => ({
-      ...previousForm,
-      company_name: stock.company_name,
-      stock_ticker: stock.stock_ticker
-    }));
+  setForm((previousForm) => ({
+    ...previousForm,
+    company_name: stock.company_name,
+    stock_ticker: stock.stock_ticker
+  }));
 
-    setError("");
-    setSuccess(
-      `${stock.stock_ticker} selected. You can now start stock research.`
-    );
+  setError("");
 
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth"
-    });
-  };
+  setMessage(
+    `${stock.stock_ticker} selected. You can now start stock research.`
+  );
+
+  setActivePage("Stock Research");
+
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
+};
 
   // =====================================
   // CREATE RESEARCH TASK
@@ -320,36 +324,42 @@ function Dashboard({ user, token, onLogout }) {
   // =====================================
 
   const menuItems = [
-    {
-      name: "My Watchlists",
-      icon: "☆",
-      section: "STOCK MANAGEMENT"
-    },
-    {
-      name: "Stock Search",
-      icon: "⌕",
-      section: "STOCK MANAGEMENT"
-    },
-    {
-      name: "Stock Research",
-      icon: "↗",
-      section: "RESEARCH"
-    },
-    {
-      name: "Research History",
-      icon: "◷",
-      section: "RESEARCH"
-    },
-    {
-      name: "User Profile",
-      icon: "♙",
-      section: "ACCOUNT"
-    },
-    {
-      label: "Stock Market Data",
-      icon: "📈"
-    }
-  ];
+  {
+    name: "My Watchlists",
+    icon: "☆",
+    section: "STOCK MANAGEMENT"
+  },
+  {
+    name: "Stock Search",
+    icon: "⌕",
+    section: "STOCK MANAGEMENT"
+  },
+  {
+    name: "Stock Market Data",
+    icon: "📈",
+    section: "STOCK MANAGEMENT"
+  },
+  {
+    name: "Stock Research",
+    icon: "↗",
+    section: "RESEARCH"
+  },
+  {
+    name: "Fundamental Analysis",
+    icon: "📊",
+    section: "RESEARCH"
+  },
+  {
+    name: "Research History",
+    icon: "◷",
+    section: "RESEARCH"
+  },
+  {
+    name: "User Profile",
+    icon: "♙",
+    section: "ACCOUNT"
+  }
+];
 
   // =====================================
   // WATCHLIST PAGE
@@ -765,10 +775,6 @@ function Dashboard({ user, token, onLogout }) {
 
   return (
     <div className="dashboard-container">
-      {activePage === "Stock Market Data" && (
-        <Module2Data token={token} />
-      )}
-
 
       {/* SIDEBAR */}
 
@@ -877,14 +883,21 @@ function Dashboard({ user, token, onLogout }) {
               ! {error}
             </div>
           )}
-
           {/* PAGE ROUTING */}
 
           {activePage === "My Watchlists" && renderWatchlist()}
 
           {activePage === "Stock Search" && renderStockSearch()}
 
+          {activePage === "Stock Market Data" && (
+            <Module2Data token={token} />
+          )}
+
           {activePage === "Stock Research" && renderStockResearch()}
+
+          {activePage === "Fundamental Analysis" && (
+            <FundamentalAnalysis token={token} />
+          )}
 
           {activePage === "Research History" && renderResearchHistory()}
 
