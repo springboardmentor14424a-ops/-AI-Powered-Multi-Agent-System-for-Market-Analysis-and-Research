@@ -13,16 +13,26 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import Base, engine, get_db
 from .fundamental_analysis import run_fundamental_analysis
-from .market_data import YFinanceError, fetch_market_data, normalize_ticker, search_stocks
+from .market_data import (
+    YFinanceError,
+    fetch_benchmark_comparison,
+    fetch_market_data,
+    fetch_stock_quote,
+    normalize_ticker,
+    search_stocks,
+)
 from .models import ResearchTask, SavedStock, User, UserPreference
+from .technical_analysis import run_technical_analysis
 from .schemas import (
-    AnalysisPeriod,
+    BenchmarkComparisonResponse,
     FundamentalAnalysisRequest,
     FundamentalAnalysisResponse,
     GoogleAuthRequest,
     LoginRequest,
     MarketCode,
     MarketDataResponse,
+    MarketInterval,
+    QuoteResponse,
     RegistrationRequest,
     ResearchHistoryItem,
     ResearchReportResponse,
@@ -30,6 +40,9 @@ from .schemas import (
     SavedStockResponse,
     StockSearchResponse,
     TokenResponse,
+    TechnicalAnalysisRequest,
+    TechnicalAnalysisResponse,
+    TechnicalPeriod,
     UserResponse,
     UserPreferenceResponse,
     UserPreferenceUpdate,
@@ -88,12 +101,42 @@ def stock_search(
 @app.get("/api/stocks/{ticker}/market-data", response_model=MarketDataResponse)
 def stock_market_data(
     ticker: str,
-    period: AnalysisPeriod = "1y",
+    period: TechnicalPeriod = "1y",
     market: MarketCode = "US",
+    interval: MarketInterval = "1d",
     _user: User = Depends(current_user),
 ) -> MarketDataResponse:
     try:
-        return fetch_market_data(ticker, period, market)
+        return fetch_market_data(ticker, period, market, interval)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except YFinanceError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+
+
+@app.get("/api/stocks/{ticker}/quote", response_model=QuoteResponse)
+def stock_quote(
+    ticker: str,
+    market: MarketCode = "US",
+    _user: User = Depends(current_user),
+) -> QuoteResponse:
+    try:
+        return fetch_stock_quote(ticker, market)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except YFinanceError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+
+
+@app.get("/api/stocks/{ticker}/benchmark", response_model=BenchmarkComparisonResponse)
+def stock_benchmark(
+    ticker: str,
+    period: TechnicalPeriod = "1y",
+    market: MarketCode = "US",
+    _user: User = Depends(current_user),
+) -> BenchmarkComparisonResponse:
+    try:
+        return fetch_benchmark_comparison(ticker, period, market)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except YFinanceError as error:
@@ -138,6 +181,19 @@ def fundamental_analysis(
         task.error_message = str(error)
         task.completed_at = datetime.utcnow()
         db.commit()
+        raise HTTPException(status_code=502, detail=str(error)) from error
+
+
+@app.post("/api/research/technical", response_model=TechnicalAnalysisResponse)
+def technical_analysis(
+    payload: TechnicalAnalysisRequest,
+    _user: User = Depends(current_user),
+) -> TechnicalAnalysisResponse:
+    try:
+        return run_technical_analysis(payload)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except YFinanceError as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
 
 

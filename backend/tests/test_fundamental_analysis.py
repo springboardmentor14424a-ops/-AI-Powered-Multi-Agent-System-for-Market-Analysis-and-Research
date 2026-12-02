@@ -113,7 +113,13 @@ def test_fundamental_analysis_uses_industry_directory_for_peer_comparisons(monke
         _history(),
     )
     peers = {
-        "PEER1": {"shortName": "Peer One", "industry": "Software", "industryKey": industry_key, "trailingPE": 12},
+        "PEER1": {
+            "shortName": "Peer One",
+            "industry": "Software",
+            "industryKey": industry_key,
+            "trailingPE": 12,
+            "marketCap": 2500,
+        },
         "PEER2": {"shortName": "Peer Two", "industry": "Software", "industryKey": industry_key, "trailingPE": 14},
         "PEER3": {"shortName": "Peer Three", "industry": "Software", "industryKey": industry_key, "trailingPE": 16},
     }
@@ -139,6 +145,7 @@ def test_fundamental_analysis_uses_industry_directory_for_peer_comparisons(monke
     result = fundamental_analysis.run_fundamental_analysis("EXMP")
 
     assert [peer.ticker for peer in result.peer_comparisons] == ["PEER1", "PEER2", "PEER3"]
+    assert result.peer_comparisons[0].market_cap == 2500
     assert any("Price-to-book was unavailable for 3 of 3" in gap for gap in result.data_gaps)
 
 

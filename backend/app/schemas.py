@@ -6,6 +6,9 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 AnalysisPeriod = Literal["1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
 MarketCode = Literal["US", "NSE", "BSE"]
+TechnicalPeriod = Literal["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+MarketInterval = Literal["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo", "3mo"]
+TechnicalInterval = MarketInterval
 
 
 class UserPreferenceUpdate(BaseModel):
@@ -41,6 +44,7 @@ class DataSourceInfo(BaseModel):
 
 class OHLCVBar(BaseModel):
     date: date
+    timestamp: datetime | None = None
     open: float
     high: float
     low: float
@@ -55,9 +59,73 @@ class MarketDataResponse(BaseModel):
     currency: str | None = None
     exchange: str | None = None
     period: str
+    interval: str = "1d"
     prices: list[OHLCVBar]
     warnings: list[str]
     source: DataSourceInfo
+
+
+class DataQualityReport(BaseModel):
+    status: Literal["ok", "warnings"]
+    issues: list[str] = Field(default_factory=list)
+    cleaning_actions: list[str] = Field(default_factory=list)
+    field_reasons: dict[str, str] = Field(default_factory=dict)
+
+
+class QuoteResponse(BaseModel):
+    ticker: str
+    market: MarketCode
+    company_name: str | None = None
+    exchange: str | None = None
+    sector: str | None = None
+    industry: str | None = None
+    currency: str | None = None
+    market_status: str | None = None
+    exchange_local_time: datetime | None = None
+    last_price: float | None = None
+    day_change: float | None = None
+    day_change_percent: float | None = None
+    previous_close: float | None = None
+    open: float | None = None
+    day_high: float | None = None
+    day_low: float | None = None
+    fifty_two_week_high: float | None = None
+    fifty_two_week_low: float | None = None
+    fifty_two_week_position_percent: float | None = None
+    volume: int | None = None
+    average_volume_20d: float | None = None
+    volume_vs_average_percent: float | None = None
+    market_cap: float | None = None
+    beta: float | None = None
+    data_quality: DataQualityReport
+    source: DataSourceInfo
+
+
+class BenchmarkPoint(BaseModel):
+    date: date
+    stock_rebased: float
+    benchmark_rebased: float
+
+
+class BenchmarkHorizonReturn(BaseModel):
+    horizon: Literal["1mo", "3mo", "6mo", "1y"]
+    stock_return_percent: float | None = None
+    benchmark_return_percent: float | None = None
+    relative_strength_percent: float | None = None
+    reason: str | None = None
+
+
+class BenchmarkComparisonResponse(BaseModel):
+    ticker: str
+    market: MarketCode
+    benchmark_ticker: str
+    benchmark_name: str
+    period: TechnicalPeriod
+    currency: str | None = None
+    points: list[BenchmarkPoint]
+    returns: list[BenchmarkHorizonReturn]
+    data_gaps: list[str] = Field(default_factory=list)
+    sources: list[DataSourceInfo]
 
 
 class FundamentalAnalysisRequest(BaseModel):
@@ -69,6 +137,106 @@ class FundamentalAnalysisRequest(BaseModel):
     def normalize_ticker(self) -> "FundamentalAnalysisRequest":
         self.ticker = self.ticker.upper()
         return self
+
+
+class TechnicalAnalysisRequest(FundamentalAnalysisRequest):
+    period: TechnicalPeriod = "1y"
+    interval: TechnicalInterval = "1d"
+
+
+class TechnicalIndicatorPoint(BaseModel):
+    date: date
+    timestamp: datetime | None = None
+    close: float
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
+    volume: int | None = None
+    sma_20: float | None = None
+    sma_50: float | None = None
+    sma_200: float | None = None
+    ema_12: float | None = None
+    ema_26: float | None = None
+    rsi_14: float | None = None
+    macd: float | None = None
+    macd_signal: float | None = None
+    macd_histogram: float | None = None
+    volatility_20d_percent: float | None = None
+    volatility_1y_percent: float | None = None
+    bollinger_upper: float | None = None
+    bollinger_middle: float | None = None
+    bollinger_lower: float | None = None
+    bollinger_percent_b: float | None = None
+    bollinger_bandwidth_percent: float | None = None
+    atr_14: float | None = None
+    volume_sma_20: float | None = None
+
+
+class TechnicalIndicatorSummary(BaseModel):
+    close: float
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
+    volume: int | None = None
+    sma_20: float | None = None
+    sma_50: float | None = None
+    sma_200: float | None = None
+    ema_12: float | None = None
+    ema_26: float | None = None
+    rsi_14: float | None = None
+    macd: float | None = None
+    macd_signal: float | None = None
+    macd_histogram: float | None = None
+    volatility_20d_percent: float | None = None
+    volatility_1y_percent: float | None = None
+    bollinger_upper: float | None = None
+    bollinger_middle: float | None = None
+    bollinger_lower: float | None = None
+    bollinger_percent_b: float | None = None
+    bollinger_bandwidth_percent: float | None = None
+    atr_14: float | None = None
+    volume_sma_20: float | None = None
+    volume_vs_average_percent: float | None = None
+
+
+class TechnicalSignal(BaseModel):
+    rule_id: str | None = None
+    name: str
+    direction: Literal["bullish", "bearish", "neutral"]
+    detail: str
+    weight: float | None = None
+
+
+class TechnicalRule(BaseModel):
+    rule_id: str
+    name: str
+    triggered: bool
+    direction: Literal["bullish", "bearish", "neutral"]
+    evidence: str
+    weight: float
+
+
+class TechnicalAnalysisResponse(BaseModel):
+    ticker: str
+    market: MarketCode
+    company_name: str
+    currency: str | None = None
+    period: TechnicalPeriod
+    interval: TechnicalInterval = "1d"
+    trend: Literal["upward", "downward", "mixed"]
+    confidence_percent: float | None = None
+    score: float | None = None
+    summary: str
+    indicators: TechnicalIndicatorSummary
+    series: list[TechnicalIndicatorPoint]
+    chart_data: list[TechnicalIndicatorPoint] = Field(default_factory=list)
+    signals: list[TechnicalSignal]
+    score_breakdown: list[TechnicalRule] = Field(default_factory=list)
+    conditions: list[str]
+    data_gaps: list[str]
+    warnings: list[str]
+    methodology: str
+    source: DataSourceInfo
 
 
 class FundamentalMetrics(BaseModel):
@@ -98,6 +266,7 @@ class FinancialPeriod(BaseModel):
 class PeerComparison(BaseModel):
     ticker: str
     company_name: str
+    market_cap: float | None = None
     trailing_pe: float | None = None
     price_to_book: float | None = None
     return_on_equity_percent: float | None = None

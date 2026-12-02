@@ -211,6 +211,7 @@ def _peer_comparisons(
         peer = PeerComparison(
             ticker=peer_ticker,
             company_name=peer_info.get("shortName") or peer_info.get("longName") or peer_ticker,
+            market_cap=_number(peer_info.get("marketCap")),
             trailing_pe=_number(peer_info.get("trailingPE")),
             price_to_book=_number(peer_info.get("priceToBook")),
             return_on_equity_percent=_percent(_number(peer_info.get("returnOnEquity"))),
@@ -220,6 +221,7 @@ def _peer_comparisons(
         if any(
             value is not None
             for value in (
+                peer.market_cap,
                 peer.trailing_pe,
                 peer.price_to_book,
                 peer.return_on_equity_percent,

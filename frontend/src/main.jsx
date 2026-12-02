@@ -1,26 +1,23 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  formatMoney,
+  formatNumber as formatNumeric,
+  formatPercent,
+  formatPrice,
+} from "./format.js";
+import { request } from "./api.js";
+import {
+  DataQualityDrawer,
+  PeerComparisonTable,
+  ResearchOverview,
+  StockHeader,
+  TechnicalDashboard,
+  researchTabs,
+} from "./research-dashboard.jsx";
 import "./styles.css";
 
 let googleCredentialHandler = null;
-
-async function request(path, options = {}) {
-  const response = await fetch(path, {
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...options.headers },
-    ...options,
-  });
-
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    const detail = Array.isArray(body.detail)
-      ? body.detail.map((item) => item.msg).join(". ")
-      : body.detail;
-    throw new Error(detail || "Something went wrong. Please try again.");
-  }
-
-  return response.status === 204 ? null : response.json();
-}
 
 function AuthForm({ onLogin, googleClientId, googleConfigError }) {
   const [mode, setMode] = useState("login");
@@ -208,24 +205,15 @@ function AuthForm({ onLogin, googleClientId, googleConfigError }) {
   );
 }
 
-function formatCurrency(value, currency) {
-  if (value == null) return "Not available";
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currency || "USD",
-      notation: "compact",
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return value.toLocaleString();
-  }
+function formatCurrency(value, currency, market = "US") {
+  return formatMoney(value, currency, market);
 }
 
-function formatNumber(value, suffix = "") {
-  return value == null
-    ? "Not available"
-    : `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)}${suffix}`;
+function formatNumber(value, suffix = "", market = "US") {
+  const formatted = suffix === "%"
+    ? formatPercent(value, false, market)
+    : formatNumeric(value, market);
+  return suffix && suffix !== "%" && formatted !== "—" ? `${formatted}${suffix}` : formatted;
 }
 
 const dashboardTabs = [
@@ -237,6 +225,10 @@ const dashboardTabs = [
 
 function Workspace({ user, onLogout }) {
   const [activeTab, setActiveTab] = useState("research");
+  const [researchTab, setResearchTab] = useState(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    return researchTabs.some((tab) => tab.id === requestedTab) ? requestedTab : "overview";
+  });
   const [query, setQuery] = useState("");
   const [ticker, setTicker] = useState("");
   const [period, setPeriod] = useState("1y");
@@ -247,6 +239,11 @@ function Workspace({ user, onLogout }) {
   const [savedStocks, setSavedStocks] = useState([]);
   const [researchHistory, setResearchHistory] = useState([]);
   const [analysis, setAnalysis] = useState(null);
+  const [analysisType, setAnalysisType] = useState("fundamental");
+  const [quote, setQuote] = useState(null);
+  const [quoteError, setQuoteError] = useState("");
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [showDataQuality, setShowDataQuality] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -282,6 +279,44 @@ function Workspace({ user, onLogout }) {
       });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    function restoreResearchTab() {
+      const requestedTab = new URLSearchParams(window.location.search).get("tab");
+      if (researchTabs.some((tab) => tab.id === requestedTab)) setResearchTab(requestedTab);
+    }
+    window.addEventListener("popstate", restoreResearchTab);
+    return () => window.removeEventListener("popstate", restoreResearchTab);
+  }, []);
+
+  useEffect(() => {
+    if (!analysis) {
+      setQuote(null);
+      setQuoteError("");
+      return undefined;
+    }
+    let active = true;
+    setQuoteLoading(true);
+    setQuoteError("");
+    request(`/api/stocks/${encodeURIComponent(analysis.ticker)}/quote?market=${analysis.market}`)
+      .then((result) => {
+        if (active) setQuote(result);
+      })
+      .catch((requestError) => {
+        if (active) setQuoteError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setQuoteLoading(false);
+      });
+    return () => { active = false; };
+  }, [analysis?.ticker, analysis?.market]);
+
+  function setResearchTabInUrl(tabId) {
+    setResearchTab(tabId);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tabId);
+    window.history.pushState({ researchTab: tabId }, "", url);
+  }
 
   async function logout() {
     await request("/api/auth/logout", { method: "POST" });
@@ -323,24 +358,47 @@ function Workspace({ user, onLogout }) {
     }
   }
 
-  async function analyzeStock(selectedTicker, selectedMarket = market) {
+  async function analyzeStock(
+    selectedTicker,
+    selectedMarket = market,
+    selectedAnalysisType = analysisType,
+    selectedPeriod = period,
+    selectedInterval = "1d",
+    navigateResultTab = true,
+  ) {
     setActiveTab("research");
     setError("");
     setNotice("");
-    setAnalysis(null);
+    if (!analysis || analysis.ticker !== selectedTicker || analysis.market !== selectedMarket) {
+      setAnalysis(null);
+      setQuote(null);
+    }
     setBusy(true);
     try {
-      const result = await request("/api/research/fundamental", {
+      const endpoint = selectedAnalysisType === "technical"
+        ? "/api/research/technical"
+        : "/api/research/fundamental";
+      const result = await request(endpoint, {
         method: "POST",
-        body: JSON.stringify({ ticker: selectedTicker, market: selectedMarket, period }),
+        body: JSON.stringify({
+          ticker: selectedTicker,
+          market: selectedMarket,
+          period: selectedPeriod,
+          ...(selectedAnalysisType === "technical" ? { interval: selectedInterval } : {}),
+        }),
       });
       setAnalysis(result);
+      setAnalysisType(selectedAnalysisType);
       setTicker(result.ticker);
       setMarket(result.market);
-      try {
-        await refreshHistory();
-      } catch (historyError) {
-        setError(`Analysis completed, but research history could not be refreshed: ${historyError.message}`);
+      const resultTab = selectedAnalysisType === "technical" ? "technical" : "fundamentals";
+      if (navigateResultTab && researchTab !== resultTab) setResearchTabInUrl(resultTab);
+      if (selectedAnalysisType === "fundamental") {
+        try {
+          await refreshHistory();
+        } catch (historyError) {
+          setError(`Analysis completed, but research history could not be refreshed: ${historyError.message}`);
+        }
       }
     } catch (requestError) {
       setError(requestError.message);
@@ -352,6 +410,55 @@ function Workspace({ user, onLogout }) {
   async function analyze(event) {
     event.preventDefault();
     await analyzeStock(ticker);
+  }
+
+  async function selectResearchTab(tabId) {
+    setResearchTabInUrl(tabId);
+    if (busy || !ticker) return;
+    if (tabId === "technical" && analysisType !== "technical") {
+      await analyzeStock(ticker, market, "technical", period, "1d", false);
+    } else if (tabId === "fundamentals" && analysisType !== "fundamental") {
+      await analyzeStock(ticker, market, "fundamental", period, "1d", false);
+    }
+  }
+
+  async function refreshQuote() {
+    if (!analysis) return;
+    setQuoteLoading(true);
+    setQuoteError("");
+    try {
+      setQuote(await request(
+        `/api/stocks/${encodeURIComponent(analysis.ticker)}/quote?market=${analysis.market}`,
+      ));
+    } catch (requestError) {
+      setQuoteError(requestError.message);
+    } finally {
+      setQuoteLoading(false);
+    }
+  }
+
+  function exportMarkdown() {
+    if (!analysis) return;
+    const lines = [
+      `# ${quote?.company_name || analysis.company_name} (${analysis.ticker})`,
+      "",
+      `- Market: ${analysis.market}`,
+      `- Data retrieved: ${new Date(quote?.source?.retrieved_at || analysis.source.retrieved_at).toLocaleString()}`,
+      `- Source: ${quote?.source?.provider || analysis.source.provider}`,
+      "",
+      "## Available analysis",
+      `- ${analysisType === "technical" ? "Trend" : "Company"}: ${analysisType === "technical" ? analysis.trend : analysis.company_name}`,
+      `- ${analysisType === "technical" ? analysis.summary : (analysis.findings || []).join("; ") || "No findings available."}`,
+      "",
+      "Technical indicators describe historical market conditions and are not guaranteed predictions. Not financial advice.",
+    ];
+    const file = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${analysis.ticker}-research.md`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   async function saveStock() {
@@ -401,6 +508,8 @@ function Workspace({ user, onLogout }) {
         return;
       }
       setAnalysis(report.result);
+      setAnalysisType("fundamental");
+      setResearchTabInUrl("fundamentals");
       setActiveTab("research");
       setTicker(report.ticker);
       setMarket(report.market);
@@ -430,6 +539,20 @@ function Workspace({ user, onLogout }) {
     const tabs = event.currentTarget.parentElement.querySelectorAll('[role="tab"]');
     tabs[nextIndex]?.focus();
     setActiveTab(dashboardTabs[nextIndex].id);
+  }
+
+  function handleResearchTabKeyDown(event, currentIndex) {
+    let nextIndex;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % researchTabs.length;
+    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + researchTabs.length) % researchTabs.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = researchTabs.length - 1;
+    else return;
+
+    event.preventDefault();
+    const tabs = event.currentTarget.parentElement.querySelectorAll('[role="tab"]');
+    tabs[nextIndex]?.focus();
+    selectResearchTab(researchTabs[nextIndex].id);
   }
 
   return (
@@ -647,7 +770,7 @@ function Workspace({ user, onLogout }) {
       <section className="research-panel">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">FUNDAMENTAL ANALYSIS</p>
+            <p className="eyebrow">RESEARCH ANALYSIS</p>
             <h2>Research a public company</h2>
           </div>
           <span className="provider-badge">Powered by yfinance</span>
@@ -695,8 +818,28 @@ function Workspace({ user, onLogout }) {
         {ticker && (
           <form className="analysis-form" onSubmit={analyze}>
             <p className="selected-stock">{ticker} · {market} · {period}</p>
+            <div className="analysis-agent-select" role="group" aria-label="Choose analysis agent">
+              <button
+                type="button"
+                className={analysisType === "fundamental" ? "selected" : ""}
+                aria-pressed={analysisType === "fundamental"}
+                onClick={() => {
+                  setAnalysisType("fundamental");
+                  setAnalysis(null);
+                }}
+              >Fundamental</button>
+              <button
+                type="button"
+                className={analysisType === "technical" ? "selected" : ""}
+                aria-pressed={analysisType === "technical"}
+                onClick={() => {
+                  setAnalysisType("technical");
+                  setAnalysis(null);
+                }}
+              >Technical</button>
+            </div>
             <button type="submit" className="primary-button" disabled={busy}>
-              {busy ? "Analyzing..." : `Analyze ${ticker}`}
+              {busy ? "Analyzing..." : `Run ${analysisType} analysis`}
             </button>
           </form>
         )}
@@ -705,37 +848,68 @@ function Workspace({ user, onLogout }) {
 
       {analysis && (
         <section className="analysis-results">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">{analysis.ticker} · {analysis.market} · FUNDAMENTAL ANALYSIS</p>
-              <h2>{analysis.company_name}</h2>
-            </div>
-            <div className="analysis-actions">
-              <p className="data-timestamp">Retrieved {new Date(analysis.source.retrieved_at).toLocaleString()}</p>
-              <input
-                aria-label="Watchlist name"
-                value={watchlistName}
-                onChange={(event) => setWatchlistName(event.target.value)}
-                placeholder="Watchlist name"
-                maxLength="60"
-              />
-              <button className="ghost-button" disabled={busy} onClick={saveStock}>Save to watchlist</button>
-            </div>
-          </div>
+          <StockHeader
+            analysis={analysis}
+            quote={quote}
+            quoteLoading={quoteLoading}
+            quoteError={quoteError}
+            watchlistNames={watchlistNames}
+            watchlistName={watchlistName}
+            onWatchlistNameChange={setWatchlistName}
+            onSave={saveStock}
+            onRefresh={refreshQuote}
+            onExport={exportMarkdown}
+            onPrint={() => window.print()}
+            onCompare={() => selectResearchTab("fundamentals")}
+            onToggleQuality={() => setShowDataQuality((open) => !open)}
+            showDataQuality={showDataQuality}
+            busy={busy}
+          />
+          <DataQualityDrawer quote={quote} open={showDataQuality} onClose={() => setShowDataQuality(false)} />
+          <nav className="research-tabs" role="tablist" aria-label="Stock research sections">
+            {researchTabs.map((tab, index) => (
+              <button
+                type="button"
+                key={tab.id}
+                role="tab"
+                id={`research-tab-${tab.id}`}
+                aria-selected={researchTab === tab.id}
+                aria-controls={`research-panel-${tab.id}`}
+                tabIndex={researchTab === tab.id ? 0 : -1}
+                onClick={() => selectResearchTab(tab.id)}
+                onKeyDown={(event) => handleResearchTabKeyDown(event, index)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
 
+          {researchTab === "overview" && (
+            <div id="research-panel-overview" role="tabpanel" aria-labelledby="research-tab-overview">
+              <ResearchOverview
+                analysis={analysis}
+                analysisType={analysisType}
+                quote={quote}
+                onSelectTab={selectResearchTab}
+              />
+            </div>
+          )}
+
+          {researchTab === "fundamentals" && analysisType === "fundamental" ? (
+            <>
           <div className="metric-grid">
-            <Metric label="Market cap" value={formatCurrency(analysis.metrics.market_cap, analysis.currency)} />
-            <Metric label="Latest price" value={formatCurrency(analysis.metrics.current_price, analysis.currency)} />
-            <Metric label="Trailing P/E" value={formatNumber(analysis.metrics.trailing_pe)} />
-            <Metric label="Price to book" value={formatNumber(analysis.metrics.price_to_book)} />
-            <Metric label="Return on equity" value={formatNumber(analysis.metrics.return_on_equity_percent, "%")} />
-            <Metric label="Profit margin" value={formatNumber(analysis.metrics.profit_margin_percent, "%")} />
-            <Metric label="Operating margin" value={formatNumber(analysis.metrics.operating_margin_percent, "%")} />
-            <Metric label="Revenue growth" value={formatNumber(analysis.metrics.revenue_growth_percent, "%")} />
-            <Metric label="Net income growth" value={formatNumber(analysis.metrics.net_income_growth_percent, "%")} />
-            <Metric label="Debt to equity" value={formatNumber(analysis.metrics.debt_to_equity_percent, "%")} />
-            <Metric label="Net debt" value={formatCurrency(analysis.metrics.net_debt, analysis.currency)} />
-            <Metric label="Current ratio" value={formatNumber(analysis.metrics.current_ratio)} />
+            <Metric label="Market cap" value={formatCurrency(analysis.metrics.market_cap, analysis.currency, analysis.market)} />
+            <Metric label="Latest price" value={formatPrice(analysis.metrics.current_price, analysis.currency, analysis.market)} />
+            <Metric label="Trailing P/E" value={formatNumber(analysis.metrics.trailing_pe, "", analysis.market)} />
+            <Metric label="Price to book" value={formatNumber(analysis.metrics.price_to_book, "", analysis.market)} />
+            <Metric label="Return on equity" value={formatNumber(analysis.metrics.return_on_equity_percent, "%", analysis.market)} />
+            <Metric label="Profit margin" value={formatNumber(analysis.metrics.profit_margin_percent, "%", analysis.market)} />
+            <Metric label="Operating margin" value={formatNumber(analysis.metrics.operating_margin_percent, "%", analysis.market)} />
+            <Metric label="Revenue growth" value={formatNumber(analysis.metrics.revenue_growth_percent, "%", analysis.market)} />
+            <Metric label="Net income growth" value={formatNumber(analysis.metrics.net_income_growth_percent, "%", analysis.market)} />
+            <Metric label="Debt to equity" value={formatNumber(analysis.metrics.debt_to_equity_percent, "%", analysis.market)} />
+            <Metric label="Net debt" value={formatCurrency(analysis.metrics.net_debt, analysis.currency, analysis.market)} />
+            <Metric label="Current ratio" value={formatNumber(analysis.metrics.current_ratio, "", analysis.market)} />
           </div>
 
           <div className="analysis-columns">
@@ -755,33 +929,7 @@ function Workspace({ user, onLogout }) {
 
           <section className="result-card peer-history">
             <h3>Peer comparison {analysis.industry ? `· ${analysis.industry}` : ""}</h3>
-            {analysis.peer_comparisons.length ? (
-              <div className="table-scroll">
-                <table>
-                  <thead><tr><th>Company</th><th>P/E</th><th>P/B</th><th>ROE</th><th>Profit margin</th><th>Debt/equity</th></tr></thead>
-                  <tbody>
-                    <tr className="subject-company">
-                      <td>{analysis.company_name} ({analysis.ticker})</td>
-                      <td>{formatNumber(analysis.metrics.trailing_pe)}</td>
-                      <td>{formatNumber(analysis.metrics.price_to_book)}</td>
-                      <td>{formatNumber(analysis.metrics.return_on_equity_percent, "%")}</td>
-                      <td>{formatNumber(analysis.metrics.profit_margin_percent, "%")}</td>
-                      <td>{formatNumber(analysis.metrics.debt_to_equity_percent, "%")}</td>
-                    </tr>
-                    {analysis.peer_comparisons.map((peer) => (
-                      <tr key={peer.ticker}>
-                        <td>{peer.company_name} ({peer.ticker})</td>
-                        <td>{formatNumber(peer.trailing_pe)}</td>
-                        <td>{formatNumber(peer.price_to_book)}</td>
-                        <td>{formatNumber(peer.return_on_equity_percent, "%")}</td>
-                        <td>{formatNumber(peer.profit_margin_percent, "%")}</td>
-                        <td>{formatNumber(peer.debt_to_equity_percent, "%")}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : <p className="muted">Comparable-company ratios were not available. See the data gaps above.</p>}
+            <PeerComparisonTable analysis={analysis} />
           </section>
 
           <section className="result-card financial-history">
@@ -794,10 +942,10 @@ function Workspace({ user, onLogout }) {
                     {analysis.historical_financials.map((row) => (
                       <tr key={row.period}>
                         <td>{row.period}</td>
-                        <td>{formatCurrency(row.revenue, analysis.currency)}</td>
-                        <td>{formatCurrency(row.net_income, analysis.currency)}</td>
-                        <td>{formatCurrency(row.total_debt, analysis.currency)}</td>
-                        <td>{formatCurrency(row.cash, analysis.currency)}</td>
+                        <td>{formatCurrency(row.revenue, analysis.currency, analysis.market)}</td>
+                        <td>{formatCurrency(row.net_income, analysis.currency, analysis.market)}</td>
+                        <td>{formatCurrency(row.total_debt, analysis.currency, analysis.market)}</td>
+                        <td>{formatCurrency(row.cash, analysis.currency, analysis.market)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -818,17 +966,77 @@ function Workspace({ user, onLogout }) {
                   {analysis.market_data.prices.slice(-5).reverse().map((row) => (
                     <tr key={row.date}>
                       <td>{row.date}</td>
-                      <td>{formatNumber(row.open)}</td>
-                      <td>{formatNumber(row.high)}</td>
-                      <td>{formatNumber(row.low)}</td>
-                      <td>{formatNumber(row.close)}</td>
-                      <td>{row.volume == null ? "Not available" : row.volume.toLocaleString()}</td>
+                      <td>{formatPrice(row.open, analysis.currency, analysis.market)}</td>
+                      <td>{formatPrice(row.high, analysis.currency, analysis.market)}</td>
+                      <td>{formatPrice(row.low, analysis.currency, analysis.market)}</td>
+                      <td>{formatPrice(row.close, analysis.currency, analysis.market)}</td>
+                      <td>{formatNumeric(row.volume, analysis.market, 0)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </section>
+            </>
+          ) : null}
+          {researchTab === "fundamentals" && analysisType !== "fundamental" && (
+            <section className="result-card" role="tabpanel" aria-labelledby="research-tab-fundamentals">
+              <h3>Fundamentals need a separate agent run</h3>
+              <p>The current result is technical-only. Run the Fundamentals agent to display provider-returned financial metrics and peers.</p>
+              <button className="primary-button" type="button" disabled={busy} onClick={() => analyzeStock(ticker, market, "fundamental", period)}>
+                Run Fundamentals
+              </button>
+            </section>
+          )}
+          {researchTab === "technical" && analysisType === "technical" && (
+            <section id="research-panel-technical" role="tabpanel" aria-labelledby="research-tab-technical">
+              <TechnicalDashboard analysis={analysis} busy={busy} onRunAnalysis={analyzeStock} />
+            </section>
+          )}
+          {researchTab === "technical" && analysisType !== "technical" && (
+            <section className="result-card" role="tabpanel" aria-labelledby="research-tab-technical">
+              <h3>Technical analysis needs a separate agent run</h3>
+              <p>The current result is fundamental-only. Run the Technical agent to load historical indicators and chart data.</p>
+              <button className="primary-button" type="button" disabled={busy} onClick={() => analyzeStock(ticker, market, "technical", "1y", "1d")}>
+                Run Technical analysis
+              </button>
+            </section>
+          )}
+          {["news", "risk", "report"].includes(researchTab) && (
+            <section id={`research-panel-${researchTab}`} role="tabpanel" aria-labelledby={`research-tab-${researchTab}`} className="result-card placeholder-panel">
+              <h3>{researchTabs.find((tab) => tab.id === researchTab)?.label}</h3>
+              <p>Available once the Supervisor and News/Risk agents are enabled.</p>
+            </section>
+          )}
+          {researchTab === "sources" && (
+            <section id="research-panel-sources" role="tabpanel" aria-labelledby="research-tab-sources" className="result-card">
+              <h3>Sources</h3>
+              <p>Last refreshed: {new Date(quote?.source?.retrieved_at || analysis.source.retrieved_at).toLocaleString()}</p>
+              <div className="table-scroll">
+                <table aria-label="Sources used in this research">
+                  <thead><tr><th>Type</th><th>Name</th><th>URL</th><th>Retrieved at</th><th>Used by</th></tr></thead>
+                  <tbody>
+                    <tr>
+                      <td>Market and analysis data</td>
+                      <td>{analysis.source.provider}</td>
+                      <td><a href={analysis.source.url} target="_blank" rel="noreferrer">Provider page</a></td>
+                      <td>{new Date(analysis.source.retrieved_at).toLocaleString()}</td>
+                      <td>{analysisType === "technical" ? "Technical indicators" : "Fundamental analysis"}</td>
+                    </tr>
+                    {quote?.source && (
+                      <tr>
+                        <td>Quote</td><td>{quote.source.provider}</td>
+                        <td><a href={quote.source.url} target="_blank" rel="noreferrer">Provider page</a></td>
+                        <td>{new Date(quote.source.retrieved_at).toLocaleString()}</td><td>Stock header and snapshot</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <button className="ghost-button" type="button" disabled={quoteLoading} onClick={refreshQuote}>Refresh quote</button>
+              <p className="muted">Provider content hashes and publication dates are not exposed by the current data provider contract.</p>
+            </section>
+          )}
           <p className="source-note">
             Source: <a href={analysis.source.url} target="_blank" rel="noreferrer">{analysis.source.provider}</a>.
             Historical data and calculated metrics are informational, not investment advice.
@@ -843,7 +1051,15 @@ function Workspace({ user, onLogout }) {
 }
 
 function Metric({ label, value }) {
-  return <div className="metric-card"><span>{label}</span><strong>{value}</strong></div>;
+  const unavailable = value == null || value === "—";
+  return (
+    <div
+      className="metric-card"
+      title={unavailable ? `${label} unavailable; see Data gaps and limitations for the provider reason.` : undefined}
+    >
+      <span>{label}</span><strong>{value ?? "—"}</strong>
+    </div>
+  );
 }
 
 function App() {
