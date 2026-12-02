@@ -96,6 +96,26 @@ def _industry_peer_tickers(industry_key: str) -> list[str]:
     return tickers
 
 
+def _indian_market_peer_quotes(sector: str, market: str) -> list[dict[str, Any]]:
+    exchange = "NSI" if market == "NSE" else "BSE"
+    query = yf.EquityQuery(
+        "and",
+        [
+            yf.EquityQuery("eq", ["region", "in"]),
+            yf.EquityQuery("eq", ["exchange", exchange]),
+            yf.EquityQuery("eq", ["sector", sector]),
+        ],
+    )
+    return list(
+        yf.screen(
+            query,
+            size=50,
+            sortField="intradaymarketcap",
+            sortAsc=False,
+        ).get("quotes", [])
+    )
+
+
 def _same_industry(peer_info: dict[str, Any], industry: str, industry_key: str | None) -> bool:
     peer_industry_key = peer_info.get("industryKey")
     if industry_key and peer_industry_key:
@@ -128,7 +148,7 @@ def _peer_comparisons(
             candidates.append(peer_ticker)
 
     industry_lookup_failed = False
-    if industry_key:
+    if industry_key and market == "US":
         try:
             industry_tickers = _call_provider(
                 f"retrieve companies in the {industry} industry",
@@ -139,6 +159,20 @@ def _peer_comparisons(
         else:
             for peer_ticker in industry_tickers:
                 add_candidate(peer_ticker)
+
+    screener_lookup_failed = False
+    sector = info.get("sector")
+    if market in {"NSE", "BSE"} and sector:
+        try:
+            market_quotes = _call_provider(
+                f"screen {market} stocks in the {sector} sector",
+                lambda: _indian_market_peer_quotes(str(sector), market),
+            )
+        except YFinanceError:
+            screener_lookup_failed = True
+        else:
+            for quote in market_quotes:
+                add_candidate(quote.get("symbol"), quote.get("exchange"))
 
     search_lookup_failed = False
     if len(candidates) < 3:
@@ -154,7 +188,7 @@ def _peer_comparisons(
             add_candidate(quote.get("symbol"), quote.get("exchange"))
 
     if not candidates:
-        if industry_lookup_failed or search_lookup_failed:
+        if industry_lookup_failed or screener_lookup_failed or search_lookup_failed:
             return [], f"Peer comparison could not be retrieved for {industry} from Yahoo Finance."
         return [], f"No same-market peer candidates were found in the {industry} industry."
 

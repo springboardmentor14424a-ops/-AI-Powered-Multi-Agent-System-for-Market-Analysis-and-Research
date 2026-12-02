@@ -1,6 +1,7 @@
 from datetime import datetime
 
 import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
 
 from app import fundamental_analysis
@@ -139,6 +140,78 @@ def test_fundamental_analysis_uses_industry_directory_for_peer_comparisons(monke
 
     assert [peer.ticker for peer in result.peer_comparisons] == ["PEER1", "PEER2", "PEER3"]
     assert any("Price-to-book was unavailable for 3 of 3" in gap for gap in result.data_gaps)
+
+
+@pytest.mark.parametrize(
+    ("market", "target_ticker", "exchange", "peer_suffix"),
+    [
+        ("NSE", "TCS.NS", "NSI", ".NS"),
+        ("BSE", "TCS.BO", "BSE", ".BO"),
+    ],
+)
+def test_indian_peer_comparisons_use_market_screener(
+    monkeypatch,
+    market,
+    target_ticker,
+    exchange,
+    peer_suffix,
+):
+    industry_key = "information-technology-services"
+    target = FakeTicker(
+        {
+            "shortName": "TCS",
+            "industry": "Information Technology Services",
+            "industryKey": industry_key,
+            "sector": "Technology",
+        },
+        pd.DataFrame(),
+        pd.DataFrame(),
+        pd.DataFrame(),
+        _history(),
+    )
+    peer_symbols = [f"HCLTECH{peer_suffix}", f"WIPRO{peer_suffix}", f"INFY{peer_suffix}"]
+    peer_infos = {
+        symbol: {
+            "shortName": symbol,
+            "industry": "Information Technology Services",
+            "industryKey": industry_key,
+            "trailingPE": 20,
+        }
+        for symbol in peer_symbols
+    }
+    screened_queries = []
+
+    def fake_screen(query, **kwargs):
+        screened_queries.append((query, kwargs))
+        return {
+            "quotes": [
+                {"symbol": target_ticker, "exchange": exchange},
+                *({"symbol": symbol, "exchange": exchange} for symbol in peer_symbols),
+            ]
+        }
+
+    monkeypatch.setattr(
+        fundamental_analysis.yf,
+        "Ticker",
+        lambda ticker: target if ticker == target_ticker else FakeTicker(
+            peer_infos[ticker], pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), _history()
+        ),
+    )
+    monkeypatch.setattr(fundamental_analysis.yf, "screen", fake_screen)
+    monkeypatch.setattr(
+        fundamental_analysis.yf,
+        "Search",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("sector screener should find peers")),
+    )
+
+    result = fundamental_analysis.run_fundamental_analysis("TCS", market=market)
+
+    assert [peer.ticker for peer in result.peer_comparisons] == peer_symbols
+    query, options = screened_queries[0]
+    assert query.operator == "AND"
+    assert any(item.operands == ["region", "in"] for item in query.operands)
+    assert any(item.operands == ["exchange", exchange] for item in query.operands)
+    assert options["size"] == 50
 
 
 def test_fundamental_analysis_calculates_ratios_when_yahoo_does_not_provide_them(monkeypatch):
