@@ -11,14 +11,24 @@ from fastapi.security import OAuth2PasswordBearer,OAuth2PasswordRequestForm
 from jose import jwt, JWTError
 from app.auth import SECRET_KEY, ALGORITHM
 
-Base.metadata.create_all(bind=engine)
+from fastapi import Query
+from app.stock_service import (
+    search_stock,
+    get_stock_price,
+    get_historical_data
+)
 
+from app.fundamental_agent import analyze_fundamentals
+from app.news_agent import analyze_news
+Base.metadata.create_all(bind=engine)
+from app.technical_agent import analyze_technical
 app = FastAPI(
     title="Multi-Agent Stock Research Analyst",
     description="Backend API for stock research and user management",
     version="1.0.0"
 )
-
+from app.risk_agent import analyze_risk
+from app.supervisor_agent import run_full_research
 
 @app.get("/")
 def home():
@@ -132,3 +142,143 @@ def read_current_user(
     current_user: models.User = Depends(get_current_user)
 ):
     return current_user
+
+# MODULE 2: STOCK SEARCH
+
+@app.get("/stocks/search")
+def stock_search(query: str):
+    results = search_stock(query)
+
+    if not results:
+        raise HTTPException(
+            status_code=404,
+            detail="No stocks found"
+        )
+
+    return {
+        "query": query,
+        "results": results
+    }
+
+
+# GET CURRENT STOCK PRICE
+
+@app.get("/stocks/{symbol}/price")
+def stock_price(symbol: str):
+    result = get_stock_price(symbol)
+
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Stock data not found"
+        )
+
+    return result
+
+
+# GET HISTORICAL STOCK DATA
+
+@app.get("/stocks/{symbol}/history")
+def stock_history(
+    symbol: str,
+    period: str = Query(default="1mo")
+):
+    allowed_periods = ["1mo", "3mo", "6mo", "1y", "2y", "5y"]
+
+    if period not in allowed_periods:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid period"
+        )
+
+    result = get_historical_data(symbol, period)
+
+    if not result:
+        raise HTTPException(
+            status_code=404,
+            detail="Historical data not found"
+        )
+
+    return {
+        "symbol": symbol.upper(),
+        "period": period,
+        "history": result
+    }
+
+# MODULE 3: FUNDAMENTAL ANALYSIS AGENT
+
+@app.get("/agents/fundamental/{symbol}")
+def fundamental_analysis(symbol: str):
+
+    result = analyze_fundamentals(symbol)
+
+    if "error" in result:
+        raise HTTPException(
+            status_code=404,
+            detail=result["error"]
+        )
+
+    return result
+# TECHNICAL ANALYSIS AGENT
+
+@app.get("/agents/technical/{symbol}")
+def technical_analysis(symbol: str):
+
+    result = analyze_technical(symbol)
+
+    if "error" in result:
+        raise HTTPException(
+            status_code=404,
+            detail=result["error"]
+        )
+
+    return result
+@app.get("/agents/news/{symbol}")
+def news_analysis(symbol: str):
+    result = analyze_news(symbol)
+
+    if "error" in result:
+        raise HTTPException(
+            status_code=404,
+            detail=result["error"]
+        )
+
+    return result
+@app.get("/agents/risk/{symbol}")
+def risk_analysis(symbol: str):
+    result = analyze_risk(symbol)
+
+    if "error" in result:
+        raise HTTPException(
+            status_code=404,
+            detail=result["error"]
+        )
+
+    return result
+# MODULE 4: SUPERVISOR AGENT
+
+@app.get("/agents/research/{symbol}")
+def full_research(symbol: str):
+
+    result = run_full_research(symbol)
+
+    if not result:
+        raise HTTPException(
+            status_code=404,
+            detail="Research could not be completed"
+        )
+
+    return result# MODULE 4: SUPERVISOR AGENT
+
+@app.get("/agents/research/{symbol}")
+def full_research(symbol: str):
+
+    result = run_full_research(symbol)
+
+    if not result:
+        raise HTTPException(
+            status_code=404,
+            detail="Research could not be completed"
+        )
+
+    return result
