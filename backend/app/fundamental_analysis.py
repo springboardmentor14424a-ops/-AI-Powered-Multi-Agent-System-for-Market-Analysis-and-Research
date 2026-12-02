@@ -87,44 +87,91 @@ def _financial_periods(
     ]
 
 
+def _industry_peer_tickers(industry_key: str) -> list[str]:
+    industry = yf.Industry(industry_key)
+    tickers: list[str] = []
+    for companies in (industry.top_performing_companies, industry.top_growth_companies):
+        if companies is not None:
+            tickers.extend(str(ticker) for ticker in companies.index)
+    return tickers
+
+
+def _same_industry(peer_info: dict[str, Any], industry: str, industry_key: str | None) -> bool:
+    peer_industry_key = peer_info.get("industryKey")
+    if industry_key and peer_industry_key:
+        return str(peer_industry_key).casefold() == industry_key.casefold()
+    peer_industry = peer_info.get("industry")
+    return bool(peer_industry) and str(peer_industry).casefold() == industry.casefold()
+
+
 def _peer_comparisons(
     ticker: str,
     market: str,
     info: dict[str, Any],
 ) -> tuple[list[PeerComparison], str | None]:
-    industry = info.get("industry")
+    industry_name = info.get("industry")
+    industry_key = info.get("industryKey")
+    industry = str(industry_name or industry_key or "").strip()
     if not industry:
         return [], "Peer comparison unavailable because Yahoo Finance did not provide an industry."
 
-    try:
-        search = _call_provider(
-            f"search for {industry} peers",
-            lambda: yf.Search(industry, max_results=16, news_count=0, lists_count=0),
-        )
-    except YFinanceError:
-        return [], "Peer comparison could not be retrieved from Yahoo Finance."
+    seen_tickers = {ticker}
+    candidates: list[str] = []
+
+    def add_candidate(peer_ticker: str | None, exchange: str | None = None) -> None:
+        if (
+            peer_ticker
+            and peer_ticker not in seen_tickers
+            and _belongs_to_market(peer_ticker, exchange, market)
+        ):
+            seen_tickers.add(peer_ticker)
+            candidates.append(peer_ticker)
+
+    industry_lookup_failed = False
+    if industry_key:
+        try:
+            industry_tickers = _call_provider(
+                f"retrieve companies in the {industry} industry",
+                lambda: _industry_peer_tickers(str(industry_key)),
+            )
+        except YFinanceError:
+            industry_lookup_failed = True
+        else:
+            for peer_ticker in industry_tickers:
+                add_candidate(peer_ticker)
+
+    search_lookup_failed = False
+    if len(candidates) < 3:
+        try:
+            search_quotes = _call_provider(
+                f"search for {industry} peers",
+                lambda: list(yf.Search(industry, max_results=16, news_count=0, lists_count=0).quotes),
+            )
+        except YFinanceError:
+            search_lookup_failed = True
+            search_quotes = []
+        for quote in search_quotes:
+            add_candidate(quote.get("symbol"), quote.get("exchange"))
+
+    if not candidates:
+        if industry_lookup_failed or search_lookup_failed:
+            return [], f"Peer comparison could not be retrieved for {industry} from Yahoo Finance."
+        return [], f"No same-market peer candidates were found in the {industry} industry."
 
     peers: list[PeerComparison] = []
-    seen_tickers = {ticker}
-    for quote in search.quotes:
-        peer_ticker = quote.get("symbol")
-        if (
-            not peer_ticker
-            or peer_ticker in seen_tickers
-            or not _belongs_to_market(peer_ticker, quote.get("exchange"), market)
-        ):
-            continue
-        seen_tickers.add(peer_ticker)
+    peer_lookup_failed = False
+    for peer_ticker in candidates:
         try:
             peer_info = _call_provider(
                 f"retrieve company information for peer {peer_ticker}",
                 lambda: yf.Ticker(peer_ticker).get_info(),
             )
         except YFinanceError:
+            peer_lookup_failed = True
             continue
         if not isinstance(peer_info, dict):
             continue
-        if str(peer_info.get("industry", "")).casefold() != str(industry).casefold():
+        if not _same_industry(peer_info, industry, str(industry_key) if industry_key else None):
             continue
 
         peer = PeerComparison(
@@ -151,6 +198,8 @@ def _peer_comparisons(
             break
 
     if not peers:
+        if peer_lookup_failed:
+            return [], f"Yahoo Finance could not provide comparable-company metrics for the {industry} industry."
         return [], f"No comparable companies with available financial metrics were found in {industry}."
     return peers, None
 
@@ -254,8 +303,6 @@ def run_fundamental_analysis(
     if earnings_growth is not None:
         direction = "increased" if earnings_growth >= 0 else "decreased"
         findings.append(f"Net income {direction} {abs(earnings_growth):.1f}% between the two latest reported periods.")
-    elif latest and latest.net_income is not None and previous and previous.net_income is not None:
-        data_gaps.append("Net income growth was not calculated because the prior period was zero or negative.")
     if metrics.return_on_equity_percent is not None:
         findings.append(f"Return on equity was {metrics.return_on_equity_percent:.1f}% for the latest available data.")
     if metrics.profit_margin_percent is not None:
@@ -269,26 +316,53 @@ def run_fundamental_analysis(
         findings.append(f"Latest reported balances imply a {position} position of {abs(metrics.net_debt):,.2f}.")
     if peer_comparisons:
         findings.append(
-            f"Compared valuation and financial ratios with {len(peer_comparisons)} companies in {info['industry']}."
+            f"Compared valuation and financial ratios with {len(peer_comparisons)} companies in "
+            f"{info.get('industry') or info.get('industryKey')}."
         )
     if not findings:
         findings.append("Yahoo Finance returned company data, but there was not enough information to calculate a trend.")
 
-    for label, value in (
-        ("Revenue", latest.revenue if latest else None),
-        ("Net income", latest.net_income if latest else None),
-        ("Total debt", latest.total_debt if latest else None),
-        ("Cash", latest.cash if latest else None),
-        ("Shareholders' equity", latest.shareholders_equity if latest else None),
-        ("Trailing P/E", metrics.trailing_pe),
-        ("Price-to-book", metrics.price_to_book),
-        ("Return on equity", metrics.return_on_equity_percent),
-        ("Current ratio", metrics.current_ratio),
-    ):
+    missing_metric_gaps = (
+        ("Market capitalization", metrics.market_cap, "was not available from Yahoo Finance."),
+        ("Current price", metrics.current_price, "was not available from Yahoo Finance."),
+        (
+            "Trailing P/E",
+            metrics.trailing_pe,
+            "was unavailable or not meaningful, including when trailing earnings are non-positive.",
+        ),
+        ("Price-to-book", metrics.price_to_book, "was unavailable or could not be calculated from positive equity."),
+        ("Return on equity", metrics.return_on_equity_percent, "was not available from Yahoo Finance."),
+        ("Profit margin", metrics.profit_margin_percent, "was not available from Yahoo Finance."),
+        ("Operating margin", metrics.operating_margin_percent, "was not available from Yahoo Finance."),
+        ("Debt-to-equity", metrics.debt_to_equity_percent, "was unavailable or could not be calculated from positive equity."),
+        ("Net debt", metrics.net_debt, "could not be calculated because reported debt or cash was unavailable."),
+        ("Current ratio", metrics.current_ratio, "was not available from Yahoo Finance."),
+        (
+            "Revenue growth",
+            metrics.revenue_growth_percent,
+            "could not be calculated from comparable reported periods with a positive prior value.",
+        ),
+        (
+            "Net income growth",
+            metrics.net_income_growth_percent,
+            "could not be calculated from comparable reported periods with a positive prior value.",
+        ),
+    )
+    for label, value, reason in missing_metric_gaps:
         if value is None:
-            data_gaps.append(f"{label} was not available from Yahoo Finance.")
+            data_gaps.append(f"{label} {reason}")
     if not financials:
         data_gaps.append("No annual financial statements were available.")
+    else:
+        for label, value in (
+            ("revenue", latest.revenue if latest else None),
+            ("net income", latest.net_income if latest else None),
+            ("total debt", latest.total_debt if latest else None),
+            ("cash", latest.cash if latest else None),
+            ("shareholders' equity", latest.shareholders_equity if latest else None),
+        ):
+            if value is None:
+                data_gaps.append(f"Latest reported {label} was not available from Yahoo Finance.")
     if latest:
         for label, value in (
             ("revenue", latest.revenue),
@@ -299,6 +373,18 @@ def run_fundamental_analysis(
                 data_gaps.append(
                     f"Yahoo Finance reported negative {label}; verify the source financial statement."
                 )
+    for label, attribute in (
+        ("Trailing P/E", "trailing_pe"),
+        ("Price-to-book", "price_to_book"),
+        ("Return on equity", "return_on_equity_percent"),
+        ("Profit margin", "profit_margin_percent"),
+        ("Debt-to-equity", "debt_to_equity_percent"),
+    ):
+        missing_peers = sum(getattr(peer, attribute) is None for peer in peer_comparisons)
+        if missing_peers:
+            data_gaps.append(
+                f"{label} was unavailable for {missing_peers} of {len(peer_comparisons)} comparable companies."
+            )
     if peer_gap:
         data_gaps.append(peer_gap)
 
@@ -309,7 +395,7 @@ def run_fundamental_analysis(
         market=market,
         company_name=market_data.company_name,
         sector=info.get("sector"),
-        industry=info.get("industry"),
+        industry=info.get("industry") or info.get("industryKey"),
         currency=market_data.currency,
         exchange=market_data.exchange,
         metrics=metrics,

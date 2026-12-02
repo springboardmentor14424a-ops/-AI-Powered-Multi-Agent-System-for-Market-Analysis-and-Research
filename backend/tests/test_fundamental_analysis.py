@@ -96,7 +96,49 @@ def test_fundamental_analysis_reports_missing_financials(monkeypatch):
 
     assert result.findings
     assert "No annual financial statements were available." in result.data_gaps
+    assert "Market capitalization was not available from Yahoo Finance." in result.data_gaps
+    assert any("Net income growth could not be calculated" in gap for gap in result.data_gaps)
+    assert any("did not provide an industry" in gap for gap in result.data_gaps)
     assert result.metrics.trailing_pe is None
+
+
+def test_fundamental_analysis_uses_industry_directory_for_peer_comparisons(monkeypatch):
+    industry_key = "software-infrastructure"
+    target = FakeTicker(
+        {"shortName": "Example Corp", "industry": "Software", "industryKey": industry_key},
+        pd.DataFrame(),
+        pd.DataFrame(),
+        pd.DataFrame(),
+        _history(),
+    )
+    peers = {
+        "PEER1": {"shortName": "Peer One", "industry": "Software", "industryKey": industry_key, "trailingPE": 12},
+        "PEER2": {"shortName": "Peer Two", "industry": "Software", "industryKey": industry_key, "trailingPE": 14},
+        "PEER3": {"shortName": "Peer Three", "industry": "Software", "industryKey": industry_key, "trailingPE": 16},
+    }
+
+    class FakeIndustry:
+        top_performing_companies = pd.DataFrame(index=["EXMP", "PEER1", "PEER2"])
+        top_growth_companies = pd.DataFrame(index=["PEER2", "PEER3"])
+
+    monkeypatch.setattr(
+        fundamental_analysis.yf,
+        "Ticker",
+        lambda ticker: target if ticker == "EXMP" else FakeTicker(
+            peers[ticker], pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), _history()
+        ),
+    )
+    monkeypatch.setattr(fundamental_analysis.yf, "Industry", lambda _key: FakeIndustry())
+    monkeypatch.setattr(
+        fundamental_analysis.yf,
+        "Search",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("industry data should be preferred")),
+    )
+
+    result = fundamental_analysis.run_fundamental_analysis("EXMP")
+
+    assert [peer.ticker for peer in result.peer_comparisons] == ["PEER1", "PEER2", "PEER3"]
+    assert any("Price-to-book was unavailable for 3 of 3" in gap for gap in result.data_gaps)
 
 
 def test_fundamental_analysis_calculates_ratios_when_yahoo_does_not_provide_them(monkeypatch):
