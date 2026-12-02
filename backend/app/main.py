@@ -1,3 +1,7 @@
+import yfinance as yf
+import pandas as pd
+import numpy as np
+
 from app.fundamental_analysis_agent import run_fundamental_analysis
 from app.technical_analysis_agent import TechnicalAnalysisAgent
 import traceback
@@ -22,7 +26,7 @@ from app.database import (Base, engine, get_db)
 from app.models import (User, ResearchTask, SavedStock, UserPreferences)
 from app.schemas import (UserRegister, UserResponse, ResearchTaskCreate, ResearchTaskResponse, ResearchReportResponse, StockSearchResult, SavedStockCreate, SavedStockResponse, UserPreferencesResponse, UserPreferencesCreate, StockMarketDataResponse)
 from app.security import (hash_password, SECRET_KEY, ALGORITHM)
-from app.yahoo_data_service import (get_stock_data, get_stock_list, search_stocks, get_stock_by_ticker, validate_stock_for_market, get_company_profile, get_financial_statements, get_data_retrieval_metadata, validate_historical_data)
+from app.yahoo_data_service import (get_stock_data, get_stock_list, search_stocks, get_stock_by_ticker, validate_stock_for_market, get_company_profile, get_data_retrieval_metadata, validate_historical_data)
 from app.research_service import (
     start_research,
     complete_research,
@@ -30,6 +34,8 @@ from app.research_service import (
 )
 
 app = FastAPI(title="Stock Research Analyst API")
+
+technical_agent = TechnicalAnalysisAgent()
 
 # Allow React frontend to communicate with FastAPI
 app.add_middleware(
@@ -705,24 +711,91 @@ def company_profile_api(
         )
 
 
+def clean_financial_data(data):
+
+    if data is None or data.empty:
+        return {}
+
+    result = {}
+
+    for column in data.columns:
+
+        column_name = str(column)
+        result[column_name] = {}
+
+        for index, value in data[column].items():
+
+            row_name = str(index)
+
+            if pd.isna(value):
+                cleaned_value = None
+
+            elif isinstance(value, (np.integer,)):
+                cleaned_value = int(value)
+
+            elif isinstance(value, (np.floating,)):
+                cleaned_value = float(value)
+
+            elif isinstance(value, (int, float)):
+                cleaned_value = value
+
+            else:
+                cleaned_value = str(value)
+
+            result[column_name][row_name] = cleaned_value
+
+    return result
+
+
 @app.get("/stocks/{ticker}/financial-statements")
 def financial_statements_api(
     ticker: str,
     current_user: User = Depends(get_authenticated_user)
 ):
     try:
-        return get_financial_statements(ticker)
+        ticker = ticker.strip().upper()
 
-    except ValueError as error:
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
+        if not ticker:
+            raise HTTPException(
+                status_code=400,
+                detail="Ticker symbol is required."
+            )
 
-    except RuntimeError as error:
+        stock = yf.Ticker(ticker)
+
+        income_statement = stock.financials
+        balance_sheet = stock.balance_sheet
+        cash_flow = stock.cashflow
+
+        if (
+            (income_statement is None or income_statement.empty)
+            and (balance_sheet is None or balance_sheet.empty)
+            and (cash_flow is None or cash_flow.empty)
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail=f"No financial statements available for {ticker}."
+            )
+
+        return {
+            "ticker": ticker,
+            "income_statement": clean_financial_data(income_statement),
+            "balance_sheet": clean_financial_data(balance_sheet),
+            "cash_flow": clean_financial_data(cash_flow),
+            "data_source": "Yahoo Finance",
+            "retrieved_at": pd.Timestamp.now().isoformat()
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print("FINANCIAL STATEMENT ERROR:", repr(error), flush=True)
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=502,
-            detail=str(error)
+            detail=f"Unable to retrieve financial statements for {ticker}: {str(error)}"
         )
 
 
@@ -805,41 +878,51 @@ def stock_market_validation_api(
             detail=str(error)
         )
 
+
+
+
+# FUNDAMENTAL ANALYSIS
 @app.get("/stocks/{ticker}/fundamental-analysis")
-def fundamental_analysis(
+def get_fundamental_analysis(
     ticker: str,
-    peers: str = "",
+    peers: str = Query(default="", description="Comma-separated peer ticker symbols"),
     current_user: User = Depends(get_authenticated_user)
 ):
+    """Run fundamental analysis for a company and optional user-supplied peers."""
     try:
-        peer_list = [
+        ticker = ticker.strip().upper()
+        if not ticker:
+            raise HTTPException(
+                status_code=400,
+                detail="Ticker symbol is required."
+            )
+
+        peer_tickers = [
             symbol.strip().upper()
             for symbol in peers.split(",")
             if symbol.strip()
         ]
 
-        result = run_fundamental_analysis(
+        return run_fundamental_analysis(
             ticker=ticker,
-            peer_tickers=peer_list
+            peer_tickers=peer_tickers
         )
 
-        return result
-
+    except HTTPException:
+        raise
     except ValueError as error:
         raise HTTPException(
-            status_code=400,
+            status_code=502,
             detail=str(error)
         )
-
     except Exception as error:
-        print(f"Fundamental analysis error: {error}")
-
+        print("FUNDAMENTAL ANALYSIS ERROR:", repr(error), flush=True)
+        traceback.print_exc()
         raise HTTPException(
             status_code=500,
-            detail=f"Fundamental analysis failed: {str(error)}"
+            detail=f"Fundamental analysis failed for {ticker}: {str(error)}"
         )
 
-technical_agent = TechnicalAnalysisAgent()
 
 @app.get("/stocks/{ticker}/technical-analysis")
 def get_technical_analysis(
