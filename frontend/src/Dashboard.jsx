@@ -693,7 +693,7 @@ function Dashboard() {
           {/* MODULE 3: Fundamental Analysis Agent & ML Trend Predictor */}
           <div style={{ width: '100%' }}>
             <FundamentalPanel defaultMarket={preferredMarket} />
-            <MLPredictionPanel defaultMarket={preferredMarket} />
+            <MLPredictionPanel defaultMarket="NSE" />
           </div>
 
           {/* MODULE 4: Technical Analysis Agent */}

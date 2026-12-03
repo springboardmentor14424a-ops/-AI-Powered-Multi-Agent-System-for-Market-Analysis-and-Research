@@ -85,7 +85,7 @@ export default function TechnicalPanel({ defaultMarket = 'NSE' }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
         <div>
           <h2 style={{ margin: 0, fontSize: '20px', color: '#0f172a' }}>
-            Module 4: Technical Analysis Agent
+            Technical Analysis Agent
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
             Historical price trends, SMA, EMA, RSI, MACD, historical volatility & condition signals

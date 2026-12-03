@@ -71,7 +71,7 @@ export default function FundamentalPanel({ defaultMarket = 'NASDAQ' }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
         <div>
           <h2 style={{ margin: 0, fontSize: '20px', color: '#0f172a' }}>
-            Module 3: Fundamental Analysis Agent
+            Fundamental Analysis Agent
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
             Valuation ratios, profitability, debt stability, historical trends & peer comparison
