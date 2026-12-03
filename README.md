@@ -2,16 +2,18 @@
 ## Module 1: User Authentication and Research Workspace
 ## Module 2: Stock Search and Market Data Collection
 ## Module 3: Fundamental Analysis Agent (ML Modeling & Feature Engineering)
+## Module 4: Technical Analysis Agent
 
 ## Overview
 
-The **Multi-Agent Stock Research Analyst** is a full-stack equity research and quantitative analysis platform built with **React 18**, **FastAPI**, **PostgreSQL**, and **XGBoost**. It brings together secure user workspace management, multi-market data ingestion across Indian (`NSE`, `BSE`) and US (`NASDAQ`, `NYSE`) exchanges, and an ML-backed Fundamental Analysis Agent into a unified financial terminal UI.
+The **Multi-Agent Stock Research Analyst** is a full-stack equity research and quantitative analysis platform built with **React 18**, **FastAPI**, **PostgreSQL**, and **XGBoost**. It brings together secure user workspace management, multi-market data ingestion across Indian (`NSE`, `BSE`) and US (`NASDAQ`, `NYSE`) exchanges, a Fundamental Analysis Agent, and a Technical Analysis Agent into a unified financial terminal UI.
 
-The platform is organized into three integrated modules:
+The platform is organized into four integrated modules:
 
-- **Module 1 — User Authentication and Research Workspace**: Provides `bcrypt` + HS256 JWT authentication and Google OAuth sign-in alongside a PostgreSQL-backed workspace (`Research History`, `Watchlist`, and `Preferences`) with asynchronous background task execution that generates and persists Markdown stock research reports.
+- **Module 1 — User Authentication and Research Workspace**: Provides `bcrypt` + HS256 JWT authentication and Google OAuth sign-in alongside a PostgreSQL-backed workspace (`Research History`, multi-list `Watchlists` with company comparison line charts, and `Preferences`) with asynchronous background task execution that generates and persists Markdown stock research reports.
 - **Module 2 — Stock Search and Market Data Collection**: Integrates live Yahoo Finance market APIs (with fallback support) for ticker search, quotes, company profiles, financial statements, and interactive OHLCV charting (`Stock Search & OHLCV`), backed by an automated OHLCV validation engine (`_validate_ohlcv_dataset`) and PostgreSQL audit logging (`data_retrieval_audit_logs`).
-- **Module 3 — Fundamental Analysis Agent (ML Modeling & Feature Engineering)**: Combines Module 2 market/financial feeds (with `archive_data/` fallback) and a serialized **XGBoost** classifier (achieving **94.21% accuracy** across 7 benchmarked models on 74,518 cleaned sessions from 98 NIFTY equities) via `/api/agent/fundamental/{ticker}` and the `Agent` dashboard tab to deliver revenue and earnings checks, 3-tier profitability classification, debt/stability scoring, `P/E`, `P/B`, and `ROE` ratio analysis, historical performance comparisons, peer benchmarking, anomaly detection, and data-quality audits, documented alongside reproducible Jupyter notebooks in `notebooks/`.
+- **Module 3 — Fundamental Analysis Agent (ML Modeling & Feature Engineering)**: Combines Module 2 market/financial feeds (with `archive_data/` fallback) and a serialized **XGBoost** classifier (achieving **94.21% accuracy** across 7 benchmarked models on 74,518 cleaned sessions from 98 NIFTY equities) via `/api/agent/fundamental/{ticker}` and the `Fundamental Analysis Agent` dashboard tab to deliver revenue and earnings checks, 3-tier profitability classification, debt/stability scoring, `P/E`, `P/B`, and `ROE` ratio analysis, historical performance comparisons, peer benchmarking, anomaly detection, and data-quality audits, documented alongside reproducible Jupyter notebooks in `notebooks/`.
+- **Module 4 — Technical Analysis Agent**: Preprocesses historical OHLCV datasets (239,301 cleaned sessions across all 98 NIFTY archive files as well as live Module 2 feeds) via `/api/agent/technical/{ticker}`, `notebooks/03_technical_analysis.ipynb`, and the `Technical Analysis Agent` dashboard tab to deliver historical trend analysis, Simple Moving Averages (`SMA`), Exponential Moving Averages (`EMA`), Relative Strength Index (`RSI`), `MACD`, historical volatility and Bollinger Bands, interactive multi-panel charts, and predefined technical condition explanations (`Upward Trend`, `Downward Trend`, or `Mixed Signals`).
 
 ---
 
@@ -143,5 +145,32 @@ Using the extensive stock dataset extracted from `archive.zip` (98 NIFTY equitie
    - **Cell 7 [Feature 6]**: **Peer Comparison (Where Comparable Data is Available)** (Sector peer grouping across IT Services & Energy, Target vs Peer Average benchmarking, and incomplete-peer exclusion handling).
    - **Cell 8 [Feature 7]**: **Identification of Missing or Inconsistent Financial Information** (Missing values audit across 98 stocks, duplicate date detection, OHLC/Volume bound checks, unadjusted split outlier alerts, and Data Reliability Score).
    - **Cell 9 [Live API Integration]**: Connects directly with the Module 2/3 FastAPI Yahoo Finance bridge, loads `best_model.pkl` (94.21% XGBoost), runs all 7 features, and outputs complete Fundamental Analysis Agent demo reports.
+
+---
+
+## 5. Module 4: Technical Analysis Agent
+
+### A. Dataset Preprocessing (`archive_data/Stock_*.xlsx` & Live Feeds)
+Using all **98 NIFTY stock files** from `archive_data/` (`239,559` raw rows spanning `2010-01-04` to `2020-10-01`) as well as live Module 2 OHLCV feeds via `preprocess_ohlcv_dataframe`:
+1. **Missing Value Handling**: Audited sparse columns (`29,974` missing `Trades` entries) and imputed/validated OHLCV values.
+2. **Duplicate Date Deduplication**: Identified and removed `258` duplicate `(Symbol, Date)` entries while sorting chronologically.
+3. **Price & Volume Bounds Enforcement**: Verified `High >= Low`, bounded `Open`/`Close` within `[Low, High]`, and enforced non-negative prices and volumes (`239,301` clean preprocessed rows).
+
+### B. Implemented Technical Analysis & ML Forecasting Capabilities
+- **Backend Service & Endpoints** ([`backend/services/technical_analysis.py`](backend/services/technical_analysis.py), [`backend/routers/technical_agent.py`](backend/routers/technical_agent.py)):
+  - `GET /api/agent/technical/dataset/tickers`: Lists all 98 equities available in the preprocessed archive dataset.
+  - `GET /api/agent/technical/{ticker}`: Computes Historical Price Trend Analysis, `SMA` (20/50/200), `EMA` (12/20/26/50), Wilder-smoothed `RSI` (14), `MACD` (12, 26, 9), Historical Volatility (`20D` & `60D` annualized, `ATR-14`, 20-day Bollinger Bands), stability-adaptive **ML Future Stock Price Forecast** (`1 Month / 21D` for stable equities, `1 Week / 5D` for volatile equities via `backend/ml_artifacts/forecast_bundle.pkl`), chart time-series, and Predefined Technical Conditions (`Upward Trend`, `Downward Trend`, or `Mixed Signals`) tailored to the user's selected indicators.
+- **Multi-Watchlist Management & Company Comparison** ([`backend/routers/watchlist.py`](backend/routers/watchlist.py), [`frontend/src/components/WatchlistsTab.jsx`](frontend/src/components/WatchlistsTab.jsx)):
+  - Users can create, rename, and delete multiple named watchlists (`watchlists` + `saved_stocks` PostgreSQL tables) each containing different companies.
+  - `GET /api/watchlist/lists/{watchlist_id}/compare` aligns multi-company OHLCV histories across the active watchlist and powers an interactive multi-line comparison chart (`% Return Comparison` vs `Close Price`) with stability and adaptive horizon metrics.
+- **Frontend Workspace** ([`frontend/src/components/TechnicalAgentTab.jsx`](frontend/src/components/TechnicalAgentTab.jsx), [`frontend/src/pages/DashboardPage.jsx`](frontend/src/pages/DashboardPage.jsx)):
+  - Renamed the Module 3 tab to **Fundamental Analysis Agent**, upgraded **Watchlists** to multi-list management + comparison line chart, and added the **Technical Analysis Agent** tab.
+  - Interactive indicator selection toggles (`SMA`, `EMA`, `RSI`, `MACD`, `Volatility & BB`), timeframe (`3M`–`MAX`) and data-source (`Live + Dataset Fallback` or `Preprocessed Dataset (NIFTY)`) selectors, multi-panel interactive SVG price & indicator charts with ML future price forecast curve + confidence intervals, predefined technical condition cards, plain-English trend verdict explanation, and the historical-conditions warning.
+- **Jupyter Notebook Deliverables**:
+  - `notebooks/03_technical_analysis.ipynb`: Full 98-stock preprocessing audit, cross-sectional SMA/EMA/RSI/MACD/volatility tables, multi-panel technical chart dashboards, market-wide condition breakdown, and executed embedded outputs.
+  - `notebooks/04_forecast_model_training.ipynb`: Chronological 80/20 benchmark (`187,781` training / `45,612` out-of-sample test sessions strictly on the 98 NIFTY stocks) training an **Autoregressive Quantile-Tilted ML Ensemble (`XGBoost + LightGBM`)** achieving **95.85%** accuracy (`R² = 0.9965`) on 1-Week (All), **95.10%** accuracy (`R² = 0.9960`) on 1-Week (Volatile >28%), and **92.14%** accuracy (`R² = 0.9884`) on 1-Month (Stable ≤28%), alongside **82.77%** forward trend classifier accuracy, serialized to `backend/ml_artifacts/forecast_bundle.pkl` and applied directly to live Yahoo Finance API market data.
+
+> **Warning**: *Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.*
+
 
 
