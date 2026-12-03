@@ -1,0 +1,51 @@
+{
+  "trained_at": "2026-12-03T16:41:27",
+  "task": "Predict whether the close 5 trading days ahead is higher than today's close",
+  "horizon_days": 5,
+  "datasets": [
+    "kaggle_nifty50",
+    "kaggle_nyse",
+    "yahoo"
+  ],
+  "n_rows": 185566,
+  "n_companies": 567,
+  "split": "80/20 chronological within each dataset, 14-day gap",
+  "features": [
+    "ret_5",
+    "ret_20",
+    "ret_60",
+    "price_to_sma20",
+    "price_to_sma50",
+    "sma20_to_sma50",
+    "sma20_slope_5",
+    "ema12_to_ema26",
+    "volatility_20",
+    "volume_ratio_20"
+  ],
+  "baseline_accuracy": 0.5228,
+  "best_model": "Logistic Regression",
+  "best_cv_accuracy": 0.5475,
+  "best_test_accuracy": 0.5222,
+  "results": [
+    {
+      "name": "Logistic Regression",
+      "cv_accuracy": 0.5475,
+      "test_accuracy": 0.5222
+    },
+    {
+      "name": "Random Forest",
+      "cv_accuracy": 0.5423,
+      "test_accuracy": 0.522
+    },
+    {
+      "name": "Decision Tree",
+      "cv_accuracy": 0.5371,
+      "test_accuracy": 0.5199
+    },
+    {
+      "name": "KNN",
+      "cv_accuracy": 0.5159,
+      "test_accuracy": 0.5074
+    }
+  ]
+}

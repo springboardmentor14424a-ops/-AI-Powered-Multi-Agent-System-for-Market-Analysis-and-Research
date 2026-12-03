@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import models
 from .database import Base, engine
-from .routers import auth, watchlist, preferences, research, stocks, fundamental
+from .routers import auth, watchlist, preferences, research, stocks, fundamental, technical
 
 Base.metadata.create_all(bind=engine)
 
@@ -23,6 +23,7 @@ app.include_router(preferences.router)
 app.include_router(research.router)
 app.include_router(stocks.router)
 app.include_router(fundamental.router)
+app.include_router(technical.router)
 
 @app.get("/")
 def root():

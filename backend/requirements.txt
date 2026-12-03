@@ -12,3 +12,6 @@ numpypytest
 httpx
 scikit-learn
 joblib
+matplotlib
+notebook
+ipykernel
