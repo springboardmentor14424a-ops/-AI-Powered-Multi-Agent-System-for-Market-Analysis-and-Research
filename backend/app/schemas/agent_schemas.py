@@ -134,8 +134,37 @@ class RiskAnalysisResponse(BaseModel):
 
 
 # =====================================================================
-# 5. Combined Multi-Agent Synthesis Schema
+# 5. Combined Multi-Agent & LangGraph Supervisor Synthesis Schema
 # =====================================================================
+
+class SupervisorTraceStep(BaseModel):
+    step: int
+    node: str
+    role: str
+    decision: str
+    timestamp: str = Field(default_factory=_utcnow_iso)
+
+
+class WeeklyForecastPoint(BaseModel):
+    date: str
+    type: str  # "historical" | "forecast"
+    actual_price: Optional[float] = None
+    predicted_price: Optional[float] = None
+    upper_band: Optional[float] = None
+    lower_band: Optional[float] = None
+
+
+class WeeklyPredictionSummary(BaseModel):
+    current_price: float
+    predicted_price_1w: float
+    expected_change_pct: float
+    expected_range_low: float
+    expected_range_high: float
+    direction: str  # "Bullish" | "Neutral" | "Bearish"
+    confidence_pct: float
+    methodology: str
+    forecast_series: List[WeeklyForecastPoint] = Field(default_factory=list)
+
 
 class MultiAgentSummaryResponse(BaseModel):
     symbol: str
@@ -145,5 +174,12 @@ class MultiAgentSummaryResponse(BaseModel):
     risk: RiskAnalysisResponse
     composite_verdict: str  # e.g., "Bullish Outperform", "Cautious Hold", etc.
     composite_score: float  # 0 to 100
+    risk_adjusted_conviction: float = Field(default=50.0, ge=0, le=100)
+    supervisor_engine: str = "LangGraph StateGraph Supervisor"
+    execution_trace: List[SupervisorTraceStep] = Field(default_factory=list)
+    detected_conflicts: List[str] = Field(default_factory=list)
+    conflict_resolutions: List[str] = Field(default_factory=list)
+    weekly_prediction: Optional[WeeklyPredictionSummary] = None
+    investment_memo: str = ""
     executive_summary: str
     timestamp: str = Field(default_factory=_utcnow_iso)

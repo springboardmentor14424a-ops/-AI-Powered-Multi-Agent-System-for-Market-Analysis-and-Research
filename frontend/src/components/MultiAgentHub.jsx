@@ -14,8 +14,210 @@ import {
   Sparkles,
   ChevronRight,
   ShieldCheck,
+  Layers,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Area,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ReferenceLine,
+} from 'recharts';
+
+const ForecastTooltip = ({ active, payload, label }) => {
+  if (active && payload && payload.length) {
+    const p = payload[0]?.payload || {};
+    return (
+      <div className="bg-[#0a0e1a]/95 backdrop-blur-xl border border-white/10 rounded-xl p-3 shadow-2xl text-xs space-y-1 z-50">
+        <p className="text-slate-400 font-medium">
+          {label} {p.type === 'forecast' ? '(Projected)' : '(Historical)'}
+        </p>
+        {p.actual_price != null && (
+          <p className="text-blue-300 font-bold">Actual Close: ${Number(p.actual_price).toFixed(2)}</p>
+        )}
+        {p.predicted_price != null && (
+          <p className="text-cyan-300 font-bold">Predicted Target: ${Number(p.predicted_price).toFixed(2)}</p>
+        )}
+        {p.lower_band != null && p.upper_band != null && p.type === 'forecast' && (
+          <p className="text-slate-400">
+            80% Range: ${Number(p.lower_band).toFixed(2)} – ${Number(p.upper_band).toFixed(2)}
+          </p>
+        )}
+      </div>
+    );
+  }
+  return null;
+};
+
+const WeeklyPredictionChart = ({ prediction, symbol }) => {
+  if (!prediction || !prediction.forecast_series || prediction.forecast_series.length === 0) {
+    return null;
+  }
+
+  const isBullish = prediction.expected_change_pct >= 0;
+  const forecastColor = isBullish ? '#10b981' : '#f43f5e';
+  const chartData = prediction.forecast_series.map((pt) => ({
+    ...pt,
+    confidence_band:
+      pt.lower_band != null && pt.upper_band != null ? [pt.lower_band, pt.upper_band] : null,
+  }));
+
+  const bridgePoint = [...prediction.forecast_series]
+    .reverse()
+    .find((pt) => pt.type === 'historical');
+
+  return (
+    <div className="p-5 bg-gradient-to-br from-white/[0.03] to-cyan-500/[0.03] border border-cyan-500/20 rounded-xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-cyan-400" />
+            <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+              LangGraph 1-Week (5-Trading-Day) Future Price Prediction — {symbol}
+            </h4>
+          </div>
+          <p className="text-[11px] text-slate-400 mt-0.5">{prediction.methodology}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
+              isBullish
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+            }`}
+          >
+            {prediction.direction}: {isBullish ? '+' : ''}
+            {prediction.expected_change_pct}% (1W)
+          </span>
+          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
+            Confidence: {prediction.confidence_pct}%
+          </span>
+        </div>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="p-3 bg-white/[0.03] border border-white/5 rounded-lg">
+          <div className="text-[10px] text-slate-400 uppercase">Current Price</div>
+          <div className="text-sm font-bold text-white mt-0.5">
+            ${prediction.current_price?.toFixed(2)}
+          </div>
+        </div>
+        <div className="p-3 bg-white/[0.03] border border-white/5 rounded-lg">
+          <div className="text-[10px] text-slate-400 uppercase">1-Week Target</div>
+          <div className={`text-sm font-bold mt-0.5 ${isBullish ? 'text-emerald-400' : 'text-rose-400'}`}>
+            ${prediction.predicted_price_1w?.toFixed(2)}
+          </div>
+        </div>
+        <div className="p-3 bg-white/[0.03] border border-white/5 rounded-lg">
+          <div className="text-[10px] text-slate-400 uppercase">Projected 80% Low</div>
+          <div className="text-sm font-bold text-slate-200 mt-0.5">
+            ${prediction.expected_range_low?.toFixed(2)}
+          </div>
+        </div>
+        <div className="p-3 bg-white/[0.03] border border-white/5 rounded-lg">
+          <div className="text-[10px] text-slate-400 uppercase">Projected 80% High</div>
+          <div className="text-sm font-bold text-slate-200 mt-0.5">
+            ${prediction.expected_range_high?.toFixed(2)}
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive Recharts Forecast Graph */}
+      <div className="w-full h-[250px] pt-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={chartData} margin={{ top: 10, right: 15, bottom: 5, left: 5 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+            <XAxis
+              dataKey="date"
+              tick={{ fill: '#94a3b8', fontSize: 10 }}
+              axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
+              tickLine={false}
+              tickFormatter={(val) => val.slice(5)}
+            />
+            <YAxis
+              tick={{ fill: '#94a3b8', fontSize: 10 }}
+              axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
+              tickLine={false}
+              domain={['auto', 'auto']}
+              tickFormatter={(val) => `$${Number(val).toFixed(0)}`}
+            />
+            <Tooltip content={<ForecastTooltip />} />
+            {bridgePoint && (
+              <ReferenceLine
+                x={bridgePoint.date}
+                stroke="#38bdf8"
+                strokeDasharray="4 4"
+                label={{
+                  value: 'Forecast Start',
+                  position: 'top',
+                  fill: '#38bdf8',
+                  fontSize: 10,
+                }}
+              />
+            )}
+            <Area
+              type="monotone"
+              dataKey="confidence_band"
+              name="80% Confidence Cone"
+              stroke="none"
+              fill={forecastColor}
+              fillOpacity={0.16}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="actual_price"
+              name="Historical Close"
+              stroke="#60a5fa"
+              strokeWidth={2.2}
+              dot={{ r: 2.5, fill: '#60a5fa' }}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="predicted_price"
+              name="1-Week Forecast"
+              stroke={forecastColor}
+              strokeWidth={2.5}
+              strokeDasharray="6 4"
+              dot={{ r: 3.5, fill: forecastColor, stroke: '#0a0e1a', strokeWidth: 1.5 }}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-end gap-4 text-[11px] text-slate-400">
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-0.5 bg-blue-400 inline-block" /> Recent 10-Day Price
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            className="w-3 h-0.5 inline-block border-t-2 border-dashed"
+            style={{ borderColor: forecastColor }}
+          />{' '}
+          Next 1-Week Trajectory
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            className="w-3 h-2.5 rounded-sm inline-block opacity-40"
+            style={{ backgroundColor: forecastColor }}
+          />{' '}
+          80% Volatility Range
+        </span>
+      </div>
+    </div>
+  );
+};
 
 const MultiAgentHub = ({ data, loading, symbol, onRefresh }) => {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'fundamental' | 'technical' | 'news' | 'risk'
@@ -47,11 +249,19 @@ const MultiAgentHub = ({ data, loading, symbol, onRefresh }) => {
     risk,
     composite_verdict,
     composite_score,
+    risk_adjusted_conviction,
+    supervisor_engine,
+    execution_trace,
+    detected_conflicts,
+    conflict_resolutions,
+    weekly_prediction,
+    investment_memo,
     executive_summary,
   } = data;
 
   const tabs = [
     { id: 'overview', label: 'Executive Synthesis', icon: Brain },
+    { id: 'supervisor', label: 'LangGraph Supervisor', icon: Layers },
     { id: 'fundamental', label: 'Fundamental Agent', icon: FileSpreadsheet },
     { id: 'technical', label: 'Technical Agent', icon: SlidersHorizontal },
     { id: 'news', label: 'News & Sentiment', icon: Newspaper },
@@ -63,17 +273,17 @@ const MultiAgentHub = ({ data, loading, symbol, onRefresh }) => {
       {/* Top Header Banner: CIO Verdict & Multi-Agent Score */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-white/10">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
             <h3 className="text-lg font-bold text-white tracking-wide">
               Multi-Agent Stock Research Intelligence
             </h3>
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
-              4 Agents Operational
+              {supervisor_engine || 'LangGraph StateGraph Supervisor'}
             </span>
           </div>
           <p className="text-xs text-slate-400">
-            Real market telemetry analyzed via Google Gemini AI & Quantitative Python Engines
+            Real market telemetry orchestrated by LangGraph Supervisor &amp; Quantitative Python Engines
           </p>
         </div>
 
@@ -85,6 +295,11 @@ const MultiAgentHub = ({ data, loading, symbol, onRefresh }) => {
             <div className="text-base font-extrabold text-cyan-300">
               {composite_verdict || 'Analysis Complete'}
             </div>
+            {risk_adjusted_conviction != null && (
+              <div className="text-[11px] text-emerald-300 font-semibold">
+                Conviction: {risk_adjusted_conviction.toFixed(0)}/100
+              </div>
+            )}
           </div>
           <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-500/40 text-cyan-300 font-extrabold text-lg shadow-lg shadow-cyan-500/10">
             {composite_score != null ? composite_score.toFixed(0) : 'N/A'}
@@ -126,6 +341,9 @@ const MultiAgentHub = ({ data, loading, symbol, onRefresh }) => {
               {executive_summary}
             </p>
           </div>
+
+          {/* 1-Week Future Price Forecast Graph */}
+          <WeeklyPredictionChart prediction={weekly_prediction} symbol={symbol} />
 
           {/* 4 Agent Metric Preview Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -611,6 +829,128 @@ const MultiAgentHub = ({ data, loading, symbol, onRefresh }) => {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Tab: LangGraph Supervisor Agent */}
+      {activeTab === 'supervisor' && (
+        <div className="space-y-6">
+          {/* Supervisor Metrics */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="p-4 bg-white/[0.03] border border-white/5 rounded-xl">
+              <span className="text-xs font-semibold text-slate-400 uppercase">Supervisor Engine</span>
+              <div className="text-base font-extrabold text-cyan-300 mt-1">
+                {supervisor_engine || 'LangGraph StateGraph'}
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                {execution_trace?.length || 0} graph transitions executed
+              </p>
+            </div>
+
+            <div className="p-4 bg-white/[0.03] border border-white/5 rounded-xl">
+              <span className="text-xs font-semibold text-slate-400 uppercase">Risk-Adjusted Conviction</span>
+              <div className="text-2xl font-extrabold text-emerald-400 mt-1">
+                {risk_adjusted_conviction != null ? `${risk_adjusted_conviction.toFixed(1)} / 100` : 'N/A'}
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                Composite Rating: {composite_verdict} ({composite_score}/100)
+              </p>
+            </div>
+
+            <div className="p-4 bg-white/[0.03] border border-white/5 rounded-xl">
+              <span className="text-xs font-semibold text-slate-400 uppercase">Conflict Resolution</span>
+              <div className="text-2xl font-extrabold text-amber-300 mt-1">
+                {detected_conflicts?.length || 0} Check(s)
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                Cross-agent consensus validated
+              </p>
+            </div>
+          </div>
+
+          {/* 1-Week Future Prediction Graph */}
+          <WeeklyPredictionChart prediction={weekly_prediction} symbol={symbol} />
+
+          {/* Detected Conflicts & Resolutions */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 bg-amber-500/[0.04] border border-amber-500/20 rounded-xl space-y-2">
+              <div className="flex items-center gap-2 text-amber-300 font-bold text-xs uppercase">
+                <AlertCircle className="w-4 h-4" /> Cross-Agent Signal Checks
+              </div>
+              <ul className="space-y-2 text-xs text-slate-300">
+                {detected_conflicts && detected_conflicts.length > 0 ? (
+                  detected_conflicts.map((c, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="text-amber-400 mt-0.5">•</span>
+                      <span>{c}</span>
+                    </li>
+                  ))
+                ) : (
+                  <li className="text-slate-500">All agent signals aligned.</li>
+                )}
+              </ul>
+            </div>
+
+            <div className="p-4 bg-cyan-500/[0.04] border border-cyan-500/20 rounded-xl space-y-2">
+              <div className="flex items-center gap-2 text-cyan-300 font-bold text-xs uppercase">
+                <ShieldCheck className="w-4 h-4" /> Supervisor Resolutions
+              </div>
+              <ul className="space-y-2 text-xs text-slate-300">
+                {conflict_resolutions && conflict_resolutions.length > 0 ? (
+                  conflict_resolutions.map((r, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="text-cyan-400 mt-0.5">✔</span>
+                      <span>{r}</span>
+                    </li>
+                  ))
+                ) : (
+                  <li className="text-slate-500">Consensus maintained.</li>
+                )}
+              </ul>
+            </div>
+          </div>
+
+          {/* LangGraph Execution Trace */}
+          {execution_trace && execution_trace.length > 0 && (
+            <div className="p-5 bg-white/[0.02] border border-white/10 rounded-xl space-y-3">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <Layers className="w-4 h-4 text-cyan-400" /> LangGraph StateGraph Execution Trace
+              </h4>
+              <div className="space-y-2">
+                {execution_trace.map((item) => (
+                  <div
+                    key={item.step}
+                    className="p-3 bg-white/[0.03] border border-white/5 rounded-lg flex flex-wrap items-start justify-between gap-2 text-xs"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono font-bold text-[10px]">
+                        #{item.step}
+                      </span>
+                      <div>
+                        <div className="font-semibold text-white">
+                          {item.role}{' '}
+                          <span className="text-[10px] font-mono text-slate-400">({item.node})</span>
+                        </div>
+                        <p className="text-slate-300 mt-0.5">{item.decision}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Institutional Investment Memo */}
+          {investment_memo && (
+            <div className="p-5 bg-white/[0.03] border border-white/10 rounded-xl space-y-3">
+              <div className="flex items-center gap-2 text-cyan-300 font-bold text-xs uppercase tracking-wider">
+                <Sparkles className="w-4 h-4" /> Institutional Research Memo
+              </div>
+              <div className="text-xs text-slate-200 leading-relaxed whitespace-pre-line bg-black/30 p-4 rounded-lg font-mono">
+                {investment_memo}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -92,8 +92,12 @@ def test_agent_endpoints_fastapi():
     fund_data = resp_fund.json()
     assert fund_data["symbol"] == "AAPL"
     assert "ratios" in fund_data
+    assert fund_data["ratios"]["eps"] is not None
+    assert fund_data["revenue"] is not None
     assert "strengths" in fund_data
     assert "weaknesses" in fund_data
+    assert len(fund_data["strengths"]) > 0
+    assert len(fund_data["weaknesses"]) > 0
     assert 0 <= fund_data["financial_health_score"] <= 100
     assert "ai_generated_report" in fund_data
 
@@ -107,21 +111,23 @@ def test_agent_endpoints_fastapi():
     assert "chart_json" in tech_data
     assert tech_data["chart_json"] is not None
 
-    # 3. News & Sentiment Endpoint
+    # 3. News & Sentiment Endpoint (+ /sentiment alias)
     resp_news = client.get(f"/api/agents/{symbol}/news-sentiment")
     assert resp_news.status_code == 200
+    resp_sent = client.get(f"/api/agents/{symbol}/sentiment")
+    assert resp_sent.status_code == 200
     news_data = resp_news.json()
     assert news_data["symbol"] == "AAPL"
     assert news_data["overall_sentiment"] in ["Positive", "Negative", "Neutral"]
     assert -1.0 <= news_data["overall_score"] <= 1.0
     assert "articles" in news_data
-    if news_data["articles"]:
-        first = news_data["articles"][0]
-        assert "headline" in first
-        assert "source" in first
-        assert "url" in first
-        assert "published_at" in first
-        assert "sentiment" in first
+    assert len(news_data["articles"]) > 0
+    first = news_data["articles"][0]
+    assert "headline" in first
+    assert "source" in first
+    assert "url" in first
+    assert "published_at" in first
+    assert "sentiment" in first
 
     # 4. Risk Agent Endpoint
     resp_risk = client.get(f"/api/agents/{symbol}/risk")
@@ -132,8 +138,9 @@ def test_agent_endpoints_fastapi():
     assert 0 <= risk_data["risk_score"] <= 100
     assert "volatility_annualized" in risk_data
     assert "max_drawdown" in risk_data
+    assert len(risk_data["market_risks"]) > 0
 
-    # 5. Full Multi-Agent Synthesis Endpoint
+    # 5. Full Multi-Agent Synthesis & LangGraph Supervisor Endpoints
     resp_all = client.get(f"/api/agents/{symbol}/all")
     assert resp_all.status_code == 200
     all_data = resp_all.json()
@@ -144,6 +151,36 @@ def test_agent_endpoints_fastapi():
     assert "risk" in all_data
     assert "composite_verdict" in all_data
     assert "executive_summary" in all_data
+    assert all_data["supervisor_engine"] == "LangGraph StateGraph Supervisor"
+    assert len(all_data["execution_trace"]) >= 9
+    assert 0 <= all_data["risk_adjusted_conviction"] <= 100
+    assert len(all_data["detected_conflicts"]) > 0
+    assert len(all_data["conflict_resolutions"]) > 0
+    assert len(all_data["investment_memo"]) > 50
+
+    resp_sup = client.get(f"/api/agents/{symbol}/supervisor")
+    assert resp_sup.status_code == 200
+    sup_data = resp_sup.json()
+    assert sup_data["symbol"] == "AAPL"
+    assert sup_data["supervisor_engine"] == "LangGraph StateGraph Supervisor"
+    nodes_run = [step["node"] for step in sup_data["execution_trace"]]
+    assert "supervisor" in nodes_run
+    assert "fundamental_agent" in nodes_run
+    assert "technical_agent" in nodes_run
+    assert "news_agent" in nodes_run
+    assert "risk_agent" in nodes_run
+    assert "consensus_synthesizer" in nodes_run
+
+    # Verify 1-week future prediction series
+    wp = sup_data["weekly_prediction"]
+    assert wp is not None
+    assert wp["current_price"] > 0
+    assert wp["predicted_price_1w"] > 0
+    assert wp["expected_range_low"] <= wp["predicted_price_1w"] <= wp["expected_range_high"]
+    forecast_points = [pt for pt in wp["forecast_series"] if pt["type"] == "forecast"]
+    hist_points = [pt for pt in wp["forecast_series"] if pt["type"] == "historical"]
+    assert len(forecast_points) == 5
+    assert len(hist_points) >= 5
 
 
 def test_agent_endpoints_invalid_symbol():

@@ -15,3 +15,5 @@ httpx
 finnhub-python
 plotly
 google-generativeai
+langgraph
+

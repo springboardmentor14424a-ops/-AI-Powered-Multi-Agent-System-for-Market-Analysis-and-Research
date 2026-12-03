@@ -21,6 +21,7 @@ from app.services.agents.technical_agent import run_technical_analysis
 from app.services.agents.news_agent import run_news_sentiment_analysis
 from app.services.agents.risk_agent import run_risk_analysis
 from app.services.agents.master_agent import run_full_multi_agent_analysis
+from app.services.agents.supervisor_agent import run_langgraph_supervisor
 
 router = APIRouter(prefix="/api/agents", tags=["ai-agents"])
 
@@ -64,6 +65,7 @@ def get_technical_analysis(
 
 
 @router.get("/{symbol}/news-sentiment", response_model=NewsSentimentResponse)
+@router.get("/{symbol}/sentiment", response_model=NewsSentimentResponse)
 def get_news_sentiment_analysis(
     symbol: str = Path(..., description="Stock ticker symbol (e.g. AAPL, MSFT)")
 ):
@@ -106,8 +108,8 @@ def get_all_agents_analysis(
     symbol: str = Path(..., description="Stock ticker symbol (e.g. AAPL, MSFT)")
 ):
     """
-    Full Multi-Agent Orchestration:
-    Runs all 4 analysis agents independently and returns a validated institutional synthesis.
+    Full Multi-Agent Orchestration via LangGraph Supervisor:
+    Runs all 4 analysis agents via StateGraph and returns a validated institutional synthesis.
     """
     try:
         norm_sym = _normalize_symbol(symbol)
@@ -116,3 +118,21 @@ def get_all_agents_analysis(
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Multi-agent synthesis failed: {str(exc)}")
+
+
+@router.get("/{symbol}/supervisor", response_model=MultiAgentSummaryResponse)
+def get_supervisor_analysis(
+    symbol: str = Path(..., description="Stock ticker symbol (e.g. AAPL, MSFT)")
+):
+    """
+    LangGraph Supervisor Agent:
+    Orchestrates the StateGraph across Fundamental, Technical, News & Sentiment, and Risk agents,
+    resolves cross-agent conflicts, computes Risk-Adjusted Conviction, and generates an investment memo.
+    """
+    try:
+        norm_sym = _normalize_symbol(symbol)
+        return run_langgraph_supervisor(norm_sym)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"LangGraph supervisor failed: {str(exc)}")

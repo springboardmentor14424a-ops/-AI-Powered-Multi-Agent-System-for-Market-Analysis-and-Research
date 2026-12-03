@@ -299,7 +299,8 @@ const DashboardPage = () => {
                   { name: 'Fundamental Agent', color: 'text-emerald-400', status: 'Online' },
                   { name: 'Technical Agent', color: 'text-cyan-400', status: 'Online' },
                   { name: 'Risk Agent', color: 'text-violet-400', status: 'Online' },
-                  { name: 'Sentiment Agent', color: 'text-amber-400', status: 'Calibrating' },
+                  { name: 'Sentiment Agent', color: 'text-blue-400', status: 'Online' },
+                  { name: 'LangGraph Supervisor', color: 'text-emerald-400', status: 'Online' },
                 ].map((ag) => (
                   <div key={ag.name} className="flex items-center justify-between p-2 rounded-lg bg-white/[0.02] border border-white/5">
                     <span className="text-slate-300 text-[11px]">{ag.name}</span>
@@ -866,13 +867,22 @@ const DashboardPage = () => {
                     features: ['Annualized Volatility', '95% Daily VaR', 'Max Drawdown', 'Debt-to-Assets'],
                   },
                   {
+                    title: 'News & Sentiment Agent',
+                    icon: Sparkles,
+                    status: 'Live & Operational',
+                    tagColor: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+                    desc: 'Ingests live Finnhub & market headlines, classifies sentiment scores, and extracts catalyst themes with Gemini AI.',
+                    models: ['Finnhub Company News API', 'Google Gemini Sentiment Synthesizer'],
+                    features: ['Headline Polarity', 'Catalyst Extraction', 'Source Attribution', 'Aggregate Sentiment Score'],
+                  },
+                  {
                     title: 'LangGraph Supervisor Agent',
                     icon: Layers,
-                    status: 'Upcoming Milestone',
-                    tagColor: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-                    desc: 'Orchestrates the multi-agent graph, resolves conflicting signals between fundamentals and technicals, and formats the research memo.',
+                    status: 'Live & Operational',
+                    tagColor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+                    desc: 'Orchestrates the multi-agent StateGraph, resolves conflicting signals across agents, and authors the institutional research memo.',
                     models: ['LangGraph StateGraph Engine', 'Multi-Agent Consensus Layer'],
-                    features: ['Dynamic Tool Routing', 'Multi-perspective Memo Synthesis', 'Risk-Adjusted Conviction Score'],
+                    features: ['Dynamic Worker Routing', 'Conflict Detection & Resolution', 'Risk-Adjusted Conviction Score', 'Research Memo'],
                   },
                 ].map((ag) => {
                   const Icon = ag.icon;

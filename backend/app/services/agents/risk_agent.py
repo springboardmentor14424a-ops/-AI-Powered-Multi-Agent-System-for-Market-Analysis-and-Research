@@ -94,6 +94,7 @@ def run_risk_analysis(symbol: str) -> RiskAnalysisResponse:
         market_risks.append(f"Moderate price volatility: Annualized volatility sits at {annualized_volatility:.1f}%.")
         risk_points += 15
     else:
+        market_risks.append(f"Contained price volatility: 1-year annualized volatility of {annualized_volatility:.1f}% remains within low-to-moderate equity range.")
         risk_points += 5
 
     # Beta scoring
@@ -102,9 +103,12 @@ def run_risk_analysis(symbol: str) -> RiskAnalysisResponse:
             market_risks.append(f"High systematic risk (Beta: {beta:.2f}x): Stock amplifies broader market swings significantly.")
             risk_points += 20
         elif beta > 1.15:
-            market_risks.append(f"Above-average systematic market sensitivity (Beta: {beta:.2f}x).")
+            market_risks.append(f"Above-average systematic market sensitivity (Beta: {beta:.2f}x vs SPY).")
             risk_points += 10
-        elif beta < 0.8:
+        elif beta >= 0.8:
+            market_risks.append(f"Market-aligned systematic sensitivity (Beta: {beta:.2f}x vs SPY), tracking broader S&P 500 moves.")
+        else:
+            market_risks.append(f"Defensive systematic profile (Beta: {beta:.2f}x vs SPY), exhibiting lower sensitivity to broad market swings.")
             risk_points -= 8  # Defensive stock attribute
     else:
         market_risks.append("Benchmark beta unavailable; risk estimated primarily from idiosyncratic volatility.")
@@ -117,6 +121,7 @@ def run_risk_analysis(symbol: str) -> RiskAnalysisResponse:
         market_risks.append(f"Moderate drawdown exposure: 1-year max drawdown of {max_dd:.1f}%.")
         risk_points += 15
     else:
+        market_risks.append(f"Controlled historical downside: 1-year peak-to-trough maximum drawdown was {max_dd:.1f}%.")
         risk_points += 5
 
     # Composite Risk Score (0 to 100)

@@ -334,20 +334,20 @@ const LandingPage = () => {
                 </span>
               </h2>
               <p className="text-slate-400 leading-relaxed mb-6">
-                StockMind AI combines live market data pipelines with a modular multi-agent architecture. Today, you can
-                search equities, inspect live quotes, and analyze multi-year historical price action. In upcoming
-                milestones, specialized LangGraph agents will collaborate to synthesize full investment memos.
+                StockMind AI combines live market data pipelines with a modular multi-agent architecture powered by
+                LangGraph and Google Gemini. Search equities, inspect live quotes, analyze technical indicators,
+                track news sentiment, and generate institutional investment memos in real time.
               </p>
               <div className="grid grid-cols-2 gap-3 text-sm">
                 {[
-                  { name: 'Fundamental Agent', status: 'Upcoming' },
-                  { name: 'Technical Agent', status: 'Upcoming' },
-                  { name: 'News & Sentiment Agent', status: 'Upcoming' },
-                  { name: 'Risk & Supervisor Agent', status: 'Upcoming' },
+                  { name: 'Fundamental Agent', status: 'Active' },
+                  { name: 'Technical Agent', status: 'Active' },
+                  { name: 'News & Sentiment Agent', status: 'Active' },
+                  { name: 'Risk & Supervisor Agent', status: 'Active' },
                 ].map((agent) => (
                   <div key={agent.name} className="glass-card rounded-xl p-3 flex items-center justify-between gap-2">
                     <span className="text-slate-200 font-medium text-xs sm:text-sm">{agent.name}</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/20 text-violet-300 border border-violet-500/30">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                       {agent.status}
                     </span>
                   </div>
@@ -365,14 +365,14 @@ const LandingPage = () => {
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between text-xs text-slate-400 border-b border-white/10 pb-3">
-                  <span>PLATFORM FOUNDATION</span>
-                  <span className="text-emerald-400 font-medium">MILESTONE 1 LIVE</span>
+                  <span>PLATFORM ARCHITECTURE</span>
+                  <span className="text-emerald-400 font-medium">MULTI-AGENT LIVE</span>
                 </div>
                 {[
-                  { label: 'Authentication & Security', value: 'Argon2 + JWT (PyJWT) + PostgreSQL' },
-                  { label: 'Market Data Engine', value: 'yfinance + pandas OHLCV Pipeline' },
-                  { label: 'Interactive Charting', value: 'Recharts Area & Period Controls' },
-                  { label: 'AI Orchestration Layer', value: 'LangGraph Supervisor (Upcoming)' },
+                  { label: 'Authentication & Security', value: 'Argon2 + JWT + Google OAuth + PostgreSQL' },
+                  { label: 'Market Data Engine', value: 'yfinance + Finnhub + pandas Pipeline' },
+                  { label: 'Technical & Ratio Engines', value: 'SMA/EMA/RSI/MACD + 7 Ratios + Plotly' },
+                  { label: 'AI Orchestration Layer', value: 'LangGraph Supervisor + Gemini AI' },
                 ].map((row) => (
                   <div key={row.label} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 py-2 border-b border-white/5 last:border-0">
                     <span className="text-sm text-slate-400">{row.label}</span>
