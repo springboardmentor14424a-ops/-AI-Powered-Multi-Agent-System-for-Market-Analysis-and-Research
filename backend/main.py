@@ -1,6 +1,8 @@
 from ml_predictor import predict_stock_trend
 from fundamental_agent import run_fundamental_analysis
 from technical_agent import run_technical_analysis
+from forecast_agent import run_price_forecast
+from langgraph_agent import run_langgraph_for_watchlist, run_langgraph_for_company
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
@@ -128,7 +130,7 @@ def update_preferences(prefs: PreferencesUpdate, user_id: int = Depends(verify_t
     }
 
 
-# --- WATCHLIST SCHEMAS & ENDPOINTS ---
+# --- LEGACY SINGLE WATCHLIST ENDPOINTS ---
 
 class WatchlistCreate(BaseModel):
     stock_symbol: str
@@ -365,3 +367,384 @@ def get_technical_analysis(
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Technical analysis failed: {str(e)}")
+
+
+# --- MODULE 5: MULTI-WATCHLISTS, FORECASTING, LANGGRAPH & ALERTS ---
+
+class WatchlistGroupCreate(BaseModel):
+    name: str
+    category: Optional[str] = None
+
+
+class WatchlistCompanyCreate(BaseModel):
+    stock_symbol: str
+    market: str = "NSE"
+    company_label: Optional[str] = None
+
+
+@app.get("/watchlists")
+def list_watchlist_groups(user_id: int = Depends(verify_token), db: Session = Depends(get_db)):
+    groups = db.query(models.WatchlistGroup).filter(
+        models.WatchlistGroup.user_id == user_id
+    ).order_by(models.WatchlistGroup.created_at.desc()).all()
+
+    return {
+        "watchlists": [
+            {
+                "id": grp.id,
+                "name": grp.name,
+                "category": grp.category,
+                "created_at": grp.created_at,
+                "companies": [
+                    {
+                        "id": comp.id,
+                        "stock_symbol": comp.stock_symbol,
+                        "company_label": comp.company_label or comp.stock_symbol,
+                        "market": comp.market,
+                        "added_at": comp.added_at,
+                    }
+                    for comp in grp.companies
+                ],
+            }
+            for grp in groups
+        ]
+    }
+
+
+@app.post("/watchlists")
+def create_watchlist_group(
+    payload: WatchlistGroupCreate,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    clean_name = payload.name.strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Watchlist name cannot be empty")
+
+    existing = db.query(models.WatchlistGroup).filter(
+        models.WatchlistGroup.user_id == user_id,
+        models.WatchlistGroup.name == clean_name
+    ).first()
+    if existing:
+        raise HTTPException(status_code=400, detail=f"Watchlist '{clean_name}' already exists")
+
+    new_group = models.WatchlistGroup(
+        user_id=user_id,
+        name=clean_name,
+        category=(payload.category.strip() if payload.category else None)
+    )
+    db.add(new_group)
+    db.commit()
+    db.refresh(new_group)
+
+    return {
+        "message": f"Watchlist '{new_group.name}' created successfully",
+        "watchlist": {
+            "id": new_group.id,
+            "name": new_group.name,
+            "category": new_group.category,
+            "created_at": new_group.created_at,
+            "companies": []
+        }
+    }
+
+
+@app.delete("/watchlists/{group_id}")
+def delete_watchlist_group(
+    group_id: int,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    group = db.query(models.WatchlistGroup).filter(
+        models.WatchlistGroup.id == group_id,
+        models.WatchlistGroup.user_id == user_id
+    ).first()
+    if not group:
+        raise HTTPException(status_code=404, detail="Watchlist not found")
+
+    # Detach existing alerts from the group before deleting to preserve alert history
+    db.query(models.GrowthAlert).filter(
+        models.GrowthAlert.group_id == group_id,
+        models.GrowthAlert.user_id == user_id
+    ).update({models.GrowthAlert.group_id: None})
+
+    name = group.name
+    db.delete(group)
+    db.commit()
+    return {"message": f"Watchlist '{name}' deleted"}
+
+
+@app.post("/watchlists/{group_id}/companies")
+def add_company_to_watchlist_group(
+    group_id: int,
+    payload: WatchlistCompanyCreate,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    group = db.query(models.WatchlistGroup).filter(
+        models.WatchlistGroup.id == group_id,
+        models.WatchlistGroup.user_id == user_id
+    ).first()
+    if not group:
+        raise HTTPException(status_code=404, detail="Watchlist not found")
+
+    clean_symbol = payload.stock_symbol.strip().upper()
+    clean_market = payload.market.strip().upper() or "NSE"
+    if not clean_symbol:
+        raise HTTPException(status_code=400, detail="Stock symbol cannot be empty")
+
+    duplicate = db.query(models.WatchlistCompany).filter(
+        models.WatchlistCompany.group_id == group_id,
+        models.WatchlistCompany.stock_symbol == clean_symbol,
+        models.WatchlistCompany.market == clean_market
+    ).first()
+    if duplicate:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{clean_symbol} ({clean_market}) is already in '{group.name}'"
+        )
+
+    company = models.WatchlistCompany(
+        group_id=group_id,
+        user_id=user_id,
+        stock_symbol=clean_symbol,
+        market=clean_market,
+        company_label=(payload.company_label.strip() if payload.company_label else clean_symbol)
+    )
+    db.add(company)
+    db.commit()
+    db.refresh(company)
+
+    return {
+        "message": f"Added {company.stock_symbol} to '{group.name}'",
+        "company": {
+            "id": company.id,
+            "stock_symbol": company.stock_symbol,
+            "company_label": company.company_label,
+            "market": company.market,
+            "added_at": company.added_at
+        }
+    }
+
+
+@app.delete("/watchlists/{group_id}/companies/{company_id}")
+def remove_company_from_watchlist_group(
+    group_id: int,
+    company_id: int,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    company = db.query(models.WatchlistCompany).filter(
+        models.WatchlistCompany.id == company_id,
+        models.WatchlistCompany.group_id == group_id,
+        models.WatchlistCompany.user_id == user_id
+    ).first()
+    if not company:
+        raise HTTPException(status_code=404, detail="Company not found in this watchlist")
+
+    sym = company.stock_symbol
+    db.delete(company)
+    db.commit()
+    return {"message": f"Removed {sym} from watchlist"}
+
+
+@app.get("/agents/forecast/{symbol}")
+def get_price_forecast(
+    symbol: str,
+    market: str = "NSE",
+    horizon: str = "1w",
+    user_id: int = Depends(verify_token)
+):
+    try:
+        return run_price_forecast(symbol=symbol, market=market, horizon=horizon)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Forecast failed: {str(e)}")
+
+
+@app.get("/agents/langgraph/company/{symbol}")
+def run_single_company_langgraph(
+    symbol: str,
+    market: str = "NSE",
+    horizon: str = "1w",
+    threshold: float = 2.0,
+    watchlist_name: str = "Quick Scan",
+    user_id: int = Depends(verify_token)
+):
+    try:
+        return run_langgraph_for_company(
+            symbol=symbol,
+            market=market,
+            watchlist_name=watchlist_name,
+            horizon=horizon,
+            alert_threshold_pct=threshold
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"LangGraph execution failed: {str(e)}")
+
+
+@app.post("/agents/langgraph/watchlist/{group_id}")
+def analyze_watchlist_with_langgraph(
+    group_id: int,
+    horizon: str = "1w",
+    threshold: float = 2.0,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    group = db.query(models.WatchlistGroup).filter(
+        models.WatchlistGroup.id == group_id,
+        models.WatchlistGroup.user_id == user_id
+    ).first()
+    if not group:
+        raise HTTPException(status_code=404, detail="Watchlist not found")
+
+    if not group.companies:
+        raise HTTPException(status_code=400, detail=f"Watchlist '{group.name}' has no companies yet")
+
+    company_inputs = [
+        {
+            "symbol": c.stock_symbol,
+            "market": c.market,
+            "company_label": c.company_label if c.company_label != c.stock_symbol else None
+        }
+        for c in group.companies
+    ]
+
+    try:
+        result = run_langgraph_for_watchlist(
+            watchlist_name=group.name,
+            companies=company_inputs,
+            horizon=horizon,
+            alert_threshold_pct=threshold
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"LangGraph watchlist analysis failed: {str(e)}")
+
+    # Persist triggered growth/risk alerts to database
+    saved_alerts = []
+    for alert in result["alerts"]:
+        db_alert = models.GrowthAlert(
+            user_id=user_id,
+            group_id=group.id,
+            watchlist_name=group.name,
+            stock_symbol=alert["symbol"],
+            company_label=alert["company_label"],
+            market=alert["market"],
+            horizon=alert["horizon"],
+            current_price=alert["current_price"],
+            predicted_price=alert["predicted_price"],
+            expected_growth_pct=alert["expected_growth_pct"],
+            alert_type=alert["alert_type"],
+            company_tag=alert["company_tag"],
+            message=alert["message"],
+            is_read=False
+        )
+        db.add(db_alert)
+        db.commit()
+        db.refresh(db_alert)
+        saved_alerts.append({
+            "id": db_alert.id,
+            "watchlist_name": db_alert.watchlist_name,
+            "stock_symbol": db_alert.stock_symbol,
+            "company_label": db_alert.company_label,
+            "market": db_alert.market,
+            "horizon": db_alert.horizon,
+            "current_price": db_alert.current_price,
+            "predicted_price": db_alert.predicted_price,
+            "expected_growth_pct": db_alert.expected_growth_pct,
+            "alert_type": db_alert.alert_type,
+            "company_tag": db_alert.company_tag,
+            "message": db_alert.message,
+            "is_read": db_alert.is_read,
+            "created_at": db_alert.created_at
+        })
+
+    result["saved_alerts"] = saved_alerts
+    return result
+
+
+@app.get("/alerts")
+def get_growth_alerts(user_id: int = Depends(verify_token), db: Session = Depends(get_db)):
+    alerts = db.query(models.GrowthAlert).filter(
+        models.GrowthAlert.user_id == user_id
+    ).order_by(models.GrowthAlert.created_at.desc()).limit(50).all()
+
+    unread_count = sum(1 for a in alerts if not a.is_read)
+
+    return {
+        "unread_count": unread_count,
+        "alerts": [
+            {
+                "id": a.id,
+                "group_id": a.group_id,
+                "watchlist_name": a.watchlist_name,
+                "stock_symbol": a.stock_symbol,
+                "company_label": a.company_label,
+                "market": a.market,
+                "horizon": a.horizon,
+                "current_price": a.current_price,
+                "predicted_price": a.predicted_price,
+                "expected_growth_pct": a.expected_growth_pct,
+                "alert_type": a.alert_type,
+                "company_tag": a.company_tag,
+                "message": a.message,
+                "is_read": a.is_read,
+                "created_at": a.created_at
+            }
+            for a in alerts
+        ]
+    }
+
+
+@app.patch("/alerts/{alert_id}/read")
+def mark_alert_as_read(
+    alert_id: int,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    alert = db.query(models.GrowthAlert).filter(
+        models.GrowthAlert.id == alert_id,
+        models.GrowthAlert.user_id == user_id
+    ).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    alert.is_read = True
+    db.commit()
+    return {"message": "Alert marked as read", "id": alert.id}
+
+
+@app.patch("/alerts/read-all")
+def mark_all_alerts_as_read(
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    db.query(models.GrowthAlert).filter(
+        models.GrowthAlert.user_id == user_id,
+        models.GrowthAlert.is_read == False
+    ).update({models.GrowthAlert.is_read: True})
+    db.commit()
+    return {"message": "All alerts marked as read"}
+
+
+@app.delete("/alerts/{alert_id}")
+def delete_growth_alert(
+    alert_id: int,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    alert = db.query(models.GrowthAlert).filter(
+        models.GrowthAlert.id == alert_id,
+        models.GrowthAlert.user_id == user_id
+    ).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    db.delete(alert)
+    db.commit()
+    return {"message": "Alert deleted"}

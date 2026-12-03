@@ -1,6 +1,7 @@
 import FundamentalPanel from './FundamentalPanel';
 import TechnicalPanel from './TechnicalPanel';
 import MLPredictionPanel from './MLPredictionPanel';
+import LangGraphWatchlistPanel from './LangGraphWatchlistPanel';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -700,6 +701,12 @@ function Dashboard() {
           <div style={{ width: '100%' }}>
             <TechnicalPanel defaultMarket="NSE" />
           </div>
+          {/* LangGraph Multi-Watchlists, Future Price Forecast & Alerts */}
+          <div style={{ width: '100%' }}>
+            <LangGraphWatchlistPanel defaultMarket={preferredMarket} />
+          </div>
+
+          
 
           {/* Research History Section */}
           <div style={{ width: '100%', marginTop: '10px' }}>
