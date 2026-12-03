@@ -251,3 +251,15 @@ class FundamentalAuditRequest(BaseModel):
     financials: dict = Field(default_factory=dict)
 
 
+# =========================================================
+# MODULE 4: TECHNICAL ANALYSIS AGENT SCHEMAS
+# =========================================================
+
+class TechnicalAuditRequest(BaseModel):
+    ticker: str
+    market: str = "NSE"
+    period: str = "6 Months"
+    interval: str = "1d"
+    points: List[dict] = Field(default_factory=list)
+
+

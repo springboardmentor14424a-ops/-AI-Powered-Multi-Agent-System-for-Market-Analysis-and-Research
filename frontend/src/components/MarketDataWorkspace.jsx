@@ -21,9 +21,11 @@ import {
   Table,
   Plus,
   Compass,
-  ChevronDown
+  ChevronDown,
+  Activity
 } from 'lucide-react';
 import { marketApi, watchlistApi } from '../services/api';
+import TechnicalAnalysisPanel from './TechnicalAnalysisPanel';
 
 const POPULAR_EQUITIES = {
   NSE: [
@@ -91,6 +93,7 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
   const [companyProfile, setCompanyProfile] = useState(null);
   const [financials, setFinancials] = useState(null);
   const [fundamentalAnalysis, setFundamentalAnalysis] = useState(null);
+  const [technicalAnalysis, setTechnicalAnalysis] = useState(null);
   const [financialPeriod, setFinancialPeriod] = useState('annual'); // annual | quarterly
   const [financialTab, setFinancialTab] = useState('income'); // income | balance | cashflow | ratios
   const [chartPeriod, setChartPeriod] = useState('6 Months');
@@ -128,6 +131,10 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
       // 4. Load Fundamental Analysis Agent Report
       const fund = await marketApi.getFundamentalAnalysis(ticker, market, financialPeriod);
       setFundamentalAnalysis(fund);
+
+      // 5. Load Technical Analysis Agent Report
+      const tech = await marketApi.getTechnicalAnalysis(ticker, market, chartPeriod);
+      setTechnicalAnalysis(tech);
     } catch (err) {
       setErrorMsg(err.message || 'Error retrieving market data.');
     } finally {
@@ -695,6 +702,23 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
           </button>
 
           <button
+            onClick={() => setActiveSubTab('technical')}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
+              activeSubTab === 'technical'
+                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5 text-blue-600" />
+            <span>Technical Agent</span>
+            {technicalAnalysis?.overall_signal && (
+              <span className="ml-1 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800">
+                {technicalAnalysis.overall_signal}
+              </span>
+            )}
+          </button>
+
+          <button
             onClick={() => setActiveSubTab('fundamental')}
             className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
               activeSubTab === 'fundamental'
@@ -753,8 +777,8 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
           </button>
         </div>
 
-        {/* Timeframe selector when Chart is active */}
-        {activeSubTab === 'chart' && (
+        {/* Timeframe selector when Chart or Technical Agent is active */}
+        {(activeSubTab === 'chart' || activeSubTab === 'technical') && (
           <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl">
             {['1 Month', '3 Months', '6 Months', '1 Year', '5 Years'].map((p) => (
               <button
@@ -807,6 +831,11 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
 
               {renderInteractiveChart()}
             </div>
+          )}
+
+          {/* TAB 1A: MODULE 4 - TECHNICAL ANALYSIS AGENT */}
+          {activeSubTab === 'technical' && (
+            <TechnicalAnalysisPanel data={technicalAnalysis} isLoading={isLoading} />
           )}
 
           {/* TAB 1B: MODULE 3 - FUNDAMENTAL ANALYSIS AGENT */}

@@ -63,7 +63,7 @@ def create_research_task(
     fundamental_report = FundamentalAgent.analyze(ticker_clean, task_in.market, base_price)
 
     # 2. Technical Agent
-    technical_report = TechnicalAgent.analyze(ticker_clean, base_price, task_in.requested_period)
+    technical_report = TechnicalAgent.analyze(ticker_clean, base_price, task_in.requested_period, market=task_in.market)
 
     # 3. Sentiment Agent
     sentiment_report = SentimentAgent.analyze(ticker_clean, task_in.market)

@@ -15,38 +15,52 @@ class FundamentalAgent:
         )
 
 class TechnicalAgent:
-    """Evaluates momentum indicators, EMA trend clusters, and breakout geometry."""
+    """Evaluates momentum indicators, SMA/EMA trend clusters, RSI, MACD, and volatility."""
 
     @staticmethod
-    def analyze(ticker: str, current_price: float, period: str) -> Dict[str, Any]:
-        # Deterministic indicator calculations
-        seed = sum(ord(c) for c in ticker)
-        rng = random.Random(seed)
+    def analyze(ticker: str, current_price: float, period: str, market: str = "NSE") -> Dict[str, Any]:
+        from app.services.technical_analyzer import TechnicalAnalysisEngine
 
-        rsi = round(45 + (rng.random() * 25), 1)
-        ema_20 = round(current_price * 0.985, 2)
-        ema_50 = round(current_price * 0.962, 2)
-        ema_200 = round(current_price * 0.915, 2)
-        support = round(current_price * 0.945, 2)
-        resistance = round(current_price * 1.075, 2)
+        analysis = TechnicalAnalysisEngine.analyze(
+            ticker=ticker,
+            market=market,
+            period=period,
+        )
+        inds = analysis.get("indicators", {})
+        sma = inds.get("sma", {})
+        ema = inds.get("ema", {})
+        rsi = inds.get("rsi", {})
+        macd = inds.get("macd", {})
+        vol = inds.get("volatility", {})
+        trend_info = analysis.get("trend_analysis", {})
 
-        trend = "Bullish Uptrend" if current_price > ema_50 and rsi > 50 else "Consolidation / Rangebound"
-        rsi_condition = "Neutral-Bullish" if 50 <= rsi <= 65 else ("Overbought" if rsi > 70 else "Oversold")
+        overall = analysis.get("overall_signal", "Mixed Signals")
+        trend_label = (
+            "Bullish Uptrend"
+            if overall == "Upward Trend"
+            else ("Bearish Downtrend" if overall == "Downward Trend" else "Mixed / Consolidation")
+        )
+        rsi_val = rsi.get("rsi_14")
+        rsi_cond = rsi.get("condition", "N/A")
 
         return {
             "agent_name": "Technical Agent",
-            "trend": trend,
-            "rsi_14": f"{rsi} ({rsi_condition})",
-            "ema_20": f"{ema_20}",
-            "ema_50": f"{ema_50}",
-            "ema_200": f"{ema_200}",
-            "support_level": f"{support}",
-            "resistance_level": f"{resistance}",
-            "macd_signal": "Positive Divergence / Bullish Histogram",
-            "summary": (
-                f"Price action is sustaining above 50-day EMA ({ema_50}) and 200-day EMA ({ema_200}). "
-                f"14-day RSI stands at {rsi}, showing stable momentum with immediate breakout resistance at {resistance}."
-            )
+            "trend": trend_label,
+            "overall_signal": overall,
+            "rsi_14": f"{rsi_val} ({rsi_cond})" if rsi_val is not None else "Insufficient Data",
+            "sma_20": f"{sma.get('sma_20')}" if sma.get("sma_20") is not None else "N/A",
+            "sma_50": f"{sma.get('sma_50')}" if sma.get("sma_50") is not None else "N/A",
+            "ema_20": f"{ema.get('ema_20')}" if ema.get("ema_20") is not None else "N/A",
+            "ema_50": f"{ema.get('ema_50')}" if ema.get("ema_50") is not None else "N/A",
+            "ema_200": f"{ema.get('ema_200')}" if ema.get("ema_200") is not None else "N/A",
+            "support_level": f"{trend_info.get('support_level', round(current_price * 0.945, 2))}",
+            "resistance_level": f"{trend_info.get('resistance_level', round(current_price * 1.075, 2))}",
+            "macd_signal": macd.get("status", "N/A"),
+            "annualized_volatility_pct": vol.get("annualized_volatility_pct"),
+            "volatility_regime": vol.get("regime", "N/A"),
+            "conditions": analysis.get("conditions", []),
+            "disclaimer": analysis.get("disclaimer"),
+            "summary": analysis.get("summary", ""),
         }
 
 class SentimentAgent:

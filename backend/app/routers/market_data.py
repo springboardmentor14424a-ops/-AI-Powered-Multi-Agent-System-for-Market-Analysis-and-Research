@@ -13,10 +13,12 @@ from app.schemas import (
     MarketProviderStatus,
     ProviderKeyUpdate,
     FundamentalAuditRequest,
+    TechnicalAuditRequest,
 )
 from app.services.market_data_service import market_service
 from app.services.data_validator import MarketDataValidator
 from app.services.fundamental_analyzer import FundamentalAnalysisEngine
+from app.services.technical_analyzer import TechnicalAnalysisEngine
 
 logger = logging.getLogger("stock_research.market_router")
 
@@ -227,5 +229,66 @@ def audit_custom_fundamental_data(payload: FundamentalAuditRequest):
         current_price=payload.current_price,
         custom_profile=payload.profile,
         custom_financials=payload.financials
+    )
+
+
+@router.get("/technical-analysis/{ticker}")
+def get_technical_analysis(
+    ticker: str,
+    market: str = Query("NSE", description="Exchange: NSE, BSE, NASDAQ, or NYSE"),
+    period: str = Query("6 Months", description="Lookback: 1 Month, 3 Months, 6 Months, 1 Year, 5 Years"),
+    interval: str = Query("1d", description="Candle interval: 1d, 1wk"),
+    db: Session = Depends(get_db)
+):
+    """
+    Module 4: Technical Analysis Agent.
+    Analyzes historical stock prices and market trends:
+    - Historical price trend analysis
+    - Simple Moving Average (SMA 20, 50, 200)
+    - Exponential Moving Average (EMA 12, 20, 26, 50, 200)
+    - Relative Strength Index (RSI 14)
+    - Moving Average Convergence Divergence (MACD 12, 26, 9)
+    - Historical volatility calculation & ATR(14)
+    - Price and indicator chart series
+    - Predefined technical conditions
+    """
+    clean_ticker = ticker.strip().upper()
+    clean_market = market.strip().upper()
+    return TechnicalAnalysisEngine.analyze(
+        ticker=clean_ticker,
+        market=clean_market,
+        period=period,
+        interval=interval,
+        db=db
+    )
+
+
+@router.post("/technical-analysis/analyze")
+def analyze_custom_technical_data(payload: TechnicalAuditRequest):
+    """
+    Analyze a custom historical OHLCV series for technical indicators,
+    moving averages, RSI, MACD, historical volatility, and predefined conditions.
+    """
+    clean_points, _ = MarketDataValidator.validate_and_clean_ohlcv(
+        payload.points,
+        ticker=payload.ticker,
+        market=payload.market
+    )
+    custom_ohlcv = {
+        "ticker": payload.ticker.strip().upper(),
+        "market": payload.market.strip().upper(),
+        "period": payload.period,
+        "interval": payload.interval,
+        "currency": "INR" if payload.market.strip().upper() in ["NSE", "BSE"] else "USD",
+        "current_price": clean_points[-1]["close"] if clean_points else 0.0,
+        "data_source": "Custom OHLCV Input",
+        "points": clean_points,
+    }
+    return TechnicalAnalysisEngine.analyze(
+        ticker=payload.ticker,
+        market=payload.market,
+        period=payload.period,
+        interval=payload.interval,
+        custom_ohlcv=custom_ohlcv
     )
 

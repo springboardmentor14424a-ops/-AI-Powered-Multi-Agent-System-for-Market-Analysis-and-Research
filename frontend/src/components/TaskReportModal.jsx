@@ -122,18 +122,35 @@ export default function TaskReportModal({ task, onClose }) {
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between py-1 border-b border-[#bfb9e9]/60 font-mono">
                 <span className="text-slate-600 font-medium">Trend Structure:</span>
-                <span className="text-[#524398] font-bold">{agents?.TechnicalAgent?.trend || 'Bullish'}</span>
+                <span className="text-[#524398] font-bold">{agents?.TechnicalAgent?.overall_signal || agents?.TechnicalAgent?.trend || 'Bullish'}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-[#bfb9e9]/60 font-mono">
                 <span className="text-slate-600 font-medium">14-Day RSI:</span>
                 <span className="text-slate-800 font-bold">{agents?.TechnicalAgent?.rsi_14 || '58.2 (Neutral-Bullish)'}</span>
               </div>
+              <div className="flex justify-between py-1 border-b border-[#bfb9e9]/60 font-mono">
+                <span className="text-slate-600 font-medium">SMA (20 / 50):</span>
+                <span className="text-slate-800 font-bold">{agents?.TechnicalAgent?.sma_20 || 'N/A'} / {agents?.TechnicalAgent?.sma_50 || 'N/A'}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-[#bfb9e9]/60 font-mono">
+                <span className="text-slate-600 font-medium">EMA (20 / 50):</span>
+                <span className="text-slate-800 font-bold">{agents?.TechnicalAgent?.ema_20 || 'N/A'} / {agents?.TechnicalAgent?.ema_50 || 'N/A'}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-[#bfb9e9]/60 font-mono">
+                <span className="text-slate-600 font-medium">MACD & Vol:</span>
+                <span className="text-slate-800 font-bold">
+                  {agents?.TechnicalAgent?.macd_signal || 'N/A'}
+                  {agents?.TechnicalAgent?.annualized_volatility_pct != null ? ` (${agents.TechnicalAgent.annualized_volatility_pct}% vol)` : ''}
+                </span>
+              </div>
               <p className="text-[11px] text-slate-600 mt-2 leading-relaxed font-sans">
-                {agents?.TechnicalAgent?.moving_averages}
+                {agents?.TechnicalAgent?.summary || agents?.TechnicalAgent?.moving_averages}
               </p>
-              <p className="text-[11px] text-slate-500 font-sans">
-                {agents?.TechnicalAgent?.support_level}
-              </p>
+              {agents?.TechnicalAgent?.disclaimer && (
+                <p className="text-[10px] text-slate-400 italic font-sans">
+                  {agents.TechnicalAgent.disclaimer}
+                </p>
+              )}
             </div>
           </div>
 

@@ -126,6 +126,8 @@ export const marketApi = {
     request(`/market/financials/${encodeURIComponent(ticker)}?market=${encodeURIComponent(market || 'NSE')}&period_type=${encodeURIComponent(periodType)}`),
   getFundamentalAnalysis: (ticker, market, periodType = 'annual') =>
     request(`/market/fundamental-analysis/${encodeURIComponent(ticker)}?market=${encodeURIComponent(market || 'NSE')}&period_type=${encodeURIComponent(periodType)}`),
+  getTechnicalAnalysis: (ticker, market, period = '6 Months', interval = '1d') =>
+    request(`/market/technical-analysis/${encodeURIComponent(ticker)}?market=${encodeURIComponent(market || 'NSE')}&period=${encodeURIComponent(period)}&interval=${encodeURIComponent(interval)}`),
   validateData: (ticker, market, records) =>
     request('/market/validate', {
       method: 'POST',
