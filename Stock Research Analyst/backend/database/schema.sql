@@ -50,20 +50,33 @@ CREATE TABLE IF NOT EXISTS research_reports (
 CREATE INDEX IF NOT EXISTS idx_research_reports_task_id ON research_reports (task_id);
 
 -- ----------------------------------------------------------------
--- 4. saved_stocks
+-- 4. watchlists & saved_stocks
 -- ----------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS watchlists (
+    id          SERIAL PRIMARY KEY,
+    user_id     INT REFERENCES users(id) ON DELETE CASCADE,
+    name        VARCHAR(120) NOT NULL,
+    description VARCHAR(255),
+    created_at  TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (user_id, name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_watchlists_user_id ON watchlists (user_id);
+
 CREATE TABLE IF NOT EXISTS saved_stocks (
     id           SERIAL PRIMARY KEY,
     user_id      INT REFERENCES users(id) ON DELETE CASCADE,
+    watchlist_id INT REFERENCES watchlists(id) ON DELETE CASCADE,
     ticker       VARCHAR(50)  NOT NULL,
     company_name VARCHAR(255),
     market       VARCHAR(50),
     added_at     TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE (user_id, ticker)
+    UNIQUE (watchlist_id, ticker)
 );
 
-CREATE INDEX IF NOT EXISTS idx_saved_stocks_user_id ON saved_stocks (user_id);
-CREATE INDEX IF NOT EXISTS idx_saved_stocks_ticker  ON saved_stocks (ticker);
+CREATE INDEX IF NOT EXISTS idx_saved_stocks_user_id      ON saved_stocks (user_id);
+CREATE INDEX IF NOT EXISTS idx_saved_stocks_watchlist_id ON saved_stocks (watchlist_id);
+CREATE INDEX IF NOT EXISTS idx_saved_stocks_ticker       ON saved_stocks (ticker);
 
 -- ----------------------------------------------------------------
 -- 5. user_preferences

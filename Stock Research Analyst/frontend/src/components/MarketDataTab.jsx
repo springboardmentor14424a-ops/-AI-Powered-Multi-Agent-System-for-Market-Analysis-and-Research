@@ -43,7 +43,12 @@ function formatPercent(val) {
   return `${num.toFixed(2)}%`;
 }
 
-export default function MarketDataTab({ initialTicker = null, onStartResearch, onAnalyzeWithAgent }) {
+export default function MarketDataTab({
+  initialTicker = null,
+  onStartResearch,
+  onAnalyzeWithAgent,
+  onAnalyzeTechnical,
+}) {
   const [query, setQuery] = useState('');
   const [market, setMarket] = useState('ALL');
   const [searchResults, setSearchResults] = useState([]);
@@ -72,6 +77,10 @@ export default function MarketDataTab({ initialTicker = null, onStartResearch, o
   // Audit logs state
   const [auditLogs, setAuditLogs] = useState([]);
   const [loadingAuditLogs, setLoadingAuditLogs] = useState(false);
+
+  // User Watchlists state (for saving into any chosen watchlist)
+  const [userWatchlists, setUserWatchlists] = useState([]);
+  const [targetWatchlistId, setTargetWatchlistId] = useState('');
 
   // Supported stock markets metadata (NSE, BSE, NASDAQ, NYSE)
   const [supportedMarkets, setSupportedMarkets] = useState([
@@ -329,6 +338,17 @@ export default function MarketDataTab({ initialTicker = null, onStartResearch, o
     toast.success('OHLCV CSV exported successfully!');
   };
 
+  // Load user's watchlists so stocks can be saved to a chosen watchlist
+  useEffect(() => {
+    api.get('/watchlist/lists')
+      .then((res) => {
+        const lists = res.data || [];
+        setUserWatchlists(lists);
+        if (lists.length > 0) setTargetWatchlistId(String(lists[0].id));
+      })
+      .catch(() => {});
+  }, []);
+
   // Add to watchlist
   const addToWatchlist = async () => {
     if (!selectedStock) { toast.error('Please select a stock first.'); return; }
@@ -337,8 +357,10 @@ export default function MarketDataTab({ initialTicker = null, onStartResearch, o
         ticker: selectedStock.ticker,
         company_name: selectedStock.company_name,
         market: selectedStock.market,
+        watchlist_id: targetWatchlistId ? Number(targetWatchlistId) : undefined,
       });
-      toast.success(`${selectedStock.ticker} added to Watchlist!`);
+      const wlName = userWatchlists.find((w) => String(w.id) === String(targetWatchlistId))?.name;
+      toast.success(`${selectedStock.ticker} added to ${wlName ? `"${wlName}"` : 'Watchlist'}!`);
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to add to watchlist');
     }
@@ -673,38 +695,66 @@ export default function MarketDataTab({ initialTicker = null, onStartResearch, o
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={addToWatchlist}
-              className="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs px-3.5 py-2 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700"
-            >
-              <Star className="w-3.5 h-3.5 text-yellow-400" />
-              Watchlist
-            </button>
-            <button
-              onClick={() => onStartResearch && onStartResearch(selectedStock)}
-              className="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs px-3.5 py-2 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700"
-            >
-              <BarChart2 className="w-3.5 h-3.5 text-emerald-400" />
-              New Research
-            </button>
-            <button
-              onClick={exportCSV}
-              disabled={!bars.length}
-              className="bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-gray-200 text-xs px-3.5 py-2 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700"
-            >
-              <Download className="w-3.5 h-3.5 text-cyan-400" />
-              Export CSV
-            </button>
-            {onAnalyzeWithAgent && (
+          {/* Action Buttons (Row 1: Workspace Actions, Row 2: AI Agents) */}
+          <div className="flex flex-col items-start lg:items-end gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {userWatchlists.length > 0 && (
+                <select
+                  value={targetWatchlistId}
+                  onChange={(e) => setTargetWatchlistId(e.target.value)}
+                  title="Target Watchlist"
+                  className="bg-gray-800 border border-gray-700 text-gray-200 text-xs px-2.5 py-2 rounded-xl outline-none focus:border-emerald-500"
+                >
+                  {userWatchlists.map((wl) => (
+                    <option key={wl.id} value={wl.id}>{wl.name}</option>
+                  ))}
+                </select>
+              )}
               <button
-                onClick={() => onAnalyzeWithAgent(selectedStock)}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white text-sm px-4 py-2 rounded-xl font-bold flex items-center gap-2 transition-colors shadow-lg shadow-emerald-900/40 ring-1 ring-emerald-400/40"
+                onClick={addToWatchlist}
+                className="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs px-3.5 py-2 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700"
               >
-                <Bot className="w-4 h-4" />
-                Agent Analysis
+                <Star className="w-3.5 h-3.5 text-yellow-400" />
+                Save to Watchlist
               </button>
+              <button
+                onClick={() => onStartResearch && onStartResearch(selectedStock)}
+                className="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs px-3.5 py-2 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700"
+              >
+                <BarChart2 className="w-3.5 h-3.5 text-emerald-400" />
+                New Research
+              </button>
+              <button
+                onClick={exportCSV}
+                disabled={!bars.length}
+                className="bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-gray-200 text-xs px-3.5 py-2 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700"
+              >
+                <Download className="w-3.5 h-3.5 text-cyan-400" />
+                Export CSV
+              </button>
+            </div>
+
+            {(onAnalyzeWithAgent || onAnalyzeTechnical) && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                {onAnalyzeWithAgent && (
+                  <button
+                    onClick={() => onAnalyzeWithAgent(selectedStock)}
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors shadow-lg shadow-emerald-900/40 ring-1 ring-emerald-400/40"
+                  >
+                    <Bot className="w-4 h-4" />
+                    Fundamental Agent
+                  </button>
+                )}
+                {onAnalyzeTechnical && (
+                  <button
+                    onClick={() => onAnalyzeTechnical(selectedStock)}
+                    className="bg-cyan-700 hover:bg-cyan-600 text-white text-xs px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors shadow-lg shadow-cyan-950/40 ring-1 ring-cyan-400/40"
+                  >
+                    <Activity className="w-4 h-4" />
+                    Technical Agent
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>

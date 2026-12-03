@@ -95,21 +95,62 @@ class GoogleLoginRequest(BaseModel):
     credential: str
 
 
-# ─── Saved Stock Schemas ─────────────────────────────────────────────────────
+# ─── Watchlist & Saved Stock Schemas ─────────────────────────────────────────
 
 class SavedStockCreate(BaseModel):
     ticker: str
     company_name: Optional[str] = None
     market: Optional[str] = None
+    watchlist_id: Optional[int] = None
 
 
 class SavedStockResponse(BaseModel):
     id: int
     user_id: int
+    watchlist_id: Optional[int] = None
     ticker: str
     company_name: Optional[str] = None
     market: Optional[str] = None
     added_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class WatchlistCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        clean = v.strip()
+        if not clean:
+            raise ValueError("Watchlist name cannot be empty")
+        return clean[:120]
+
+
+class WatchlistUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        clean = v.strip()
+        if not clean:
+            raise ValueError("Watchlist name cannot be empty")
+        return clean[:120]
+
+
+class WatchlistResponse(BaseModel):
+    id: int
+    user_id: int
+    name: str
+    description: Optional[str] = None
+    created_at: datetime
+    stocks: list[SavedStockResponse] = []
 
     model_config = {"from_attributes": True}
 

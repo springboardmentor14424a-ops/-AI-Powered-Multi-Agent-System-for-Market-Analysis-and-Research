@@ -51,6 +51,9 @@ class User(Base):
     saved_stocks: Mapped[List["SavedStock"]] = relationship(
         "SavedStock", back_populates="user", cascade="all, delete-orphan"
     )
+    watchlists: Mapped[List["Watchlist"]] = relationship(
+        "Watchlist", back_populates="user", cascade="all, delete-orphan"
+    )
     preferences: Mapped[Optional["UserPreferences"]] = relationship(
         "UserPreferences", back_populates="user", cascade="all, delete-orphan", uselist=False
     )
@@ -104,15 +107,41 @@ class ResearchReport(Base):
     task: Mapped["ResearchTask"] = relationship("ResearchTask", back_populates="report")
 
 
-class SavedStock(Base):
-    __tablename__ = "saved_stocks"
+class Watchlist(Base):
+    __tablename__ = "watchlists"
     __table_args__ = (
-        UniqueConstraint("user_id", "ticker", name="uq_saved_stocks_user_ticker"),
+        UniqueConstraint("user_id", "name", name="uq_watchlists_user_name"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    # Relationships
+    user: Mapped["User"] = relationship("User", back_populates="watchlists")
+    stocks: Mapped[List["SavedStock"]] = relationship(
+        "SavedStock", back_populates="watchlist", cascade="all, delete-orphan"
+    )
+
+
+class SavedStock(Base):
+    __tablename__ = "saved_stocks"
+    __table_args__ = (
+        UniqueConstraint("watchlist_id", "ticker", name="uq_saved_stocks_watchlist_ticker"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    watchlist_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("watchlists.id", ondelete="CASCADE"), nullable=True, index=True
     )
     ticker: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     company_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -123,6 +152,7 @@ class SavedStock(Base):
 
     # Relationships
     user: Mapped["User"] = relationship("User", back_populates="saved_stocks")
+    watchlist: Mapped[Optional["Watchlist"]] = relationship("Watchlist", back_populates="stocks")
 
 
 class UserPreferences(Base):

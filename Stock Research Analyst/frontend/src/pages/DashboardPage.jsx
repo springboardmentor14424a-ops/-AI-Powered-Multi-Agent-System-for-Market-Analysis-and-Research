@@ -4,12 +4,14 @@ import toast from 'react-hot-toast';
 import {
   TrendingUp, LogOut, Plus, Search, X, ChevronDown,
   BookOpen, Star, Settings, FileText, Trash2, Eye,
-  BarChart2, Clock, CheckCircle, AlertCircle, Loader2, LineChart, Bot
+  BarChart2, Clock, CheckCircle, AlertCircle, Loader2, LineChart, Bot, Activity
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import MarketDataTab from '../components/MarketDataTab';
 import AgentTab from '../components/AgentTab';
+import TechnicalAgentTab from '../components/TechnicalAgentTab';
+import WatchlistsTab from '../components/WatchlistsTab';
 
 /* ─── Status Badge ─── */
 function StatusBadge({ status }) {
@@ -393,236 +395,6 @@ function ResearchHistoryTab() {
   );
 }
 
-/* ─── Tab 2: Watchlist ─── */
-function WatchlistTab({ onSelectForOHLCV }) {
-  const [query, setQuery] = useState('');
-  const [market, setMarket] = useState('NASDAQ');
-  const [searchResults, setSearchResults] = useState([]);
-  const [watchlist, setWatchlist] = useState([]);
-  const [searching, setSearching] = useState(false);
-  const [loadingWatchlist, setLoadingWatchlist] = useState(true);
-  const [showResearchModal, setShowResearchModal] = useState(false);
-  const [prefill, setPrefill] = useState(null);
-  const debounceRef = useRef(null);
-
-  useEffect(() => {
-    api.get('/watchlist')
-      .then((r) => setWatchlist(r.data))
-      .catch(() => toast.error('Failed to load watchlist.'))
-      .finally(() => setLoadingWatchlist(false));
-  }, []);
-
-  const handleSearch = useCallback((q, mkt) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!q.trim()) { setSearchResults([]); return; }
-    debounceRef.current = setTimeout(async () => {
-      setSearching(true);
-      try {
-        const res = await api.get('/stocks/search', { params: { q, market: mkt } });
-        setSearchResults(res.data);
-      } catch {
-        setSearchResults([]);
-      } finally {
-        setSearching(false);
-      }
-    }, 500);
-  }, []);
-
-  const onQueryChange = (e) => {
-    setQuery(e.target.value);
-    handleSearch(e.target.value, market);
-  };
-  const onMarketChange = (e) => {
-    setMarket(e.target.value);
-    handleSearch(query, e.target.value);
-  };
-
-  const addToWatchlist = async (stock) => {
-    try {
-      const res = await api.post('/watchlist', {
-        ticker: stock.ticker,
-        company_name: stock.company_name,
-        market: stock.market,
-      });
-      setWatchlist((prev) => [res.data, ...prev]);
-      toast.success(`${stock.ticker} added to watchlist!`);
-    } catch (err) {
-      toast.error(err.response?.data?.detail || 'Failed to add to watchlist.');
-    }
-  };
-
-  const removeFromWatchlist = async (id) => {
-    try {
-      await api.delete(`/watchlist/${id}`);
-      setWatchlist((prev) => prev.filter((s) => s.id !== id));
-      toast.success('Removed from watchlist.');
-    } catch {
-      toast.error('Failed to remove.');
-    }
-  };
-
-  const openResearch = (stock) => {
-    setPrefill(stock);
-    setShowResearchModal(true);
-  };
-
-  const handleNewResearch = async (form) => {
-    try {
-      await api.post('/research/tasks', form);
-      toast.success('Research task created!');
-    } catch (err) {
-      toast.error(err.response?.data?.detail || 'Failed to create task.');
-      throw err;
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* Search */}
-      <div>
-        <h2 className="text-lg font-semibold text-white mb-4">Search Stocks</h2>
-        <div className="flex gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-            <input
-              value={query}
-              onChange={onQueryChange}
-              placeholder="Search by company name or ticker..."
-              className="w-full bg-gray-800/60 border border-gray-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg pl-10 pr-4 py-2.5 text-white placeholder-gray-500 outline-none transition-all"
-            />
-          </div>
-          <select
-            value={market}
-            onChange={onMarketChange}
-            className="bg-gray-800 border border-gray-700 focus:border-emerald-500 rounded-lg px-3 py-2.5 text-white outline-none text-sm"
-          >
-            {['NSE', 'BSE', 'NASDAQ', 'NYSE'].map((m) => (
-              <option key={m} value={m}>{m}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Search Results */}
-        {(searching || searchResults.length > 0) && (
-          <div className="mt-3 bg-gray-900/80 border border-emerald-900/40 rounded-xl overflow-hidden">
-            {searching ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="w-5 h-5 text-emerald-400 animate-spin" />
-              </div>
-            ) : (
-              <div className="divide-y divide-emerald-900/20">
-                {searchResults.map((s, i) => (
-                  <div key={i} className="flex items-center justify-between p-4 hover:bg-emerald-900/10 transition-colors">
-                    <div>
-                      <p className="text-white font-medium">{s.company_name}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">
-                        <span className="text-emerald-400 font-mono font-semibold">{s.ticker}</span>
-                        {s.sector && <span> · {s.sector}</span>}
-                        {s.price && <span> · ${s.price}</span>}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => addToWatchlist(s)}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded-lg font-medium flex items-center gap-1 transition-colors"
-                    >
-                      <Star className="w-3.5 h-3.5" />
-                      Add
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* My Watchlist */}
-      <div>
-        <h2 className="text-lg font-semibold text-white mb-4">My Watchlist</h2>
-        {loadingWatchlist ? (
-          <div className="flex justify-center py-10">
-            <Loader2 className="w-6 h-6 text-emerald-400 animate-spin" />
-          </div>
-        ) : watchlist.length === 0 ? (
-          <div className="text-center py-16 bg-gray-900/40 rounded-xl border border-emerald-900/30">
-            <Star className="w-12 h-12 text-emerald-900 mx-auto mb-3" />
-            <p className="text-gray-400 font-medium">Your watchlist is empty</p>
-            <p className="text-gray-600 text-sm mt-1">Search for stocks above and add them here</p>
-          </div>
-        ) : (
-          <div className="bg-gray-900/60 rounded-xl border border-emerald-900/30 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-emerald-900/30 bg-gray-900/80">
-                    {['Ticker', 'Company', 'Market', 'Date Added', 'Actions'].map((h) => (
-                      <th key={h} className="text-left px-4 py-3 text-gray-400 font-medium text-xs uppercase tracking-wider">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {watchlist.map((s, i) => (
-                    <tr
-                      key={s.id}
-                      className={`border-b border-emerald-900/20 hover:bg-emerald-900/10 transition-colors ${
-                        i % 2 === 0 ? 'bg-transparent' : 'bg-gray-900/20'
-                      }`}
-                    >
-                      <td className="px-4 py-3 text-emerald-400 font-mono font-semibold">{s.ticker}</td>
-                      <td className="px-4 py-3 text-white">{s.company_name}</td>
-                      <td className="px-4 py-3 text-gray-300">{s.market}</td>
-                      <td className="px-4 py-3 text-gray-400">
-                        {new Date(s.added_at).toLocaleDateString()}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => onSelectForOHLCV && onSelectForOHLCV(s)}
-                            className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1 text-xs font-medium transition-colors"
-                          >
-                            <TrendingUp className="w-3.5 h-3.5" />
-                            OHLCV
-                          </button>
-                          <span className="text-gray-700">|</span>
-                          <button
-                            onClick={() => removeFromWatchlist(s.id)}
-                            className="text-red-400 hover:text-red-300 flex items-center gap-1 text-xs font-medium transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            Remove
-                          </button>
-                          <span className="text-gray-700">|</span>
-                          <button
-                            onClick={() => openResearch(s)}
-                            className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 text-xs font-medium transition-colors"
-                          >
-                            <BarChart2 className="w-3.5 h-3.5" />
-                            Research
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {showResearchModal && (
-        <NewResearchModal
-          prefill={prefill}
-          onClose={() => setShowResearchModal(false)}
-          onSubmit={handleNewResearch}
-        />
-      )}
-    </div>
-  );
-}
-
 /* ─── Tab 3: Preferences ─── */
 function PreferencesTab() {
   const [prefs, setPrefs] = useState({ market: 'NASDAQ', analysis_period: '1 Year' });
@@ -704,6 +476,7 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState('market-data');
   const [selectedStockForOHLCV, setSelectedStockForOHLCV] = useState(null);
   const [selectedStockForAgent, setSelectedStockForAgent] = useState(null);
+  const [selectedStockForTechnical, setSelectedStockForTechnical] = useState(null);
   const [showResearchModal, setShowResearchModal] = useState(false);
   const [researchPrefill, setResearchPrefill] = useState(null);
   const [tasks, setTasks] = useState([]);
@@ -737,6 +510,15 @@ export default function DashboardPage() {
     setActiveTab('agent');
   };
 
+  const handleAnalyzeTechnical = (stock) => {
+    setSelectedStockForTechnical({
+      ticker: stock.ticker,
+      market: stock.market || 'NSE',
+      requestKey: Date.now(),
+    });
+    setActiveTab('technical-agent');
+  };
+
   const handleStartResearch = (stock) => {
     setResearchPrefill(stock);
     setShowResearchModal(true);
@@ -764,8 +546,9 @@ export default function DashboardPage() {
   const tabs = [
     { id: 'market-data', label: 'Stock Search & OHLCV', icon: TrendingUp },
     { id: 'history', label: 'Research History', icon: BookOpen },
-    { id: 'watchlist', label: 'Watchlist', icon: Star },
-    { id: 'agent', label: 'Agent', icon: Bot },
+    { id: 'watchlist', label: 'Watchlists', icon: Star },
+    { id: 'agent', label: 'Fundamental Analysis Agent', icon: Bot },
+    { id: 'technical-agent', label: 'Technical Analysis Agent', icon: Activity },
     { id: 'preferences', label: 'Preferences', icon: Settings },
   ];
 
@@ -813,12 +596,13 @@ export default function DashboardPage() {
         </div>
 
         {/* Tab Bar */}
-        <div className="flex gap-1 p-1 bg-gray-900/60 border border-emerald-900/30 rounded-xl mb-6 w-fit">
+        <div className="flex flex-wrap gap-1 p-1 bg-gray-900/60 border border-emerald-900/30 rounded-xl mb-6 w-fit">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => {
                 if (id === 'agent') setSelectedStockForAgent(null);
+                if (id === 'technical-agent') setSelectedStockForTechnical(null);
                 setActiveTab(id);
               }}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
@@ -841,14 +625,27 @@ export default function DashboardPage() {
               initialTicker={selectedStockForOHLCV}
               onStartResearch={handleStartResearch}
               onAnalyzeWithAgent={handleAnalyzeWithAgent}
+              onAnalyzeTechnical={handleAnalyzeTechnical}
             />
           )}
           {activeTab === 'history' && <ResearchHistoryTab />}
-          {activeTab === 'watchlist' && <WatchlistTab onSelectForOHLCV={handleSelectForOHLCV} />}
+          {activeTab === 'watchlist' && (
+            <WatchlistsTab
+              onSelectForOHLCV={handleSelectForOHLCV}
+              onAnalyzeTechnical={handleAnalyzeTechnical}
+              onOpenResearch={handleStartResearch}
+            />
+          )}
           {activeTab === 'agent' && (
             <AgentTab
               key={selectedStockForAgent?.requestKey || 'agent-manual'}
               initialStock={selectedStockForAgent}
+            />
+          )}
+          {activeTab === 'technical-agent' && (
+            <TechnicalAgentTab
+              key={selectedStockForTechnical?.requestKey || 'tech-manual'}
+              initialStock={selectedStockForTechnical}
             />
           )}
           {activeTab === 'preferences' && <PreferencesTab />}
