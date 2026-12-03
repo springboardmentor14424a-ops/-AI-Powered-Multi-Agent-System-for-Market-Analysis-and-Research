@@ -191,7 +191,9 @@ function Dashboard() {
       });
 
       if (response.ok) {
-        alert(`Research started for ${ticker}!`);
+        const result = await response.json();
+        const tagInfo = result.task?.company_tag ? ` (${result.task.company_tag})` : '';
+        alert(`${result.message || `Research completed for ${ticker}`}${tagInfo}`);
         fetchHistory(token);
       } else {
         alert("Failed to start research.");
@@ -701,12 +703,11 @@ function Dashboard() {
           <div style={{ width: '100%' }}>
             <TechnicalPanel defaultMarket="NSE" />
           </div>
+
           {/* LangGraph Multi-Watchlists, Future Price Forecast & Alerts */}
           <div style={{ width: '100%' }}>
             <LangGraphWatchlistPanel defaultMarket={preferredMarket} />
           </div>
-
-          
 
           {/* Research History Section */}
           <div style={{ width: '100%', marginTop: '10px' }}>
@@ -735,7 +736,8 @@ function Dashboard() {
                         <td style={{ padding: '12px 16px', color: '#6b7280' }}>{new Date(task.created_at).toLocaleDateString()}</td>
                         <td style={{ padding: '12px 16px' }}>
                           <span style={{
-                            backgroundColor: '#fef3c7', color: '#d97706',
+                            backgroundColor: task.status === 'Completed' ? '#dcfce7' : task.status === 'Failed' ? '#fee2e2' : '#fef3c7',
+                            color: task.status === 'Completed' ? '#166534' : task.status === 'Failed' ? '#b91c1c' : '#d97706',
                             padding: '2px 8px', borderRadius: '12px', fontSize: '12px', fontWeight: '600'
                           }}>
                             {task.status}

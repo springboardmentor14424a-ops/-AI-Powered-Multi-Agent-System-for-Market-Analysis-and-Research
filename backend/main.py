@@ -1,15 +1,17 @@
-from ml_predictor import predict_stock_trend
-from fundamental_agent import run_fundamental_analysis
-from technical_agent import run_technical_analysis
-from forecast_agent import run_price_forecast
-from langgraph_agent import run_langgraph_for_watchlist, run_langgraph_for_company
+from datetime import datetime
 from typing import Optional
+
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr
 import yfinance as yf
 
+from ml_predictor import predict_stock_trend
+from fundamental_agent import run_fundamental_analysis
+from technical_agent import run_technical_analysis
+from forecast_agent import run_price_forecast
+from langgraph_agent import run_langgraph_for_watchlist, run_langgraph_for_company
 from database import get_db
 import models
 import market_data
@@ -230,22 +232,42 @@ def start_research_task(request: ResearchCreate, user_id: int = Depends(verify_t
 
     new_task = models.ResearchTask(
         user_id=user.user_id,
-        ticker=request.ticker.upper(),
-        market=user.preferred_market or "NASDAQ",
+        ticker=request.ticker.strip().upper(),
+        market=user.preferred_market or "NSE",
         requested_period=user.preferred_period or "1 Year",
-        status="Pending"
+        status="Processing"
     )
 
     db.add(new_task)
     db.commit()
     db.refresh(new_task)
 
+    try:
+        result = run_langgraph_for_company(
+            symbol=new_task.ticker,
+            market=new_task.market,
+            watchlist_name="Research Launch",
+            horizon="1w"
+        )
+        new_task.status = "Completed"
+        new_task.completed_at = datetime.utcnow()
+        db.commit()
+        db.refresh(new_task)
+        company_tag = result.get("company_tag", "Completed")
+    except Exception as e:
+        new_task.status = "Failed"
+        new_task.completed_at = datetime.utcnow()
+        db.commit()
+        db.refresh(new_task)
+        company_tag = str(e)
+
     return {
-        "message": f"Research task started for {new_task.ticker}",
+        "message": f"Research {new_task.status.lower()} for {new_task.ticker}",
         "task": {
             "task_id": new_task.task_id,
             "ticker": new_task.ticker,
-            "status": new_task.status
+            "status": new_task.status,
+            "company_tag": company_tag
         }
     }
 
