@@ -10,31 +10,63 @@ import {
 import { useEffect, useState } from "react";
 import axios from "axios";
 import "./Dashboard.css";
+import "./DashboardTheme.css";
+import Navbar from "../components/Navbar";
 import Watchlist from "../components/Watchlist";
-function Dashboard({ token, onLogout ,  onCompanySelected  }) {
+import TechnicalAnalysis from "../components/TechnicalAnalysis";
+
+const PERIOD_OPTIONS = [
+    ["1mo", "1 Month"],
+    ["3mo", "3 Months"],
+    ["6mo", "6 Months"],
+    ["1y", "1 Year"],
+    ["5y", "5 Years"]
+];
+
+const STOCK_SUGGESTIONS = [
+    { name: "Reliance Industries", ticker: "RELIANCE" },
+    { name: "Tata Consultancy Services", ticker: "TCS" },
+    { name: "Infosys", ticker: "INFY" },
+    { name: "HDFC Bank", ticker: "HDFCBANK" },
+    { name: "ICICI Bank", ticker: "ICICIBANK" },
+    { name: "State Bank of India", ticker: "SBIN" },
+    { name: "ITC", ticker: "ITC" },
+    { name: "Wipro", ticker: "WIPRO" },
+    { name: "Larsen & Toubro", ticker: "LT" },
+    { name: "Axis Bank", ticker: "AXISBANK" }
+];
+
+function Dashboard({ token, onLogout, onCompanySelected }) {
     const [user, setUser] = useState(null);
+
+    // Which page the navbar is showing: "dashboard" | "watchlist" | "technical"
+    const [activeView, setActiveView] = useState("dashboard");
 
     // Profile loading and error states
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
     // Stock search states
     const [ticker, setTicker] = useState("");
     const [period, setPeriod] = useState("1mo");
     const [stockData, setStockData] = useState(null);
     const [historyData, setHistoryData] = useState(null);
+    const [stockLoading, setStockLoading] = useState(false);
+    const [stockError, setStockError] = useState("");
+    const [selectedMarket, setSelectedMarket] = useState("NSE");
+
     // Independent OHLCV table states
     const [ohlcvPeriod, setOhlcvPeriod] = useState("1mo");
     const [ohlcvData, setOhlcvData] = useState(null);
     const [ohlcvLoading, setOhlcvLoading] = useState(false);
     const [ohlcvError, setOhlcvError] = useState("");
-    const [stockLoading, setStockLoading] = useState(false);
-    const [stockError, setStockError] = useState("");
-    const [showWatchlist, setShowWatchlist] = useState(false);
+
+    // Watchlist add states
     const [watchlistMessage, setWatchlistMessage] = useState("");
     const [watchlistError, setWatchlistError] = useState("");
     const [addingToWatchlist, setAddingToWatchlist] = useState(false);
-    // Company Research states
 
+    // Company Research states
     const [companyProfile, setCompanyProfile] = useState(null);
     const [companyLoading, setCompanyLoading] = useState(false);
     const [companyError, setCompanyError] = useState("");
@@ -44,7 +76,7 @@ function Dashboard({ token, onLogout ,  onCompanySelected  }) {
     const [financialPeriod, setFinancialPeriod] = useState("annual");
     const [financialLoading, setFinancialLoading] = useState(false);
     const [financialError, setFinancialError] = useState("");
-    const [selectedMarket, setSelectedMarket] = useState("NSE");
+
     // Fetch logged-in user profile
     useEffect(() => {
         const fetchProfile = async () => {
@@ -75,6 +107,8 @@ function Dashboard({ token, onLogout ,  onCompanySelected  }) {
 
     // Fetch stock information and historical data
     const fetchStockData = async (e) => {
+        e.preventDefault();
+
         const selectedTicker = ticker.trim();
 
         // Clear previous company's information
@@ -83,9 +117,10 @@ function Dashboard({ token, onLogout ,  onCompanySelected  }) {
         setFinancialData(null);
         setFinancialError("");
         setFinancialPeriod("annual");
-        e.preventDefault();
+        setWatchlistMessage("");
+        setWatchlistError("");
 
-        if (!ticker.trim()) {
+        if (!selectedTicker) {
             setStockError("Please enter a stock ticker.");
             return;
         }
@@ -123,12 +158,21 @@ function Dashboard({ token, onLogout ,  onCompanySelected  }) {
 
             setStockData(stockResponse.data);
             setHistoryData(historyResponse.data);
+
+            // OHLCV table data (market added so it matches the chart)
             const ohlcvResponse = await axios.get(
-                `http://127.0.0.1:8000/finance/history/${selectedTicker}?period=${ohlcvPeriod}`,
-                { headers }
+                `http://127.0.0.1:8000/finance/history/${encodeURIComponent(selectedTicker)}`,
+                {
+                    params: {
+                        period: ohlcvPeriod,
+                        market: selectedMarket
+                    },
+                    headers
+                }
             );
 
             setOhlcvData(ohlcvResponse.data);
+
             // Fetch company profile and financial statements
             await fetchCompanyProfile(selectedTicker);
 
@@ -170,16 +214,17 @@ function Dashboard({ token, onLogout ,  onCompanySelected  }) {
             );
 
             setCompanyProfile(response.data);
-            const companyName =
-    response.data?.profile?.company_name ||
-    response.data?.ticker ||
-    selectedTicker;
 
-onCompanySelected?.({
-    name: companyName,
-    ticker: selectedTicker,
-    profile: response.data?.profile
-});
+            const companyName =
+                response.data?.profile?.company_name ||
+                response.data?.ticker ||
+                selectedTicker;
+
+            onCompanySelected?.({
+                name: companyName,
+                ticker: selectedTicker,
+                profile: response.data?.profile
+            });
 
             // Load annual financial statements for the same company
             setFinancialPeriod("annual");
@@ -201,7 +246,6 @@ onCompanySelected?.({
             setCompanyLoading(false);
         }
     };
-
 
     // Fetch annual or quarterly financial statements
     const fetchCompanyFinancials = async (selectedTicker, selectedPeriod) => {
@@ -281,6 +325,7 @@ onCompanySelected?.({
             setOhlcvLoading(false);
         }
     };
+
     // Add searched stock to watchlist
     const handleAddToWatchlist = async () => {
         try {
@@ -435,549 +480,532 @@ onCompanySelected?.({
     if (error) {
         return <p className="error">{error}</p>;
     }
-    const stockSuggestions = [
-        { name: "Reliance Industries", ticker: "RELIANCE" },
-        { name: "Tata Consultancy Services", ticker: "TCS" },
-        { name: "Infosys", ticker: "INFY" },
-        { name: "HDFC Bank", ticker: "HDFCBANK" },
-        { name: "ICICI Bank", ticker: "ICICIBANK" },
-        { name: "State Bank of India", ticker: "SBIN" },
-        { name: "ITC", ticker: "ITC" },
-        { name: "Wipro", ticker: "WIPRO" },
-        { name: "Larsen & Toubro", ticker: "LT" },
-        { name: "Axis Bank", ticker: "AXISBANK" }
-    ];
+
     return (
         <div className="dashboard-page">
 
-            {/* Navbar */}
-            <nav className="dashboard-navbar">
-                <h2>
-                    Market Research <span>AI</span>
-                </h2>
-
-                <div className="navbar-user">
-                    <span className="username">
-                        {user?.full_name}
-                    </span>
-
-                    <button
-                        className="logout-button"
-                        onClick={onLogout}
-                    >
-                        Logout
-                    </button>
-                </div>
-            </nav>
+            {/* Floating navbar */}
+            <Navbar
+                user={user}
+                activeView={activeView}
+                onChange={setActiveView}
+                onLogout={onLogout}
+            />
 
             <main className="dashboard-content">
 
-                {/* Welcome section */}
-                <h1>
-                    Welcome back, {user?.full_name}!
-                </h1>
+                {/* ================= DASHBOARD VIEW ================= */}
+                {activeView === "dashboard" && (
+                    <div className="view-pane" key="dashboard">
 
-                <p className="user-email">
-                    Email: {user?.email}
-                </p>
+                        {/* Welcome section */}
+                        <header className="dash-hero">
+                            <h1>Welcome back, {user?.full_name}!</h1>
+                            <p className="user-email">Email: {user?.email}</p>
+                        </header>
 
+                        {/* Stock search section */}
+                        <section className="stock-search-section">
+                            <h2>Stock Market Research</h2>
 
-                {/* Stock search section */}
-                <section className="stock-search-section">
-                    <h2>Stock Market Research</h2>
-                    <button
-                        className={`watchlist-toggle-btn ${showWatchlist ? "active" : ""}`}
-                        onClick={() => setShowWatchlist(!showWatchlist)}
-                    >
-                        <span className="watchlist-icon">
-                            {showWatchlist ? "✕" : "☆"}
-                        </span>
-
-                        {showWatchlist ? "Hide Watchlist" : "My Watchlist"}
-                    </button>
-                    {showWatchlist && (
-                        <Watchlist token={token} />
-                    )}
-                    <form onSubmit={fetchStockData}>
-                        <select
-                            className="market-select"
-                            value={selectedMarket}
-                            onChange={(e) => setSelectedMarket(e.target.value)}
-                        >
-                            <option value="NSE">India - NSE</option>
-                            <option value="BSE">India - BSE</option>
-                            <option value="NASDAQ">USA - NASDAQ</option>
-                            <option value="NYSE">USA - NYSE</option>
-                        </select>
-                        <input
-                            type="text"
-                            list="stock-options"
-                            placeholder="Search company or enter ticker..."
-                            value={ticker}
-                            onChange={(e) => setTicker(e.target.value)}
-                        />
-
-                        <datalist id="stock-options">
-                            {stockSuggestions.map((stock) => (
-                                <option
-                                    key={stock.ticker}
-                                    value={stock.ticker}
-                                    label={stock.name}
-                                />
-                            ))}
-                        </datalist>
-
-                        <select
-                            value={period}
-                            onChange={(e) => setPeriod(e.target.value)}
-                        >
-                            <option value="1mo">1 Month</option>
-                            <option value="3mo">3 Months</option>
-                            <option value="6mo">6 Months</option>
-                            <option value="1y">1 Year</option>
-                            <option value="5y">5 Years</option>
-                        </select>
-
-                        <button type="submit" disabled={stockLoading}>
-                            {stockLoading ? "Loading..." : "Search Stock"}
-                        </button>
-                    </form>
-
-                    {stockError && (
-                        <p className="error">{stockError}</p>
-                    )}
-
-                    {stockLoading && (
-                        <p>Fetching stock information...</p>
-                    )}
-
-                    {historyData && (
-                        <div className="history-result">
-
-                            <div className="chart-header">
-                                <div>
-                                    <h3>{historyData.ticker} Price History</h3>
-                                    <p>Historical closing prices</p>
-                                </div>
-
-                                <span className="period-label">
-                                    {historyData.period}
-                                </span>
-                            </div>
-                            <div className="add-watchlist-section">
-                                <button
-                                    className="add-watchlist-btn"
-                                    onClick={handleAddToWatchlist}
-                                    disabled={addingToWatchlist}
+                            <form onSubmit={fetchStockData}>
+                                <select
+                                    className="market-select"
+                                    value={selectedMarket}
+                                    onChange={(e) => setSelectedMarket(e.target.value)}
                                 >
-                                    {addingToWatchlist
-                                        ? "Adding..."
-                                        : "☆ Add to Watchlist"}
+                                    <option value="NSE">India - NSE</option>
+                                    <option value="BSE">India - BSE</option>
+                                    <option value="NASDAQ">USA - NASDAQ</option>
+                                    <option value="NYSE">USA - NYSE</option>
+                                </select>
+
+                                <input
+                                    type="text"
+                                    list="stock-options"
+                                    placeholder="Search company or enter ticker..."
+                                    value={ticker}
+                                    onChange={(e) => setTicker(e.target.value)}
+                                />
+
+                                <datalist id="stock-options">
+                                    {STOCK_SUGGESTIONS.map((stock) => (
+                                        <option
+                                            key={stock.ticker}
+                                            value={stock.ticker}
+                                            label={stock.name}
+                                        />
+                                    ))}
+                                </datalist>
+
+                                <button type="submit" disabled={stockLoading}>
+                                    {stockLoading ? "Loading..." : "Search Stock"}
                                 </button>
 
-                                {watchlistMessage && (
-                                    <p className="watchlist-success">
-                                        {watchlistMessage}
-                                    </p>
-                                )}
-
-                                {watchlistError && (
-                                    <p className="watchlist-error">
-                                        {watchlistError}
-                                    </p>
-                                )}
-                            </div>
-                            {/* Price Summary */}
-                            <div className="price-summary">
-
-                                <div className="price-card">
-                                    <p>Latest Closing Price</p>
-                                    <h2>{formatPrice(latestClose)}</h2>
+                                {/* Period chips (replace the old dropdown) */}
+                                <div className="period-chips">
+                                    {PERIOD_OPTIONS.map(([value, label]) => (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            className={period === value ? "on" : ""}
+                                            onClick={() => setPeriod(value)}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
                                 </div>
+                            </form>
 
-                                <div className="price-card">
-                                    <p>Change During Period</p>
+                            {stockError && (
+                                <p className="error">{stockError}</p>
+                            )}
 
-                                    <h2 className={priceChange >= 0 ? "positive" : "negative"}>
-                                        {priceChange >= 0 ? "+" : ""}
-                                        {formatPrice(priceChange)}
-                                    </h2>
+                            {stockLoading && (
+                                <p>Fetching stock information...</p>
+                            )}
 
-                                    <span className={percentageChange >= 0 ? "positive" : "negative"}>
-                                        {percentageChange >= 0 ? "+" : ""}
-                                        {percentageChange.toFixed(2)}%
-                                    </span>
-                                </div>
+                            {historyData && (
+                                <div className="history-result">
 
-                            </div>
+                                    <div className="chart-header">
+                                        <div>
+                                            <h3>{historyData.ticker} Price History</h3>
+                                            <p>Historical closing prices</p>
+                                        </div>
 
-                            {/* Historical Price Chart */}
-                            <div className="chart-container">
-
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <LineChart
-                                        data={chartData}
-                                        margin={{
-                                            top: 15,
-                                            right: 25,
-                                            left: 15,
-                                            bottom: 10
-                                        }}
-                                    >
-                                        <CartesianGrid
-                                            strokeDasharray="3 3"
-                                            stroke="#e2e8f0"
-                                        />
-
-                                        <XAxis
-                                            dataKey="date"
-                                            tick={{ fontSize: 11 }}
-                                            tickFormatter={(date) => {
-                                                const parsedDate = new Date(date + "T00:00:00");
-                                                return parsedDate.toLocaleDateString(
-                                                    "en-IN",
-                                                    { day: "numeric", month: "short" }
-                                                );
-                                            }}
-                                        />
-
-                                        <YAxis
-                                            domain={["auto", "auto"]}
-                                            tick={{ fontSize: 11 }}
-                                            tickFormatter={(value) => `₹${value}`}
-                                        />
-
-                                        <Tooltip
-                                            labelFormatter={(date) => `Date: ${date}`}
-                                            formatter={(value) => [
-                                                formatPrice(value),
-                                                "Closing Price"
-                                            ]}
-                                            contentStyle={{
-                                                borderRadius: "10px",
-                                                border: "1px solid #e2e8f0"
-                                            }}
-                                        />
-
-                                        <Line
-                                            type="monotone"
-                                            dataKey="close"
-                                            stroke="#2563eb"
-                                            strokeWidth={3}
-                                            dot={false}
-                                            activeDot={{
-                                                r: 6,
-                                                fill: "#2563eb"
-                                            }}
-                                        />
-
-                                    </LineChart>
-                                </ResponsiveContainer>
-
-                            </div>
-
-                            <p className="chart-note">
-                                Chart based on historical closing prices.
-                                Market data may be delayed.
-                            </p>
-
-                            {/* OHLCV Historical Data Table */}
-                            <div className="ohlcv-section">
-
-                                <div className="ohlcv-header">
-                                    <div>
-                                        <h3>Historical OHLCV Data</h3>
-                                        <p>Daily Open, High, Low, Close and Volume details</p>
+                                        <span className="period-label">
+                                            {historyData.period}
+                                        </span>
                                     </div>
 
-                                    <select
-                                        value={ohlcvPeriod}
-                                        onChange={(e) => {
-                                            const selectedPeriod = e.target.value;
-                                            setOhlcvPeriod(selectedPeriod);
-                                            fetchOHLCVData(selectedPeriod);
-                                        }}
-                                    >
-                                        <option value="1mo">1 Month</option>
-                                        <option value="3mo">3 Months</option>
-                                        <option value="6mo">6 Months</option>
-                                    </select>
-                                </div>
+                                    <div className="add-watchlist-section">
+                                        <button
+                                            className="add-watchlist-btn"
+                                            onClick={handleAddToWatchlist}
+                                            disabled={addingToWatchlist}
+                                        >
+                                            {addingToWatchlist
+                                                ? "Adding..."
+                                                : "☆ Add to Watchlist"}
+                                        </button>
 
-                                <div className="ohlcv-table-wrapper">
-                                    <table className="ohlcv-table">
+                                        {watchlistMessage && (
+                                            <p className="watchlist-success">
+                                                {watchlistMessage}
+                                            </p>
+                                        )}
+
+                                        {watchlistError && (
+                                            <p className="watchlist-error">
+                                                {watchlistError}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Price Summary */}
+                                    <div className="price-summary">
+
+                                        <div className="price-card">
+                                            <p>Latest Closing Price</p>
+                                            <h2>{formatPrice(latestClose)}</h2>
+                                        </div>
+
+                                        <div className="price-card">
+                                            <p>Change During Period</p>
+
+                                            <h2 className={priceChange >= 0 ? "positive" : "negative"}>
+                                                {priceChange >= 0 ? "+" : ""}
+                                                {formatPrice(priceChange)}
+                                            </h2>
+
+                                            <span className={percentageChange >= 0 ? "positive" : "negative"}>
+                                                {percentageChange >= 0 ? "+" : ""}
+                                                {percentageChange.toFixed(2)}%
+                                            </span>
+                                        </div>
+
+                                    </div>
+
+                                    {/* Historical Price Chart */}
+                                    <div className="chart-container">
+
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <LineChart
+                                                data={chartData}
+                                                margin={{
+                                                    top: 15,
+                                                    right: 25,
+                                                    left: 15,
+                                                    bottom: 10
+                                                }}
+                                            >
+                                                <CartesianGrid
+                                                    strokeDasharray="3 3"
+                                                    stroke="#E7DEF2"
+                                                />
+
+                                                <XAxis
+                                                    dataKey="date"
+                                                    tick={{ fontSize: 11, fill: "#7A6B8F" }}
+                                                    tickFormatter={(date) => {
+                                                        const parsedDate = new Date(date + "T00:00:00");
+                                                        return parsedDate.toLocaleDateString(
+                                                            "en-IN",
+                                                            { day: "numeric", month: "short" }
+                                                        );
+                                                    }}
+                                                />
+
+                                                <YAxis
+                                                    domain={["auto", "auto"]}
+                                                    tick={{ fontSize: 11, fill: "#7A6B8F" }}
+                                                    tickFormatter={(value) => `₹${value}`}
+                                                />
+
+                                                <Tooltip
+                                                    labelFormatter={(date) => `Date: ${date}`}
+                                                    formatter={(value) => [
+                                                        formatPrice(value),
+                                                        "Closing Price"
+                                                    ]}
+                                                    contentStyle={{
+                                                        borderRadius: "12px",
+                                                        border: "1px solid #E7DEF2"
+                                                    }}
+                                                />
+
+                                                <Line
+                                                    type="monotone"
+                                                    dataKey="close"
+                                                    stroke="#4A1D6E"
+                                                    strokeWidth={3}
+                                                    dot={false}
+                                                    activeDot={{
+                                                        r: 6,
+                                                        fill: "#7B5EA7"
+                                                    }}
+                                                />
+
+                                            </LineChart>
+                                        </ResponsiveContainer>
+
+                                    </div>
+
+                                    <p className="chart-note">
+                                        Chart based on historical closing prices.
+                                        Market data may be delayed.
+                                    </p>
+
+                                    {/* OHLCV Historical Data Table */}
+                                    <div className="ohlcv-section">
+
+                                        <div className="ohlcv-header">
+                                            <div>
+                                                <h3>Historical OHLCV Data</h3>
+                                                <p>Daily Open, High, Low, Close and Volume details</p>
+                                            </div>
+
+                                            <select
+                                                value={ohlcvPeriod}
+                                                onChange={(e) => {
+                                                    const selectedPeriod = e.target.value;
+                                                    setOhlcvPeriod(selectedPeriod);
+                                                    fetchOHLCVData(selectedPeriod);
+                                                }}
+                                            >
+                                                <option value="1mo">1 Month</option>
+                                                <option value="3mo">3 Months</option>
+                                                <option value="6mo">6 Months</option>
+                                            </select>
+                                        </div>
+
                                         {ohlcvLoading && <p>Loading OHLCV data...</p>}
 
                                         {ohlcvError && <p className="error">{ohlcvError}</p>}
 
-                                        <thead>
-                                            <tr>
-                                                <th>Date</th>
-                                                <th>Open (₹)</th>
-                                                <th>High (₹)</th>
-                                                <th>Low (₹)</th>
-                                                <th>Close (₹)</th>
-                                                <th>Volume</th>
-                                            </tr>
-                                        </thead>
+                                        <div className="ohlcv-table-wrapper">
+                                            <table className="ohlcv-table">
 
-                                        <tbody>
-                                            {(ohlcvData?.history || []).map((item, index) => (
+                                                <thead>
+                                                    <tr>
+                                                        <th>Date</th>
+                                                        <th>Open (₹)</th>
+                                                        <th>High (₹)</th>
+                                                        <th>Low (₹)</th>
+                                                        <th>Close (₹)</th>
+                                                        <th>Volume</th>
+                                                    </tr>
+                                                </thead>
 
-                                                <tr key={index}>
-                                                    <td>{item.date}</td>
+                                                <tbody>
+                                                    {(ohlcvData?.history || []).map((item, index) => (
+                                                        <tr key={index}>
+                                                            <td>{item.date}</td>
+                                                            <td>{formatPrice(item.open)}</td>
+                                                            <td>{formatPrice(item.high)}</td>
+                                                            <td>{formatPrice(item.low)}</td>
+                                                            <td>{formatPrice(item.close)}</td>
+                                                            <td>
+                                                                {item.volume.toLocaleString("en-IN")}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
 
-                                                    <td>{formatPrice(item.open)}</td>
-
-                                                    <td>{formatPrice(item.high)}</td>
-
-                                                    <td>{formatPrice(item.low)}</td>
-
-                                                    <td>{formatPrice(item.close)}</td>
-
-                                                    <td>
-                                                        {item.volume.toLocaleString("en-IN")}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-
-                                    </table>
-                                </div>
-
-                            </div>
-                            <section className="company-research-section">
-
-
-                                {companyError && (
-                                    <p className="error">{companyError}</p>
-                                )}
-                                {companyLoading && <p>Loading company information...</p>}
-
-                                {companyError && <p className="error">{companyError}</p>}
-                                {/* Company Profile */}
-                                {companyProfile && (
-                                    <div className="company-profile-result">
-
-                                        <div className="company-profile-header">
-                                            <div>
-                                                <h2>
-                                                    {companyProfile.profile.company_name ||
-                                                        companyProfile.ticker}
-                                                </h2>
-
-                                                <p>
-                                                    {companyProfile.profile.sector || "Sector unavailable"}
-                                                    {" · "}
-                                                    {companyProfile.profile.industry || "Industry unavailable"}
-                                                </p>
-                                            </div>
-
-                                            <span className="company-ticker">
-                                                {companyProfile.ticker}
-                                            </span>
-                                        </div>
-
-                                        <div className="company-info-grid">
-
-                                            <div className="company-info-card">
-                                                <span>Country</span>
-                                                <h3>
-                                                    {companyProfile.profile.country || "N/A"}
-                                                </h3>
-                                            </div>
-
-                                            <div className="company-info-card">
-                                                <span>Market Capitalization</span>
-                                                <h3>
-                                                    {companyProfile.profile.market_cap != null
-                                                        ? Number(
-                                                            companyProfile.profile.market_cap
-                                                        ).toLocaleString("en-IN")
-                                                        : "N/A"}
-                                                </h3>
-                                            </div>
-
-                                            <div className="company-info-card">
-                                                <span>Employees</span>
-                                                <h3>
-                                                    {companyProfile.profile.employees != null
-                                                        ? Number(
-                                                            companyProfile.profile.employees
-                                                        ).toLocaleString("en-IN")
-                                                        : "N/A"}
-                                                </h3>
-                                            </div>
-
-                                            <div className="company-info-card">
-                                                <span>Exchange</span>
-                                                <h3>
-                                                    {companyProfile.profile.exchange || "N/A"}
-                                                </h3>
-                                            </div>
-
-                                            <div className="company-info-card">
-                                                <span>Currency</span>
-                                                <h3>
-                                                    {companyProfile.profile.currency || "N/A"}
-                                                </h3>
-                                            </div>
-
-                                            <div className="company-info-card">
-                                                <span>Website</span>
-                                                <h3>
-                                                    {companyProfile.profile.website ? (
-                                                        <a
-                                                            href={companyProfile.profile.website}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                        >
-                                                            Visit Website
-                                                        </a>
-                                                    ) : "N/A"}
-                                                </h3>
-                                            </div>
-
-                                        </div>
-
-{/* Valuation and Profitability Ratios */}
-<div className="valuation-ratios-section">
-    <h3>Valuation & Profitability Ratios</h3>
-
-    <div className="valuation-ratios-grid">
-
-        <div className="company-info-card">
-            <span>Price to Earnings (P/E)</span>
-            <h3>
-                {companyProfile.profile.pe_ratio != null
-                    ? Number(companyProfile.profile.pe_ratio).toFixed(2)
-                    : "N/A"}
-            </h3>
-        </div>
-
-        <div className="company-info-card">
-            <span>Price to Book (P/B)</span>
-            <h3>
-                {companyProfile.profile.pb_ratio != null
-                    ? Number(companyProfile.profile.pb_ratio).toFixed(2)
-                    : "N/A"}
-            </h3>
-        </div>
-
-        <div className="company-info-card">
-            <span>Return on Equity (ROE)</span>
-            <h3>
-                {companyProfile.profile.roe != null
-                    ? `${Number(companyProfile.profile.roe).toFixed(2)}%`
-                    : "N/A"}
-            </h3>
-        </div>
-
-    </div>
-
-    <p className="valuation-note">
-        P/E and P/B represent current market valuation ratios.
-        ROE represents the reported return on equity.
-    </p>
-</div>
-
-
-                                        <div className="company-description">
-                                            <h3>About the Company</h3>
-                                            <p>
-                                                {companyProfile.profile.business_summary ||
-                                                    "Company description unavailable."}
-                                            </p>
-                                        </div>
-
-                                        <div className="company-source">
-                                            <span>
-                                                Source: {companyProfile.source}
-                                            </span>
-
-                                            <span>
-                                                Retrieved: {new Date(
-                                                    companyProfile.retrieved_at
-                                                ).toLocaleString("en-IN")}
-                                            </span>
+                                            </table>
                                         </div>
 
                                     </div>
-                                )}
 
-                                {/* Financial Statements */}
-                                {companyProfile && (
-                                    <div className="financial-statements-section">
+                                    <section className="company-research-section">
 
-                                        <div className="financial-header">
-                                            <div>
-                                                <h2>Financial Statements</h2>
-                                                <p>
-                                                    Explore the company's financial performance.
-                                                </p>
-                                            </div>
+                                        {companyLoading && <p>Loading company information...</p>}
 
-                                            <select
-                                                value={financialPeriod}
-                                                onChange={(e) => {
-                                                    const selectedPeriod = e.target.value;
+                                        {companyError && <p className="error">{companyError}</p>}
 
-                                                    setFinancialPeriod(selectedPeriod);
-                                                    fetchCompanyFinancials(companyProfile.ticker, selectedPeriod);
-                                                }}
-                                            >
-                                                <option value="annual">Annual</option>
-                                                <option value="quarterly">Quarterly</option>
-                                            </select>
-                                        </div>
+                                        {/* Company Profile */}
+                                        {companyProfile && (
+                                            <div className="company-profile-result">
 
-                                        {financialLoading && (
-                                            <p>Retrieving financial statements...</p>
-                                        )}
+                                                <div className="company-profile-header">
+                                                    <div>
+                                                        <h2>
+                                                            {companyProfile.profile.company_name ||
+                                                                companyProfile.ticker}
+                                                        </h2>
 
-                                        {financialError && (
-                                            <p className="error">{financialError}</p>
-                                        )}
+                                                        <p>
+                                                            {companyProfile.profile.sector || "Sector unavailable"}
+                                                            {" · "}
+                                                            {companyProfile.profile.industry || "Industry unavailable"}
+                                                        </p>
+                                                    </div>
 
-                                        {financialData && (
-                                            <>
-                                                {renderStatementTable(
-                                                    "Income Statement",
-                                                    financialData.financial_statements.income_statement
-                                                )}
+                                                    <span className="company-ticker">
+                                                        {companyProfile.ticker}
+                                                    </span>
+                                                </div>
 
-                                                {renderStatementTable(
-                                                    "Balance Sheet",
-                                                    financialData.financial_statements.balance_sheet
-                                                )}
+                                                <div className="company-info-grid">
 
-                                                {renderStatementTable(
-                                                    "Cash Flow Statement",
-                                                    financialData.financial_statements.cash_flow_statement
-                                                )}
+                                                    <div className="company-info-card">
+                                                        <span>Country</span>
+                                                        <h3>
+                                                            {companyProfile.profile.country || "N/A"}
+                                                        </h3>
+                                                    </div>
+
+                                                    <div className="company-info-card">
+                                                        <span>Market Capitalization</span>
+                                                        <h3>
+                                                            {companyProfile.profile.market_cap != null
+                                                                ? Number(
+                                                                    companyProfile.profile.market_cap
+                                                                ).toLocaleString("en-IN")
+                                                                : "N/A"}
+                                                        </h3>
+                                                    </div>
+
+                                                    <div className="company-info-card">
+                                                        <span>Employees</span>
+                                                        <h3>
+                                                            {companyProfile.profile.employees != null
+                                                                ? Number(
+                                                                    companyProfile.profile.employees
+                                                                ).toLocaleString("en-IN")
+                                                                : "N/A"}
+                                                        </h3>
+                                                    </div>
+
+                                                    <div className="company-info-card">
+                                                        <span>Exchange</span>
+                                                        <h3>
+                                                            {companyProfile.profile.exchange || "N/A"}
+                                                        </h3>
+                                                    </div>
+
+                                                    <div className="company-info-card">
+                                                        <span>Currency</span>
+                                                        <h3>
+                                                            {companyProfile.profile.currency || "N/A"}
+                                                        </h3>
+                                                    </div>
+
+                                                    <div className="company-info-card">
+                                                        <span>Website</span>
+                                                        <h3>
+                                                            {companyProfile.profile.website ? (
+                                                                <a
+                                                                    href={companyProfile.profile.website}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                >
+                                                                    Visit Website
+                                                                </a>
+                                                            ) : "N/A"}
+                                                        </h3>
+                                                    </div>
+
+                                                </div>
+
+                                                {/* Valuation and Profitability Ratios */}
+                                                <div className="valuation-ratios-section">
+                                                    <h3>Valuation & Profitability Ratios</h3>
+
+                                                    <div className="valuation-ratios-grid">
+
+                                                        <div className="company-info-card">
+                                                            <span>Price to Earnings (P/E)</span>
+                                                            <h3>
+                                                                {companyProfile.profile.pe_ratio != null
+                                                                    ? Number(companyProfile.profile.pe_ratio).toFixed(2)
+                                                                    : "N/A"}
+                                                            </h3>
+                                                        </div>
+
+                                                        <div className="company-info-card">
+                                                            <span>Price to Book (P/B)</span>
+                                                            <h3>
+                                                                {companyProfile.profile.pb_ratio != null
+                                                                    ? Number(companyProfile.profile.pb_ratio).toFixed(2)
+                                                                    : "N/A"}
+                                                            </h3>
+                                                        </div>
+
+                                                        <div className="company-info-card">
+                                                            <span>Return on Equity (ROE)</span>
+                                                            <h3>
+                                                                {companyProfile.profile.roe != null
+                                                                    ? `${Number(companyProfile.profile.roe).toFixed(2)}%`
+                                                                    : "N/A"}
+                                                            </h3>
+                                                        </div>
+
+                                                    </div>
+
+                                                    <p className="valuation-note">
+                                                        P/E and P/B represent current market valuation ratios.
+                                                        ROE represents the reported return on equity.
+                                                    </p>
+                                                </div>
+
+                                                <div className="company-description">
+                                                    <h3>About the Company</h3>
+                                                    <p>
+                                                        {companyProfile.profile.business_summary ||
+                                                            "Company description unavailable."}
+                                                    </p>
+                                                </div>
 
                                                 <div className="company-source">
                                                     <span>
-                                                        Source: {financialData.source}
+                                                        Source: {companyProfile.source}
                                                     </span>
 
                                                     <span>
                                                         Retrieved: {new Date(
-                                                            financialData.retrieved_at
+                                                            companyProfile.retrieved_at
                                                         ).toLocaleString("en-IN")}
                                                     </span>
                                                 </div>
-                                            </>
+
+                                            </div>
                                         )}
 
-                                    </div>
-                                )}
+                                        {/* Financial Statements */}
+                                        {companyProfile && (
+                                            <div className="financial-statements-section">
 
-                            </section>
-                        </div>
-                    )}
+                                                <div className="financial-header">
+                                                    <div>
+                                                        <h2>Financial Statements</h2>
+                                                        <p>
+                                                            Explore the company's financial performance.
+                                                        </p>
+                                                    </div>
 
-                </section>
+                                                    <select
+                                                        value={financialPeriod}
+                                                        onChange={(e) => {
+                                                            const selectedPeriod = e.target.value;
+
+                                                            setFinancialPeriod(selectedPeriod);
+                                                            fetchCompanyFinancials(companyProfile.ticker, selectedPeriod);
+                                                        }}
+                                                    >
+                                                        <option value="annual">Annual</option>
+                                                        <option value="quarterly">Quarterly</option>
+                                                    </select>
+                                                </div>
+
+                                                {financialLoading && (
+                                                    <p>Retrieving financial statements...</p>
+                                                )}
+
+                                                {financialError && (
+                                                    <p className="error">{financialError}</p>
+                                                )}
+
+                                                {financialData && (
+                                                    <>
+                                                        {renderStatementTable(
+                                                            "Income Statement",
+                                                            financialData.financial_statements.income_statement
+                                                        )}
+
+                                                        {renderStatementTable(
+                                                            "Balance Sheet",
+                                                            financialData.financial_statements.balance_sheet
+                                                        )}
+
+                                                        {renderStatementTable(
+                                                            "Cash Flow Statement",
+                                                            financialData.financial_statements.cash_flow_statement
+                                                        )}
+
+                                                        <div className="company-source">
+                                                            <span>
+                                                                Source: {financialData.source}
+                                                            </span>
+
+                                                            <span>
+                                                                Retrieved: {new Date(
+                                                                    financialData.retrieved_at
+                                                                ).toLocaleString("en-IN")}
+                                                            </span>
+                                                        </div>
+                                                    </>
+                                                )}
+
+                                            </div>
+                                        )}
+
+                                    </section>
+                                </div>
+                            )}
+
+                        </section>
+                    </div>
+                )}
+
+                {/* ================= WATCHLIST VIEW ================= */}
+                {activeView === "watchlist" && (
+                    <div className="view-pane" key="watchlist">
+                        <section className="panel-card">
+                            <h2>My Watchlist</h2>
+                            <p>Track the companies you care about in one place.</p>
+                            <Watchlist token={token} />
+                        </section>
+                    </div>
+                )}
+
+                {/* ================= TECHNICAL AGENT VIEW ================= */}
+                {activeView === "technical" && (
+                    <div className="view-pane" key="technical">
+                        <TechnicalAnalysis token={token} />
+                    </div>
+                )}
 
             </main>
         </div>

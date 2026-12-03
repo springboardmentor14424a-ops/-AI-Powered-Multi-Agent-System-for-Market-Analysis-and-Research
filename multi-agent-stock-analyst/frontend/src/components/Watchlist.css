@@ -215,3 +215,83 @@
         font-size: 12px;
     }
 }
+/* ADD to the bottom of your existing Watchlist.css */
+
+.watchlist-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.forecast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.forecast-run-btn {
+  background: #2563eb;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.forecast-run-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.forecast-section {
+  margin-top: 24px;
+}
+
+.forecast-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.forecast-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.forecast-chart {
+  width: 100%;
+  height: 380px;
+  margin-top: 12px;
+}
+
+.forecast-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.forecast-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.forecast-card p {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.forecast-card-ticker {
+  font-weight: 700;
+}
+
+.fc-up { color: #16a34a; }
+.fc-down { color: #dc2626; }

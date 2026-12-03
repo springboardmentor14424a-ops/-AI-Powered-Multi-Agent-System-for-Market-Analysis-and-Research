@@ -1,0 +1,1 @@
+{"horizon": 7, "feature_cols": ["ret_1", "ret_2", "ret_3", "ret_5", "ret_10", "ret_20", "ma_ratio_5", "ma_ratio_10", "ma_ratio_20", "ma_ratio_50", "vol_5", "vol_10", "vol_20", "rsi_14", "macd", "hl_range", "oc_change", "vol_ratio"]}

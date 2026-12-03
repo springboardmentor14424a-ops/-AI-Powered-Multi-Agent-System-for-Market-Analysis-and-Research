@@ -1,0 +1,248 @@
+/* Import AFTER Dashboard.css. Restyles existing classes to match the new UI. */
+@import url("https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap");
+
+.dashboard-page {
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    color: #2A1840;
+    background-color: #F8F5FC;
+    background-image:
+        radial-gradient(900px 420px at 85% -10%, rgba(123, 94, 167, 0.18), transparent 60%),
+        radial-gradient(700px 380px at -5% 20%, rgba(74, 29, 110, 0.10), transparent 60%);
+}
+
+.dashboard-page h1,
+.dashboard-page h2,
+.dashboard-page h3 {
+    font-family: Sora, system-ui, sans-serif;
+    letter-spacing: -0.02em;
+}
+
+.dashboard-page .dashboard-content {
+    width: 92%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 110px 0 90px;
+}
+
+/* View switching */
+.view-pane {
+    animation: pane-in 0.4s ease;
+}
+
+@keyframes pane-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* Hero */
+.dash-hero {
+    margin-bottom: 28px;
+}
+
+.dashboard-page .dash-hero h1 {
+    margin: 0;
+    font-size: clamp(1.9rem, 4.5vw, 2.8rem);
+    line-height: 1.1;
+    color: #4A1D6E;
+}
+
+.dashboard-page .dash-hero .user-email {
+    margin: 10px 0 0;
+    font-size: 0.95rem;
+    color: #7A6B8F;
+}
+
+/* Panels */
+.dashboard-page .stock-search-section,
+.panel-card {
+    background: #fff;
+    border: 1px solid #E7DEF2;
+    border-radius: 28px;
+    padding: 28px;
+    margin-top: 0;
+    box-shadow: 0 18px 50px -20px rgba(74, 29, 110, 0.35);
+}
+
+.panel-card h2 {
+    margin: 0 0 4px;
+    font-size: 1.35rem;
+    color: #4A1D6E;
+}
+
+.panel-card > p {
+    margin: 0 0 20px;
+    color: #7A6B8F;
+    font-size: 0.92rem;
+}
+
+.dashboard-page .stock-search-section > h2 {
+    font-size: 1.35rem;
+    margin-bottom: 20px;
+}
+
+/* Search form */
+.dashboard-page .stock-search-section input,
+.dashboard-page .stock-search-section select {
+    padding: 13px 14px;
+    border: 1px solid #E7DEF2;
+    border-radius: 14px;
+    background: #F8F5FC;
+}
+
+.dashboard-page .stock-search-section input:focus,
+.dashboard-page .stock-search-section select:focus {
+    background: #fff;
+    border-color: #7B5EA7;
+    box-shadow: 0 0 0 4px rgba(123, 94, 167, 0.15);
+}
+
+.dashboard-page .stock-search-section form button[type="submit"] {
+    padding: 13px 24px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #4A1D6E, #7B5EA7);
+    box-shadow: 0 10px 22px -10px #4A1D6E;
+}
+
+/* Period chips */
+.period-chips {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.dashboard-page .stock-search-section form .period-chips button {
+    padding: 7px 14px;
+    border: 1px solid #E7DEF2;
+    border-radius: 999px;
+    background: #fff;
+    color: #4A1D6E;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: none;
+}
+
+.dashboard-page .stock-search-section form .period-chips button:hover {
+    transform: none;
+    border-color: #7B5EA7;
+    background: #fff;
+    box-shadow: none;
+}
+
+.dashboard-page .stock-search-section form .period-chips button.on,
+.dashboard-page .stock-search-section form .period-chips button.on:hover {
+    background: #4A1D6E;
+    border-color: #4A1D6E;
+    color: #fff;
+}
+
+/* Results */
+.dashboard-page .history-result {
+    border-radius: 22px;
+    border-color: #E7DEF2;
+    box-shadow: none;
+    background: linear-gradient(160deg, #F8F5FC, #fff);
+}
+
+.dashboard-page .price-card,
+.dashboard-page .company-info-card {
+    background: #fff;
+    border: 1px solid #E7DEF2;
+    border-radius: 16px;
+}
+
+.dashboard-page .price-card h2 {
+    font-family: Sora, system-ui, sans-serif;
+}
+
+.dashboard-page .period-label {
+    background: #F1EBF8;
+    color: #4A1D6E;
+}
+
+.dashboard-page .chart-container {
+    padding: 12px 8px 4px;
+    border: 1px solid #E7DEF2;
+    border-radius: 16px;
+    background: #fff;
+}
+
+.dashboard-page .add-watchlist-btn {
+    padding: 11px 20px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #4A1D6E, #7B5EA7);
+    box-shadow: 0 10px 22px -12px #4A1D6E;
+}
+
+.dashboard-page .add-watchlist-btn:hover {
+    background: #4A1D6E;
+}
+
+.watchlist-success {
+    color: #1F9D6B;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.watchlist-error {
+    color: #D6455D;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dashboard-page .company-research-section {
+    padding: 24px;
+    border-radius: 22px;
+    border-color: #E7DEF2;
+    box-shadow: none;
+    background: #F8F5FC;
+}
+
+.dashboard-page .ohlcv-table-wrapper,
+.dashboard-page .financial-table-wrapper {
+    border-radius: 16px;
+    border-color: #E7DEF2;
+}
+
+.dashboard-page .ohlcv-table th,
+.dashboard-page .financial-table th {
+    background: #F1EBF8;
+    color: #4A1D6E;
+}
+
+.dashboard-page .financial-card {
+    border-radius: 20px;
+    border-color: #E7DEF2;
+    box-shadow: none;
+}
+
+.dashboard-page .company-description {
+    border-left-color: #7B5EA7;
+    background: #fff;
+}
+
+.dashboard-page .valuation-ratios-section > h3 {
+    color: #4A1D6E;
+}
+
+.dashboard-page .error {
+    border-radius: 14px;
+}
+
+@media (max-width: 760px) {
+    .dashboard-page .dashboard-content {
+        padding-top: 96px;
+    }
+
+    .dashboard-page .stock-search-section,
+    .panel-card {
+        padding: 20px;
+        border-radius: 22px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .view-pane {
+        animation: none;
+    }
+}
