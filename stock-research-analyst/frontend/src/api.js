@@ -79,6 +79,22 @@ export const api = {
   addToWatchlist: (b) => request("/watchlist", { method: "POST", body: b }),
   removeFromWatchlist: (id) => request(`/watchlist/${id}`, { method: "DELETE" }),
 
+  getHistory: (ticker, market, period) =>
+    request(`/market/history?ticker=${encodeURIComponent(ticker)}&market=${market}&period=${period}`),
+
+  getFundamentals: (ticker, market, frequency = "annual") =>
+    request(`/market/fundamentals?ticker=${encodeURIComponent(ticker)}&market=${market}&frequency=${frequency}`),
+  getTechnical: (ticker, market, period) =>
+    request(`/technical/analysis?ticker=${encodeURIComponent(ticker)}&market=${market}&period=${period}`),
+  getAnalysis: (ticker, market) =>
+    request(`/analysis/fundamental?ticker=${encodeURIComponent(ticker)}&market=${market}`),
+  getPeers: (ticker, market, peers) =>
+    request(`/analysis/peers?ticker=${encodeURIComponent(ticker)}&market=${market}${peers ? `&peers=${encodeURIComponent(peers)}` : ""}`),
+  getSources: (ticker, market) =>
+    request(`/sources?ticker=${encodeURIComponent(ticker)}&market=${market}&limit=50`),
+  getTaskSources: (taskId) => request(`/research/${taskId}/sources`),
+  getSupportedMarkets: () => request("/market/supported"),
+
   startResearch: (b) => request("/research", { method: "POST", body: b }),
   getResearchHistory: () => request("/research"),
   getResearch: (id) => request(`/research/${id}`),

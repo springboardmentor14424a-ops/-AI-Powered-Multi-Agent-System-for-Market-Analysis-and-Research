@@ -2,10 +2,67 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html { color-scheme: dark; }
+  body {
+    @apply min-h-screen bg-ink-950 font-sans text-ink-100 antialiased;
+    background-image:
+      radial-gradient(900px 480px at 85% -10%, rgba(57, 255, 136, 0.10), transparent 60%),
+      radial-gradient(700px 420px at -5% 105%, rgba(57, 255, 136, 0.06), transparent 60%),
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: auto, auto, 36px 36px, 36px 36px;
+    background-attachment: fixed;
+  }
+  ::selection { background: rgba(57, 255, 136, 0.35); color: #06080a; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: #0b0e10; }
+  ::-webkit-scrollbar-thumb { background: #2a3236; border-radius: 8px; border: 2px solid #0b0e10; }
+  ::-webkit-scrollbar-thumb:hover { background: #39ff88; }
+  a { @apply transition-colors; }
+  select option { background: #151a1d; color: #e3e9eb; }
+}
+
 @layer components {
-  .input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500; }
-  .btn { @apply inline-flex items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-secondary { @apply inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50; }
-  .card { @apply rounded-xl border border-slate-200 bg-white p-6 shadow-sm; }
-  .label { @apply mb-1 block text-sm font-medium text-slate-700; }
+  .card {
+    @apply animate-fade-up rounded-2xl border border-ink-600/80 bg-ink-850/80 p-6 shadow-card backdrop-blur-md
+           transition duration-300 hover:border-neon-400/40 hover:shadow-card-hover;
+  }
+  .panel { @apply rounded-xl border border-ink-600/70 bg-ink-900/70 p-4 transition duration-200 hover:border-neon-400/30; }
+  .tile { @apply rounded-xl border border-ink-600/70 bg-ink-900/70 p-3 transition duration-200 hover:-translate-y-0.5 hover:border-neon-400/50 hover:shadow-glow-sm; }
+  .input {
+    @apply w-full rounded-lg border border-ink-500 bg-ink-900 px-3 py-2 text-sm text-ink-100 placeholder-ink-400 shadow-inner
+           transition duration-200 hover:border-ink-400 focus:border-neon-400 focus:outline-none focus:ring-2 focus:ring-neon-400/30;
+  }
+  .label { @apply mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-300; }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-neon-400 px-4 py-2 text-sm font-bold text-ink-950
+           shadow-glow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-neon-300 hover:shadow-glow
+           active:translate-y-0 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-glow-sm;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-ink-500 bg-ink-800 px-3 py-1.5 text-sm font-medium text-ink-100
+           transition duration-200 hover:-translate-y-0.5 hover:border-neon-400 hover:text-neon-300 hover:shadow-glow-sm
+           active:translate-y-0 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-danger { @apply hover:!border-red-400 hover:!text-red-300; }
+  .btn-danger:hover { box-shadow: 0 0 12px rgba(248, 113, 113, 0.3); }
+  .chip {
+    @apply rounded-full border border-ink-500 bg-ink-800 px-3 py-1 text-sm text-ink-200 transition duration-200
+           hover:border-neon-400 hover:text-neon-300;
+  }
+  .chip-active { @apply !border-neon-400 !bg-neon-400 !font-bold !text-ink-950 shadow-glow-sm hover:!text-ink-950; }
+  .tab {
+    @apply relative -mb-px whitespace-nowrap border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-ink-300 transition duration-200
+           hover:text-neon-300;
+  }
+  .tab-active { @apply !border-neon-400 !text-neon-400; text-shadow: 0 0 12px rgba(57, 255, 136, 0.55); }
+  .th { @apply px-3 py-2 text-xs font-semibold uppercase tracking-wider text-ink-300; }
+  .row { @apply transition-colors duration-150 hover:bg-neon-400/5; }
+  .gradient-text { @apply bg-gradient-to-r from-neon-200 via-neon-400 to-neon-600 bg-clip-text text-transparent; }
+  .badge { @apply inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold; }
+  .badge-good { @apply border-neon-400/40 bg-neon-400/10 text-neon-300; }
+  .badge-fair { @apply border-amber-400/40 bg-amber-400/10 text-amber-300; }
+  .badge-weak { @apply border-red-400/40 bg-red-400/10 text-red-300; }
+  .badge-neutral { @apply border-ink-500 bg-ink-700/60 text-ink-200; }
 }

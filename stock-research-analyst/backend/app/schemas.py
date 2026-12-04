@@ -138,3 +138,88 @@ class ResearchOut(BaseModel):
 
 class ResearchDetailOut(ResearchOut):
     report: str | None = None
+
+
+# ---------- Market data ----------
+class PricePoint(BaseModel):
+    date: str  # YYYY-MM-DD
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: int
+
+
+class SourceInfo(BaseModel):
+    section: str  # price_history | company_profile | income_statement | balance_sheet | cash_flow
+    name: str
+    url: str
+    retrieved_at: datetime
+    from_cache: bool = False
+
+
+class HistoryOut(BaseModel):
+    ticker: str
+    company_name: str
+    market: Market
+    provider_symbol: str
+    period: AnalysisPeriod
+    interval: str
+    count: int
+    data: list[PricePoint]
+    source: SourceInfo
+
+
+class StatementRow(BaseModel):
+    item: str
+    values: list[float | None]  # same order as `periods`; None = not reported
+
+
+class StatementOut(BaseModel):
+    periods: list[str]  # period end dates, latest first
+    rows: list[StatementRow]
+
+
+class UnavailableSection(BaseModel):
+    section: str
+    reason: str
+
+
+class FundamentalsOut(BaseModel):
+    ticker: str
+    company_name: str
+    market: Market
+    provider_symbol: str
+    frequency: Literal["annual", "quarterly"]
+    profile: dict[str, str | int | float | None] | None = None
+    income_statement: StatementOut | None = None
+    balance_sheet: StatementOut | None = None
+    cash_flow: StatementOut | None = None
+    unavailable: list[UnavailableSection]
+    sources: list[SourceInfo]
+
+
+class SourceDocumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    source_id: int
+    task_id: int | None = None
+    ticker: str
+    market: Market
+    data_type: str
+    source_title: str
+    source_url: str
+    publication_time: datetime | None = None
+    retrieved_at: datetime
+    record_count: int | None = None
+    period: str | None = None
+
+
+class MarketInfoOut(BaseModel):
+    market: Market
+    name: str
+    country: str
+    currency: str
+    suffix: str
+    example_ticker: str
+    example_symbol: str
+    data_delay: str

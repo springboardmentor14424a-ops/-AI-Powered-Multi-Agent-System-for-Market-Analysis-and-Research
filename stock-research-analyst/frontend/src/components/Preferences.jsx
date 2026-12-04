@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, MARKETS, PERIODS } from "../api.js";
+import { Alert, Spinner } from "./ui.jsx";
 
 export default function Preferences({ prefs, onSaved }) {
   const [form, setForm] = useState(prefs);
@@ -7,31 +8,29 @@ export default function Preferences({ prefs, onSaved }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => setForm(prefs), [prefs]);
-  if (!form) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (!form) return <Spinner />;
 
   async function save(e) {
     e.preventDefault();
     setBusy(true);
     setMsg({ type: "", text: "" });
     try {
-      const saved = await api.savePreferences(form);
-      onSaved(saved);
-      setMsg({ type: "ok", text: "Preferences saved." });
+      onSaved(await api.savePreferences(form));
+      setMsg({ type: "success", text: "Preferences saved." });
     } catch (err) {
-      setMsg({ type: "err", text: err.message });
+      setMsg({ type: "error", text: err.message });
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form onSubmit={save} className="card max-w-xl space-y-4">
-      <h2 className="text-lg font-semibold">Preferences</h2>
-      {msg.text && (
-        <p role="status" className={`rounded-md p-3 text-sm ${msg.type === "ok" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
-          {msg.text}
-        </p>
-      )}
+    <form onSubmit={save} className="card max-w-xl space-y-5">
+      <div>
+        <h2 className="text-lg font-semibold">Preferences</h2>
+        <p className="text-sm text-ink-300">Your defaults for stock search and research.</p>
+      </div>
+      <Alert type={msg.type || "info"}>{msg.text}</Alert>
       <div>
         <label className="label" htmlFor="market">Market</label>
         <select id="market" className="input" value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })}>

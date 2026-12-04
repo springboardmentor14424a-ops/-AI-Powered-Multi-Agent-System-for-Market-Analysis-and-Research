@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -81,3 +81,29 @@ class ResearchTask(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user: Mapped[User] = relationship(back_populates="research_tasks")
+
+
+class SourceDocument(Base):
+    """Where a piece of market data came from and when it was retrieved (audit trail)."""
+
+    __tablename__ = "source_documents"
+    __table_args__ = (Index("ix_source_documents_user_ticker", "user_id", "ticker", "market"),)
+
+    source_id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"))
+    # set when the data was collected for a research task, empty when a user just browsed it
+    task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("research_tasks.task_id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    ticker: Mapped[str] = mapped_column(String(20))
+    market: Mapped[str] = mapped_column(String(10))
+    # price_history | company_profile | income_statement | balance_sheet | cash_flow
+    data_type: Mapped[str] = mapped_column(String(30))
+    source_title: Mapped[str] = mapped_column(String(300))
+    source_url: Mapped[str] = mapped_column(String(500))
+    # newest data point in the dataset (last trading day / latest fiscal period), if known
+    publication_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    record_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    period: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

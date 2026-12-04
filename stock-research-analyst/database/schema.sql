@@ -45,3 +45,22 @@ CREATE TABLE research_tasks (
     completed_at     TIMESTAMPTZ
 );
 CREATE INDEX ix_research_tasks_user_created ON research_tasks(user_id, created_at);
+
+-- Module 2: where market data came from and when it was retrieved
+CREATE TABLE source_documents (
+    source_id         SERIAL PRIMARY KEY,
+    user_id           INTEGER      NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    task_id           INTEGER      REFERENCES research_tasks(task_id) ON DELETE CASCADE,  -- NULL = just browsed
+    ticker            VARCHAR(20)  NOT NULL,
+    market            VARCHAR(10)  NOT NULL,
+    data_type         VARCHAR(30)  NOT NULL,   -- price_history | company_profile | income_statement | balance_sheet | cash_flow
+    source_title      VARCHAR(300) NOT NULL,
+    source_url        VARCHAR(500) NOT NULL,
+    publication_time  TIMESTAMPTZ,             -- newest data point (last trading day / latest fiscal period)
+    retrieved_at      TIMESTAMPTZ  NOT NULL,   -- when the data was fetched from the provider
+    record_count      INTEGER,
+    period            VARCHAR(5),
+    created_at        TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+CREATE INDEX ix_source_documents_user_ticker ON source_documents(user_id, ticker, market);
+CREATE INDEX ix_source_documents_task_id ON source_documents(task_id);

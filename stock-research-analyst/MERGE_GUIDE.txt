@@ -1,0 +1,31 @@
+MODULE 4 ADDITIONS ONLY  (Technical Analysis Agent)  - merge into your existing project
+=====================================================================================
+Needs Modules 1, 2 and 3 already in your project.
+
+NEW FILES
+  backend/app/technical.py                  SMA, EMA, RSI, MACD, volatility, trend, conditions
+  backend/app/routers/technical.py          GET /api/technical/analysis
+  backend/tests/test_technical.py           indicator tests (checked against pandas / published RSI)
+  backend/tests/test_technical_api.py       API + report tests
+  frontend/src/components/TechnicalTab.jsx  charts and conditions
+
+CHANGED FILES (these overwrite your versions)
+  backend/app/main.py                       registers the technical router
+  backend/app/research_workflow.py          adds technical analysis to each research task
+  backend/app/report_builder.py             adds a TECHNICAL ANALYSIS section to the report
+  frontend/src/api.js                       + getTechnical()
+  frontend/src/components/PriceModal.jsx    + "Technical" tab
+  README.md
+
+NOT INCLUDED: .env, .venv, node_modules, package.json, vite.config.js, requirements.txt, database.
+No new packages and no new tables are needed.
+
+MERGE (PowerShell) - only adds and overwrites, never deletes
+  robocopy "PATH_TO\module4-additions" "PATH_TO\YOUR_PROJECT\stock-research-analyst" /E
+
+THEN
+  1. Backend terminal: Ctrl+C, then  python -m uvicorn app.main:app --reload --port 8000
+  2. Frontend terminal: Ctrl+C, then  npm run dev
+  3. Browser: Ctrl+Shift+R
+  4. Watchlist > Details > Technical
+  5. Optional tests:  pytest tests/test_technical.py -v   then   pytest -v

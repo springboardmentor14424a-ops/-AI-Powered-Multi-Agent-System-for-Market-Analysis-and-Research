@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import Base, engine
-from .routers import auth, preferences, research, stocks, watchlist
+from .routers import analysis, auth, market, preferences, research, sources, stocks, technical, watchlist
 
 
 @asynccontextmanager
@@ -24,7 +24,7 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-CSRF-Token", "Authorization"],
 )
 
-for r in (auth.router, preferences.router, stocks.router, watchlist.router, research.router):
+for r in (auth.router, preferences.router, stocks.router, market.router, analysis.router, technical.router, sources.router, watchlist.router, research.router):
     app.include_router(r, prefix="/api")
 
 

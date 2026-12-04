@@ -1,18 +1,27 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
+import { Spinner } from "./components/ui.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
 
+function Splash() {
+  return (
+    <div className="grid min-h-screen place-items-center">
+      <Spinner label="Loading workspace…" />
+    </div>
+  );
+}
+
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
-  if (loading) return <p className="p-8 text-center text-slate-500">Loading…</p>;
+  if (loading) return <Splash />;
   return user ? children : <Navigate to="/login" replace />;
 }
 
 function PublicOnlyRoute({ children }) {
   const { user, loading } = useAuth();
-  if (loading) return <p className="p-8 text-center text-slate-500">Loading…</p>;
+  if (loading) return <Splash />;
   return user ? <Navigate to="/dashboard" replace /> : children;
 }
 

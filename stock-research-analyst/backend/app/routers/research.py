@@ -4,10 +4,10 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import ResearchTask, User
-from ..schemas import ResearchCreate, ResearchDetailOut, ResearchOut
+from ..models import ResearchTask, SourceDocument, User
+from ..schemas import ResearchCreate, ResearchDetailOut, ResearchOut, SourceDocumentOut
 from ..stock_service import resolve
-from ..workflow_stub import run_research_workflow
+from ..research_workflow import run_research_workflow
 from .preferences import get_or_create_preferences
 
 router = APIRouter(prefix="/research", tags=["research"])
@@ -66,3 +66,15 @@ def research_detail(task_id: int, db: Session = Depends(get_db), user: User = De
     if task is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Research task not found.")
     return task
+
+
+@router.get("/{task_id}/sources", response_model=list[SourceDocumentOut])
+def research_sources(task_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Data sources (with retrieval timestamps) used by one of the user's research tasks."""
+    task = db.scalar(
+        select(ResearchTask).where(ResearchTask.task_id == task_id, ResearchTask.user_id == user.user_id)
+    )
+    if task is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Research task not found.")
+    stmt = select(SourceDocument).where(SourceDocument.task_id == task_id).order_by(SourceDocument.source_id)
+    return db.scalars(stmt).all()

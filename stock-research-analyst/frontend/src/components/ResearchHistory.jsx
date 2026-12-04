@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, periodLabel } from "../api.js";
+import PriceModal from "./PriceModal.jsx";
 import StockSearch from "./StockSearch.jsx";
+import { Alert, Empty, Spinner } from "./ui.jsx";
 
-const STATUS_STYLES = {
-  Pending: "bg-slate-100 text-slate-700",
-  Processing: "bg-amber-100 text-amber-800",
-  Completed: "bg-green-100 text-green-800",
-  Failed: "bg-red-100 text-red-800",
+const STATUS_CLASS = {
+  Pending: "badge badge-neutral",
+  Processing: "badge badge-fair animate-pulse-glow",
+  Completed: "badge badge-good",
+  Failed: "badge badge-weak",
 };
 
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString() : "—");
@@ -17,6 +19,7 @@ export default function ResearchHistory({ prefs, onStartResearch, refreshKey }) 
   const [error, setError] = useState("");
   const [report, setReport] = useState(null);
   const [starting, setStarting] = useState(null);
+  const [detailsFor, setDetailsFor] = useState(null);
 
   const load = useCallback(() => {
     return api
@@ -62,56 +65,62 @@ export default function ResearchHistory({ prefs, onStartResearch, refreshKey }) 
     }
   }
 
+  useEffect(() => {
+    if (!report) return;
+    const onKey = (e) => e.key === "Escape" && setReport(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [report]);
+
   return (
     <div className="space-y-6">
       <section className="card space-y-3">
-        <h2 className="text-lg font-semibold">Start new research</h2>
-        <p className="text-sm text-slate-500">
-          Uses your saved period ({periodLabel(prefs?.analysis_period)}). Change it under Preferences.
-        </p>
+        <div>
+          <h2 className="text-lg font-semibold">Start new research</h2>
+          <p className="text-sm text-ink-300">
+            Uses your saved period (<span className="text-neon-300">{periodLabel(prefs?.analysis_period)}</span>). Change it under Preferences.
+          </p>
+        </div>
         <StockSearch defaultMarket={prefs?.market ?? "NASDAQ"} actionLabel="Research" onSelect={start} busyTicker={starting} />
       </section>
 
-      <section className="card">
-        <h2 className="mb-3 text-lg font-semibold">Research history</h2>
-        {error && <p role="alert" className="mb-3 rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <section className="card space-y-3">
+        <h2 className="text-lg font-semibold">Research history</h2>
+        <Alert>{error}</Alert>
         {loading ? (
-          <p className="text-sm text-slate-500">Loading…</p>
+          <Spinner />
         ) : tasks.length === 0 ? (
-          <p className="text-sm text-slate-500">No research yet. Search for a stock above to get started.</p>
+          <Empty>No research yet. Search for a stock above to get started.</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b text-xs uppercase text-slate-500">
+              <thead className="border-b border-ink-600">
                 <tr>
-                  <th className="py-2 pr-4">Company</th>
-                  <th className="py-2 pr-4">Market</th>
-                  <th className="py-2 pr-4">Period</th>
-                  <th className="py-2 pr-4">Date</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2" />
+                  <th className="th">Company</th>
+                  <th className="th">Market</th>
+                  <th className="th">Period</th>
+                  <th className="th">Date</th>
+                  <th className="th">Status</th>
+                  <th className="th" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-ink-700">
                 {tasks.map((t) => (
-                  <tr key={t.task_id}>
-                    <td className="py-2 pr-4">
-                      <span className="font-medium">{t.company_name}</span>{" "}
-                      <span className="text-slate-500">({t.ticker})</span>
+                  <tr key={t.task_id} className="row">
+                    <td className="px-3 py-3">
+                      <span className="font-semibold">{t.company_name}</span>{" "}
+                      <span className="font-mono text-xs text-neon-300">({t.ticker})</span>
                     </td>
-                    <td className="py-2 pr-4">{t.market}</td>
-                    <td className="py-2 pr-4">{periodLabel(t.analysis_period)}</td>
-                    <td className="py-2 pr-4">{fmtDate(t.created_at)}</td>
-                    <td className="py-2 pr-4">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[t.status] ?? ""}`}>{t.status}</span>
-                      {t.status === "Failed" && t.error_message && (
-                        <p className="mt-1 text-xs text-red-600">{t.error_message}</p>
-                      )}
+                    <td className="px-3 py-3">{t.market}</td>
+                    <td className="px-3 py-3">{periodLabel(t.analysis_period)}</td>
+                    <td className="px-3 py-3 text-ink-300">{fmtDate(t.created_at)}</td>
+                    <td className="px-3 py-3">
+                      <span className={STATUS_CLASS[t.status] ?? "badge badge-neutral"}>{t.status}</span>
+                      {t.status === "Failed" && t.error_message && <p className="mt-1 max-w-xs text-xs text-red-300">{t.error_message}</p>}
                     </td>
-                    <td className="py-2 text-right">
-                      {t.status === "Completed" && (
-                        <button className="btn-secondary" onClick={() => openReport(t)}>Open report</button>
-                      )}
+                    <td className="space-x-2 whitespace-nowrap px-3 py-3 text-right">
+                      <button className="btn-secondary" onClick={() => setDetailsFor(t)}>Details</button>
+                      {t.status === "Completed" && <button className="btn-secondary" onClick={() => openReport(t)}>Open report</button>}
                     </td>
                   </tr>
                 ))}
@@ -121,15 +130,19 @@ export default function ResearchHistory({ prefs, onStartResearch, refreshKey }) 
         )}
       </section>
 
+      {detailsFor && (
+        <PriceModal ticker={detailsFor.ticker} market={detailsFor.market} defaultPeriod={detailsFor.analysis_period} onClose={() => setDetailsFor(null)} />
+      )}
+
       {report && (
-        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-lg font-semibold">{report.company_name} ({report.ticker}) report</h3>
+        <div className="fixed inset-0 z-20 flex animate-fade-in items-center justify-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" onClick={() => setReport(null)}>
+          <div className="max-h-[88vh] w-full max-w-3xl animate-fade-up overflow-y-auto rounded-2xl border border-neon-400/30 bg-ink-850 p-6 shadow-glow" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 className="text-lg font-semibold"><span className="gradient-text">{report.company_name}</span> ({report.ticker}) report</h3>
               <button className="btn-secondary" onClick={() => setReport(null)}>Close</button>
             </div>
             {/* rendered as plain text on purpose: report content is never injected as HTML */}
-            <pre className="whitespace-pre-wrap font-sans text-sm text-slate-700">{report.report}</pre>
+            <pre className="whitespace-pre-wrap rounded-lg border border-ink-600 bg-ink-900 p-4 font-sans text-sm leading-relaxed text-ink-200">{report.report}</pre>
           </div>
         </div>
       )}

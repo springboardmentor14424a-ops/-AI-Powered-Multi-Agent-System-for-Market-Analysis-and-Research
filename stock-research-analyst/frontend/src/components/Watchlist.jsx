@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import PriceModal from "./PriceModal.jsx";
 import StockSearch from "./StockSearch.jsx";
+import { Alert, Empty, Spinner } from "./ui.jsx";
 
 export default function Watchlist({ prefs, onStartResearch }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [detailsFor, setDetailsFor] = useState(null);
 
   const load = useCallback(() => {
-    api
-      .getWatchlist()
-      .then(setItems)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+    api.getWatchlist().then(setItems).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, []);
-
   useEffect(load, [load]);
 
   async function add(stock) {
@@ -58,31 +56,36 @@ export default function Watchlist({ prefs, onStartResearch }) {
         <StockSearch defaultMarket={prefs?.market ?? "NASDAQ"} actionLabel="Add to Watchlist" onSelect={add} />
       </section>
 
-      <section className="card">
-        <h2 className="mb-3 text-lg font-semibold">Saved stocks</h2>
-        {error && <p role="alert" className="mb-3 rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        {notice && <p role="status" className="mb-3 rounded-md bg-green-50 p-3 text-sm text-green-700">{notice}</p>}
+      <section className="card space-y-3">
+        <h2 className="text-lg font-semibold">Saved stocks</h2>
+        <Alert>{error}</Alert>
+        <Alert type="success">{notice}</Alert>
         {loading ? (
-          <p className="text-sm text-slate-500">Loading…</p>
+          <Spinner />
         ) : items.length === 0 ? (
-          <p className="text-sm text-slate-500">Your watchlist is empty.</p>
+          <Empty>Your watchlist is empty. Search above to add a stock.</Empty>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-ink-700">
             {items.map((i) => (
-              <li key={i.saved_stock_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <li key={i.saved_stock_id} className="row flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-3">
                 <div>
-                  <p className="text-sm font-medium">{i.company_name}</p>
-                  <p className="text-xs text-slate-500">{i.ticker} · {i.market}</p>
+                  <p className="font-semibold">{i.company_name}</p>
+                  <p className="text-xs text-ink-300"><span className="font-mono text-neon-300">{i.ticker}</span> · {i.market}</p>
                 </div>
                 <div className="flex gap-2">
+                  <button className="btn-secondary" onClick={() => setDetailsFor(i)}>Details</button>
                   <button className="btn-secondary" onClick={() => research(i)}>Research</button>
-                  <button className="btn-secondary text-red-700" onClick={() => remove(i)}>Remove</button>
+                  <button className="btn-secondary btn-danger" onClick={() => remove(i)}>Remove</button>
                 </div>
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {detailsFor && (
+        <PriceModal ticker={detailsFor.ticker} market={detailsFor.market} defaultPeriod={prefs?.analysis_period} onClose={() => setDetailsFor(null)} />
+      )}
     </div>
   );
 }

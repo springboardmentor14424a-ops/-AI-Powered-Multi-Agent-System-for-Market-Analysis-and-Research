@@ -5,6 +5,7 @@ import { useAuth } from "../AuthContext.jsx";
 import Preferences from "../components/Preferences.jsx";
 import ResearchHistory from "../components/ResearchHistory.jsx";
 import Watchlist from "../components/Watchlist.jsx";
+import { Alert, Logo } from "../components/ui.jsx";
 
 const TABS = [
   { id: "history", label: "Research History" },
@@ -20,7 +21,6 @@ export default function Dashboard() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState("");
 
-  // Load the user's saved preferences when the dashboard opens.
   useEffect(() => {
     api.getPreferences().then(setPrefs).catch((e) => setError(e.message));
   }, []);
@@ -38,31 +38,30 @@ export default function Dashboard() {
     navigate("/login");
   }
 
+  const initials = user.full_name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+
   return (
-    <div className="mx-auto max-w-5xl p-4">
-      <header className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">Stock Research Analyst</h1>
-          <p className="text-sm text-slate-500">Welcome, {user.full_name}</p>
+    <div className="mx-auto max-w-6xl p-4 sm:p-6">
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <Logo />
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 rounded-full border border-ink-600 bg-ink-850/80 py-1 pl-1 pr-4 transition duration-200 hover:border-neon-400/50 hover:shadow-glow-sm">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-neon-400 text-xs font-bold text-ink-950">{initials}</span>
+            <span className="text-sm text-ink-100">{user.full_name}</span>
+          </div>
+          <button className="btn-secondary" onClick={onLogout}>Log out</button>
         </div>
-        <button className="btn-secondary" onClick={onLogout}>Log out</button>
       </header>
 
-      <nav className="mb-6 flex gap-1 border-b border-slate-200">
+      <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-ink-600">
         {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
-              tab === t.id ? "border-indigo-600 text-indigo-600" : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
+          <button key={t.id} onClick={() => setTab(t.id)} className={`tab ${tab === t.id ? "tab-active" : ""}`}>
             {t.label}
           </button>
         ))}
       </nav>
 
-      {error && <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <div className="mb-4"><Alert>{error}</Alert></div>
 
       {tab === "history" && <ResearchHistory prefs={prefs} onStartResearch={startResearch} refreshKey={refreshKey} />}
       {tab === "watchlist" && <Watchlist prefs={prefs} onStartResearch={startResearch} />}
