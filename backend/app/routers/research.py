@@ -1,15 +1,16 @@
 import math
+import re
+from typing import Literal
 
-import pandas as pd
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..agents.technical import rsi
+from ..analysis.technical import build_chart_rows, compute_ml_outlook
 from ..data import DataUnavailable, prices
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import PENDING, ResearchTask, User
+from ..models import COMPLETED, PENDING, ResearchTask, User
 from ..schemas import ResearchDetail, ResearchIn, ResearchSummary
 from ..stocks import PERIOD_DAYS
 from ..workflow import run_workflow
@@ -62,6 +63,44 @@ def get_research(task_id: int, user: User = Depends(get_current_user), db: Sessi
     return task
 
 
+@router.get("/{task_id}/download")
+def download_research(
+    task_id: int,
+    format: Literal["txt", "md"] = "txt",
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Download a completed research report as a plain-text (.txt) or Markdown (.md) file."""
+    task = db.scalar(
+        select(ResearchTask).where(ResearchTask.id == task_id, ResearchTask.user_id == user.id)
+    )
+    if task is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Research task not found.")
+    if task.status != COMPLETED or not task.report:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Research report is not ready for download yet.")
+
+    safe_ticker = re.sub(r"[^A-Za-z0-9._-]+", "_", task.ticker).strip("_") or "stock"
+    filename = f"{safe_ticker}_research_report_{task.id}.{format}"
+
+    if format == "md":
+        content = (
+            f"# {task.company_name} ({task.ticker}) — Multi-Agent Research Report\n\n"
+            f"- **Market:** {task.market}\n"
+            f"- **Analysis Period:** {task.analysis_period}\n\n"
+            f"```text\n{task.report}\n```\n"
+        )
+        media_type = "text/markdown; charset=utf-8"
+    else:
+        content = task.report
+        media_type = "text/plain; charset=utf-8"
+
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 def _val(x, digits=4):
     """JSON-safe number (NaN/inf -> None)."""
     return None if x is None or (isinstance(x, float) and (math.isnan(x) or math.isinf(x))) else round(float(x), digits)
@@ -83,34 +122,14 @@ def research_chart(task_id: int, user: User = Depends(get_current_user), db: Ses
     except DataUnavailable as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e))
 
-    df = data.frame
-    close = df["close"]
-    ind = pd.DataFrame({
-        "sma20": close.rolling(20).mean(),
-        "sma50": close.rolling(50).mean(),
-        "sma200": close.rolling(200).mean(),
-        "rsi": rsi(close),
-    })
-    macd = close.ewm(span=12, adjust=False).mean() - close.ewm(span=26, adjust=False).mean()
-    ind["macd"] = macd
-    ind["macd_signal"] = macd.ewm(span=9, adjust=False).mean()
-    ind["macd_hist"] = ind["macd"] - ind["macd_signal"]
-
-    window = df.index >= df.index[-1] - pd.Timedelta(days=days)
-    df, ind = df[window], ind[window]
-    rows = []
-    for d in df.index:
-        r, i = df.loc[d], ind.loc[d]
-        rows.append({
-            "date": d.strftime("%Y-%m-%d"),
-            "open": _val(r["open"]), "high": _val(r["high"]), "low": _val(r["low"]), "close": _val(r["close"]),
-            "volume": None if r["volume"] != r["volume"] else int(r["volume"]),
-            **{k: _val(i[k]) for k in ind.columns},
-        })
+    rows, df = build_chart_rows(data, days)
+    ml_probabilities, ml_trajectory = compute_ml_outlook(data.frame)
     first, last = float(df["close"].iloc[0]), float(df["close"].iloc[-1])
     return {
         "symbol": data.symbol, "source": data.source, "retrieved_at": data.retrieved_at,
         "period": task.analysis_period, "rows": rows,
+        "ml_probabilities": ml_probabilities,
+        "ml_trajectory": ml_trajectory,
         "summary": {
             "start_date": rows[0]["date"], "end_date": rows[-1]["date"],
             "first_close": _val(first), "last_close": _val(last),

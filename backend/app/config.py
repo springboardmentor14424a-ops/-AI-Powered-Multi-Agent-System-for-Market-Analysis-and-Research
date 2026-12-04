@@ -24,6 +24,19 @@ class Settings:
     # bcrypt work factor (12 is a sensible default; tests lower it for speed)
     BCRYPT_ROUNDS: int = int(os.getenv("BCRYPT_ROUNDS", "12"))
 
+    # Password reset (optional SMTP; when SMTP_HOST is empty on localhost, local dev link is returned)
+    RESET_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("RESET_TOKEN_EXPIRE_MINUTES", "30"))
+    SMTP_HOST: str = os.getenv("SMTP_HOST", "").strip()
+    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+    SMTP_USER: str = os.getenv("SMTP_USER", "").strip()
+    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "").strip()
+    SMTP_FROM: str = os.getenv("SMTP_FROM", "").strip()
+    SMTP_USE_TLS: bool = _bool("SMTP_USE_TLS", True)
+    DEV_RETURN_RESET_LINK: bool = _bool(
+        "DEV_RETURN_RESET_LINK",
+        not bool(os.getenv("SMTP_HOST", "").strip()),
+    )
+
     # Datasets / market-data providers
     DATA_DIR: Path = Path(os.getenv("DATA_DIR", str(Path(__file__).resolve().parents[1] / "data")))
     # SEC EDGAR requires a descriptive User-Agent with contact info, e.g. "Your Name you@example.com".

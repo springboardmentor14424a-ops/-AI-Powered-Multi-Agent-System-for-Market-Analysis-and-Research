@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { IconCheck, IconSettings, IconShield } from "./Icons";
 import { preferencesApi } from "../api";
 import type { Market, User, UserPreferences } from "../types";
@@ -10,14 +10,18 @@ interface UserSettingsViewProps {
 }
 
 export function UserSettingsView({ user, preferences, onUpdatePreferences }: UserSettingsViewProps) {
-  const [defaultMarket, setDefaultMarket] = useState<Market>(preferences?.default_market || "NSE");
+  const [market, setMarket] = useState<Market>(preferences?.market || "NASDAQ");
   const [analysisPeriod, setAnalysisPeriod] = useState<string>(preferences?.analysis_period || "6 months");
-  const [riskTolerance, setRiskTolerance] = useState<"low" | "medium" | "high">(
-    preferences?.risk_tolerance || "medium"
-  );
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+
+  useEffect(() => {
+    if (preferences) {
+      setMarket(preferences.market || "NASDAQ");
+      setAnalysisPeriod(preferences.analysis_period || "6 months");
+    }
+  }, [preferences]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,9 +31,8 @@ export function UserSettingsView({ user, preferences, onUpdatePreferences }: Use
 
     try {
       const updated = await preferencesApi.update({
-        default_market: defaultMarket,
+        market,
         analysis_period: analysisPeriod,
-        risk_tolerance: riskTolerance,
       });
       onUpdatePreferences(updated);
       setSaveSuccess(true);
@@ -46,7 +49,7 @@ export function UserSettingsView({ user, preferences, onUpdatePreferences }: Use
       <div className="settings-header">
         <h2 className="settings-title">Account &amp; Platform Configuration</h2>
         <p className="settings-desc">
-          Manage your analytical preferences, exchange priority, and model risk assumptions.
+          Manage your default exchange market and historical analysis horizon.
         </p>
       </div>
 
@@ -105,14 +108,15 @@ export function UserSettingsView({ user, preferences, onUpdatePreferences }: Use
               <label htmlFor="defaultMarket">Default Financial Market</label>
               <select
                 id="defaultMarket"
-                value={defaultMarket}
-                onChange={(e) => setDefaultMarket(e.target.value as Market)}
+                value={market}
+                onChange={(e) => setMarket(e.target.value as Market)}
               >
+                <option value="NASDAQ">NASDAQ (US Tech &amp; Growth)</option>
+                <option value="NYSE">NYSE (New York Stock Exchange)</option>
                 <option value="NSE">NSE (National Stock Exchange of India)</option>
                 <option value="BSE">BSE (Bombay Stock Exchange)</option>
-                <option value="US">US (NYSE &amp; NASDAQ)</option>
               </select>
-              <span className="form-hint">Preferred exchange used for initial ticker lookups.</span>
+              <span className="form-hint">Preferred exchange applied to your research workspace.</span>
             </div>
 
             <div className="form-group">
@@ -122,27 +126,13 @@ export function UserSettingsView({ user, preferences, onUpdatePreferences }: Use
                 value={analysisPeriod}
                 onChange={(e) => setAnalysisPeriod(e.target.value)}
               >
-                <option value="1 month">1 Month (High frequency momentum)</option>
+                <option value="1 month">1 Month (Short-term momentum)</option>
                 <option value="3 months">3 Months (Quarterly cycle)</option>
                 <option value="6 months">6 Months (Semi-annual trend)</option>
-                <option value="1 year">1 Year (Annual seasonality)</option>
+                <option value="1 year">1 Year (Annual trend &amp; SMA 200)</option>
                 <option value="5 years">5 Years (Multi-cycle structural)</option>
               </select>
-              <span className="form-hint">Time window analyzed by technical &amp; fundamental agents.</span>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="riskTolerance">Risk Tolerance Sensitivity</label>
-              <select
-                id="riskTolerance"
-                value={riskTolerance}
-                onChange={(e) => setRiskTolerance(e.target.value as "low" | "medium" | "high")}
-              >
-                <option value="low">Conservative (Low drawdown threshold, strict solvency checks)</option>
-                <option value="medium">Balanced (Moderate volatility tolerance)</option>
-                <option value="high">Aggressive (High growth bias, relaxed leverage thresholds)</option>
-              </select>
-              <span className="form-hint">Calibrates the Risk Agent's threshold triggers.</span>
+              <span className="form-hint">Time window analyzed by technical &amp; multi-agent workflows.</span>
             </div>
 
             <button type="submit" className="btn-save-preferences" disabled={saving}>

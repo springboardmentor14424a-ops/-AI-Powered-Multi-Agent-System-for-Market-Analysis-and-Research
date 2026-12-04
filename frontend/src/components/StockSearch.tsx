@@ -114,7 +114,8 @@ export function StockSearch({ onSelectStock, selectedStock }: StockSearchProps) 
             <option value="ALL">All Markets</option>
             <option value="NSE">NSE (India)</option>
             <option value="BSE">BSE (India)</option>
-            <option value="US">US (NYSE/NASDAQ)</option>
+            <option value="NASDAQ">NASDAQ (US)</option>
+            <option value="NYSE">NYSE (US)</option>
           </select>
         </div>
       </div>

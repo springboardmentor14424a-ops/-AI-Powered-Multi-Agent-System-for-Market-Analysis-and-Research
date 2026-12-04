@@ -1,26 +1,130 @@
-import React, { useState } from "react";
-import { IconCpu, IconRefresh, IconShield, IconTrendingUp } from "./Icons";
-import { researchApi } from "../api";
-import type { Market, ResearchTask, StockSearchResult } from "../types";
+import React, { useEffect, useState } from "react";
+import { IconCpu, IconDownload, IconRefresh } from "./Icons";
+import { InteractiveChart } from "./InteractiveChart";
+import { marketApi, researchApi } from "../api";
+import { safeFileStem, triggerBlobDownload } from "../utils/reportExport";
+import type {
+  Market,
+  MLTrajectory,
+  ResearchChartResponse,
+  ResearchTask,
+  StockSearchResult,
+  TechnicalChartPoint,
+} from "../types";
 
 interface AgentConsoleViewProps {
   currentStock: StockSearchResult | null;
+  defaultPeriod?: string;
   tasks: ResearchTask[];
   onRefreshTasks: () => void;
   onSelectTask?: (task: ResearchTask) => void;
 }
 
+const PERIOD_OPTIONS = ["1 month", "3 months", "6 months", "1 year", "5 years"];
+
 export function AgentConsoleView({
   currentStock,
+  defaultPeriod = "6 months",
   tasks,
   onRefreshTasks,
   onSelectTask,
 }: AgentConsoleViewProps) {
   const [submitting, setSubmitting] = useState(false);
-  const [customTicker, setCustomTicker] = useState("");
-  const [customMarket, setCustomMarket] = useState<Market>("NSE");
-  const [customName, setCustomName] = useState("");
-  const [activeTask, setActiveTask] = useState<ResearchTask | null>(tasks[0] || null);
+  const [selectedPeriod, setSelectedPeriod] = useState(defaultPeriod);
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(tasks[0]?.id ?? null);
+  const [taskDetail, setTaskDetail] = useState<ResearchTask | null>(null);
+  const [chartData, setChartData] = useState<ResearchChartResponse | null>(null);
+  const [chartPeriod, setChartPeriod] = useState<string | null>(null);
+  const [overrideChartRows, setOverrideChartRows] = useState<TechnicalChartPoint[] | null>(null);
+  const [overrideTrajectory, setOverrideTrajectory] = useState<MLTrajectory | null>(null);
+  const [loadingChart, setLoadingChart] = useState(false);
+  const [chartError, setChartError] = useState<string | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  useEffect(() => {
+    setSelectedPeriod(defaultPeriod);
+  }, [defaultPeriod]);
+
+  // Keep a valid selection when task list updates
+  useEffect(() => {
+    if (selectedTaskId == null && tasks.length > 0) {
+      setSelectedTaskId(tasks[0].id);
+    }
+  }, [tasks, selectedTaskId]);
+
+  const activeSummary = tasks.find((t) => t.id === selectedTaskId) || taskDetail || null;
+
+  // Fetch full report + chart whenever the selected task changes or transitions to completed/failed
+  useEffect(() => {
+    if (selectedTaskId == null) {
+      setTaskDetail(null);
+      setChartData(null);
+      return;
+    }
+
+    let active = true;
+    setLoadingDetail(true);
+    setOverrideChartRows(null);
+    setOverrideTrajectory(null);
+    setChartError(null);
+
+    researchApi
+      .get(selectedTaskId)
+      .then((detail) => {
+        if (!active) return;
+        setTaskDetail(detail);
+        setChartPeriod(detail.analysis_period);
+        if (detail.status === "completed") {
+          return researchApi
+            .chart(detail.id)
+            .then((c) => {
+              if (active) setChartData(c);
+            })
+            .catch(() => {
+              if (active) setChartData(null);
+            });
+        }
+        setChartData(null);
+        return undefined;
+      })
+      .catch(() => {
+        if (active) {
+          setTaskDetail(null);
+          setChartData(null);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingDetail(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedTaskId, activeSummary?.status]);
+
+  const handleChartPeriodChange = async (newPeriod: string) => {
+    const task = taskDetail && taskDetail.id === selectedTaskId ? taskDetail : activeSummary;
+    if (!task) return;
+    setChartPeriod(newPeriod);
+    setChartError(null);
+
+    if (newPeriod === task.analysis_period && chartData) {
+      setOverrideChartRows(null);
+      setOverrideTrajectory(null);
+      return;
+    }
+
+    setLoadingChart(true);
+    try {
+      const res = await marketApi.getTechnical(task.market, task.ticker, newPeriod);
+      setOverrideChartRows(res.rows);
+      setOverrideTrajectory(res.analysis?.ml_trajectory || null);
+    } catch (err: any) {
+      setChartError(err?.message || "Failed to load chart data for the selected period.");
+    } finally {
+      setLoadingChart(false);
+    }
+  };
 
   const handleStartTask = async (ticker: string, market: Market, companyName: string) => {
     if (!ticker) return;
@@ -30,9 +134,10 @@ export function AgentConsoleView({
         ticker,
         market,
         company_name: companyName || ticker,
-        analysis_period: "6 months",
+        analysis_period: selectedPeriod,
       });
-      setActiveTask(newTask);
+      setSelectedTaskId(newTask.id);
+      setTaskDetail(newTask);
       onRefreshTasks();
     } catch (err: any) {
       alert(err.message || "Failed to trigger AI research task.");
@@ -59,6 +164,8 @@ export function AgentConsoleView({
     }
   };
 
+  const displayedTask = taskDetail && taskDetail.id === selectedTaskId ? taskDetail : activeSummary;
+
   return (
     <div className="agent-console-container">
       {/* Top Banner */}
@@ -66,11 +173,24 @@ export function AgentConsoleView({
         <div>
           <h2 className="agent-console-title">Multi-Agent Intelligence Console</h2>
           <p className="agent-console-desc">
-            Autonomous multi-agent research pipeline combining fundamental modeling, technical momentum, and risk profiling.
+            User-specific research pipeline combining Technical, Fundamental, Sentiment, and Risk agents.
           </p>
         </div>
 
         <div className="agent-console-actions">
+          <select
+            className="agent-period-select"
+            value={selectedPeriod}
+            onChange={(e) => setSelectedPeriod(e.target.value)}
+            aria-label="Analysis period for research run"
+          >
+            {PERIOD_OPTIONS.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+
           {currentStock && (
             <button
               type="button"
@@ -103,12 +223,12 @@ export function AgentConsoleView({
             <div className="roster-avatar fundamental">📊</div>
             <div>
               <h4 className="roster-name">Fundamental Agent</h4>
-              <span className="roster-role">Balance Sheet & Valuation</span>
+              <span className="roster-role">Ratios, Trends &amp; Peers</span>
             </div>
             <span className="roster-status-pill active">Online</span>
           </div>
           <p className="roster-desc">
-            Analyzes multi-year revenue growth, operating leverage, free cash flow generation, and computes industry-median peer valuation multiples.
+            Analyzes revenue growth, margins, ROE, debt leverage, P/E &amp; P/B ratios, multi-year trends, peer medians, and data quality.
           </p>
         </div>
 
@@ -117,12 +237,12 @@ export function AgentConsoleView({
             <div className="roster-avatar technical">📈</div>
             <div>
               <h4 className="roster-name">Technical Agent</h4>
-              <span className="roster-role">Trend &amp; Momentum</span>
+              <span className="roster-role">SMA, EMA, RSI, MACD &amp; Volatility</span>
             </div>
             <span className="roster-status-pill active">Online</span>
           </div>
           <p className="roster-desc">
-            Computes simple &amp; exponential moving average crossovers, RSI overbought/oversold momentum, and structural support/resistance channels.
+            Evaluates historical price trends, SMA/EMA crossovers, RSI(14), MACD, historical volatility, and predefined technical conditions.
           </p>
         </div>
 
@@ -130,13 +250,13 @@ export function AgentConsoleView({
           <div className="roster-card-header">
             <div className="roster-avatar risk">🛡️</div>
             <div>
-              <h4 className="roster-name">Risk &amp; Solvency Agent</h4>
-              <span className="roster-role">Downside &amp; Volatility</span>
+              <h4 className="roster-name">Risk Agent</h4>
+              <span className="roster-role">Volatility, VaR &amp; Beta</span>
             </div>
             <span className="roster-status-pill active">Online</span>
           </div>
           <p className="roster-desc">
-            Evaluates debt-to-equity leverage, interest coverage headroom, maximum historical drawdown, and capital structure risk.
+            Calculates annualised volatility, maximum drawdown, 1-day 95% VaR, market beta, and VIX / India VIX context.
           </p>
         </div>
 
@@ -145,12 +265,12 @@ export function AgentConsoleView({
             <div className="roster-avatar sentiment">💬</div>
             <div>
               <h4 className="roster-name">Sentiment Agent</h4>
-              <span className="roster-role">Filings &amp; Market Tone</span>
+              <span className="roster-role">Headlines &amp; News Tone</span>
             </div>
             <span className="roster-status-pill active">Online</span>
           </div>
           <p className="roster-desc">
-            Extracts tone and management commentary from corporate announcements, quarterly earnings summaries, and regulatory filings.
+            Scores financial news headlines over the analysis window using the trained sentiment classifier or keyword fallback.
           </p>
         </div>
       </div>
@@ -167,18 +287,18 @@ export function AgentConsoleView({
           {tasks.length === 0 ? (
             <div className="empty-task-history">
               <p>No research reports executed yet.</p>
-              <span>Click "Run AI Research" on any stock to dispatch all 4 agents.</span>
+              <span>Click &quot;Run AI Research&quot; on any stock to dispatch all 4 agents.</span>
             </div>
           ) : (
             <ul className="task-item-list">
               {tasks.map((task) => {
-                const isSelected = activeTask?.id === task.id;
+                const isSelected = selectedTaskId === task.id;
                 return (
                   <li
                     key={task.id}
                     className={`task-row-item ${isSelected ? "selected" : ""}`}
                     onClick={() => {
-                      setActiveTask(task);
+                      setSelectedTaskId(task.id);
                       if (onSelectTask) onSelectTask(task);
                     }}
                   >
@@ -191,6 +311,7 @@ export function AgentConsoleView({
                     </div>
                     <div className="task-row-name">{task.company_name}</div>
                     <div className="task-row-date">
+                      {task.analysis_period} ·{" "}
                       {new Date(task.created_at).toLocaleDateString(undefined, {
                         month: "short",
                         day: "numeric",
@@ -207,85 +328,102 @@ export function AgentConsoleView({
 
         {/* Task Detail View Right Column */}
         <div className="task-report-viewer-panel">
-          {activeTask ? (
+          {displayedTask ? (
             <div>
               <div className="viewer-header">
                 <div>
                   <h3 className="viewer-title">
-                    {activeTask.company_name} ({activeTask.ticker})
+                    {displayedTask.company_name} ({displayedTask.ticker})
                   </h3>
                   <span className="viewer-subtitle">
-                    Market: {activeTask.market} · Dispatched: {new Date(activeTask.created_at).toLocaleString()}
+                    Market: {displayedTask.market} · Window: {displayedTask.analysis_period} · Dispatched:{" "}
+                    {new Date(displayedTask.created_at).toLocaleString()}
                   </span>
                 </div>
-                {getStatusBadge(activeTask.status)}
+                {getStatusBadge(displayedTask.status)}
               </div>
 
-              {activeTask.status === "failed" && (
+              {displayedTask.status === "failed" && (
                 <div className="report-failed-notice">
-                  <strong>Analysis Interrupted:</strong> {activeTask.error_message || "Unknown error occurred."}
+                  <strong>Analysis Interrupted:</strong> {displayedTask.error || "Unknown error occurred."}
                 </div>
               )}
 
-              {activeTask.status === "processing" && (
+              {(displayedTask.status === "processing" || displayedTask.status === "pending") && (
                 <div className="report-processing-state">
                   <div className="processing-spinner" />
                   <h4>Agents Are Synthesizing Intelligence</h4>
-                  <p>Processing financial reports, technical indicators, and computing peer multiples…</p>
+                  <p>Processing historical prices, technical indicators, fundamentals, sentiment, and risk…</p>
                 </div>
               )}
 
-              {activeTask.status === "completed" && (
+              {displayedTask.status === "completed" && (
                 <div className="report-completed-content">
-                  {/* Consensus Banner */}
-                  {activeTask.consensus && (
-                    <div className="consensus-summary-card">
-                      <div className="consensus-left">
-                        <span className="consensus-label">Consensus Recommendation</span>
-                        <h2 className="consensus-rec">{activeTask.consensus.recommendation}</h2>
-                      </div>
-                      <div className="consensus-stats">
-                        <div className="stat-box">
-                          <span className="stat-lbl">Confidence</span>
-                          <span className="stat-val">{(activeTask.consensus.confidence * 100).toFixed(0)}%</span>
-                        </div>
-                        <div className="stat-box">
-                          <span className="stat-lbl">Risk Rating</span>
-                          <span className="stat-val">{activeTask.consensus.risk_rating}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                  {loadingDetail && !displayedTask.report ? (
+                    <p className="loading-text">Loading full multi-agent report and charts…</p>
+                  ) : (
+                    <>
+                      {(overrideChartRows || (chartData && chartData.rows.length > 1)) && (
+                        <InteractiveChart
+                          rows={overrideChartRows || chartData?.rows || []}
+                          technicalRows={overrideChartRows || chartData?.rows}
+                          mlTrajectory={overrideTrajectory ?? chartData?.ml_trajectory ?? null}
+                          market={displayedTask.market}
+                          period={chartPeriod || displayedTask.analysis_period}
+                          onPeriodChange={handleChartPeriodChange}
+                          loading={loadingChart}
+                          error={chartError}
+                        />
+                      )}
 
-                  {/* Individual Agent Reports */}
-                  {activeTask.agents && activeTask.agents.length > 0 ? (
-                    <div className="agent-findings-grid">
-                      {activeTask.agents.map((ag) => (
-                        <div key={ag.agent_name} className="agent-finding-card">
-                          <div className="finding-card-header">
-                            <div>
-                              <h4 className="finding-agent-title">{ag.title || ag.agent_name}</h4>
-                              <span className="finding-signal-badge">{ag.signal}</span>
+                      {displayedTask.report ? (
+                        <div className="research-report-text-box">
+                          <div className="report-box-header">
+                            <span>Full Multi-Agent Research Report</span>
+                            <div className="report-download-actions">
+                              <a
+                                className="btn-download-report"
+                                href={researchApi.downloadUrl(displayedTask.id, "txt")}
+                                download={`${safeFileStem(displayedTask.ticker)}_research_report_${displayedTask.id}.txt`}
+                              >
+                                <IconDownload size={14} />
+                                <span>Download .TXT</span>
+                              </a>
+                              <button
+                                type="button"
+                                className="btn-download-report"
+                                onClick={() => {
+                                  const md =
+                                    `# ${displayedTask.company_name} (${displayedTask.ticker}) — Multi-Agent Research Report\n\n` +
+                                    `- **Market:** ${displayedTask.market}\n` +
+                                    `- **Analysis Period:** ${displayedTask.analysis_period}\n\n` +
+                                    `\`\`\`text\n${displayedTask.report}\n\`\`\`\n`;
+                                  triggerBlobDownload(
+                                    `${safeFileStem(displayedTask.ticker)}_research_report_${displayedTask.id}.md`,
+                                    md,
+                                    "text/markdown;charset=utf-8"
+                                  );
+                                }}
+                              >
+                                <IconDownload size={14} />
+                                <span>Download .MD</span>
+                              </button>
                             </div>
-                            <span className="finding-confidence">
-                              {(ag.confidence * 100).toFixed(0)}% Conf.
+                          </div>
+                          <pre className="research-report-pre">{displayedTask.report}</pre>
+                          <div className="technical-disclaimer-bar">
+                            <span>
+                              Note: Reports rely on external market, financial, and news feeds that may
+                              be delayed or incomplete and cannot be guaranteed 100% accurate.
                             </span>
                           </div>
-                          <p className="finding-summary">{ag.summary}</p>
-                          {ag.key_points && ag.key_points.length > 0 && (
-                            <ul className="finding-key-points">
-                              {ag.key_points.map((pt, i) => (
-                                <li key={i}>{pt}</li>
-                              ))}
-                            </ul>
-                          )}
                         </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="no-agents-fallback">
-                      Report generated. View market data tabs for detailed fundamental ratio breakdowns.
-                    </p>
+                      ) : (
+                        <p className="no-agents-fallback">
+                          Report completed, but full text was not returned.
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               )}

@@ -81,6 +81,11 @@ export default function Login() {
           value={form.password}
           onChange={onChange}
         />
+        <div className="auth-forgot-row">
+          <Link to="/forgot-password" className="auth-forgot-link">
+            Forgot password?
+          </Link>
+        </div>
         <button className="btn btn-primary btn-block" type="submit" disabled={submitting}>
           {submitting ? "Authenticating Session…" : "Sign In to Workspace"}
         </button>

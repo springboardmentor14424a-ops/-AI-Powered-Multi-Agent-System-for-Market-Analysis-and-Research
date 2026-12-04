@@ -108,6 +108,73 @@ def price_history(
     }
 
 
+@router.get("/{market}/{ticker}/technical")
+def technical_analysis(
+    market: Market,
+    ticker: str,
+    period: AnalysisPeriod = "1 year",
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Historical price trend, SMA/EMA/RSI/MACD indicators, historical volatility,
+    predefined technical condition flags, and chart series."""
+    from ..analysis.technical import MIN_REQUIRED_DAYS, analyze_technical, build_chart_rows
+
+    ticker = _ticker(market, ticker)
+    days = PERIOD_DAYS[period]
+    try:
+        data = prices.get_prices(market, ticker, days)
+    except DataUnavailable as e:
+        raise _unavailable(e)
+
+    if len(data.frame["close"]) < MIN_REQUIRED_DAYS:
+        raise HTTPException(
+            422,
+            f"Only {len(data.frame['close'])} days of price history are available for {ticker}; "
+            f"at least {MIN_REQUIRED_DAYS} days are required for technical indicator analysis.",
+        )
+
+    analysis = analyze_technical(data, days, market=market, ticker=ticker, period_label=period)
+    rows, window_df = build_chart_rows(data, days)
+    quality = validation.validate_prices(window_df, data.cleaning)
+    flagged = quality.pop("flagged")
+    for row in rows:
+        row["flag"] = flagged.get(row["date"])
+
+    stock = find_stock(market, ticker)
+    provenance = {
+        "source": data.source,
+        "symbol": data.symbol,
+        "retrieved_at": data.retrieved_at,
+        "from_cache": data.from_cache,
+        "rows": len(rows),
+        "first_date": quality["first_date"],
+        "last_date": quality["last_date"],
+    }
+    _record(
+        db,
+        user,
+        market,
+        ticker,
+        "technical",
+        data.source,
+        data.retrieved_at,
+        data.from_cache,
+        len(rows),
+        quality["status"],
+    )
+    return {
+        "market": market,
+        "ticker": ticker,
+        "company_name": stock["company_name"] if stock else ticker,
+        "period": period,
+        "analysis": analysis.to_dict(),
+        "rows": rows,
+        "provenance": provenance,
+        "quality": quality,
+    }
+
+
 def _round(x):
     return None if x != x else round(float(x), 4)
 

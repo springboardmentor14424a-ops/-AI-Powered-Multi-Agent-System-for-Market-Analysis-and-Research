@@ -1,49 +1,60 @@
 import React from "react";
-import { IconStar, IconTrash } from "./Icons";
-import type { Market, StockSearchResult, WatchlistItem } from "../types";
+import { IconChevronLeft, IconChevronRight, IconSearch, IconStar, IconTrash } from "./Icons";
+import type { StockSearchResult, WatchlistItem } from "../types";
 
 interface WatchlistSidebarProps {
+  isOpen: boolean;
+  onToggleOpen: () => void;
   watchlist: WatchlistItem[];
-  recentSearches: StockSearchResult[];
+  searchHistoryCount: number;
+  onOpenSearchHistory: () => void;
   onSelectStock: (stock: StockSearchResult) => void;
-  onRemoveFromWatchlist: (ticker: string, market: Market) => void;
-  onClearRecentSearches: () => void;
-  loading?: boolean;
+  onRemoveFromWatchlist: (id: number) => void;
 }
 
 export function WatchlistSidebar({
+  isOpen,
+  onToggleOpen,
   watchlist,
-  recentSearches,
+  searchHistoryCount,
+  onOpenSearchHistory,
   onSelectStock,
   onRemoveFromWatchlist,
-  onClearRecentSearches,
-  loading = false,
 }: WatchlistSidebarProps) {
   return (
-    <aside className="watchlist-sidebar-panel">
-      {/* Watchlist Section */}
-      <div className="panel-box watchlist-box">
-        <div className="panel-box-header">
-          <div className="header-left">
-            <IconStar size={18} fill="#f59e0b" stroke="#f59e0b" className="header-star" />
-            <h3 className="panel-title">Saved Watchlist</h3>
-          </div>
-          <span className="panel-count-pill">{watchlist.length}</span>
-        </div>
+    <div className={`watchlist-drawer-shell ${isOpen ? "open" : "collapsed"}`}>
+      <button
+        type="button"
+        className="watchlist-edge-toggle"
+        onClick={onToggleOpen}
+        aria-expanded={isOpen}
+        aria-label={isOpen ? "Close Watchlist panel" : "Open Watchlist panel"}
+        title={isOpen ? "Slide panel closed" : "Open Watchlist panel"}
+      >
+        {isOpen ? <IconChevronRight size={16} /> : <IconChevronLeft size={16} />}
+      </button>
 
-        {watchlist.length === 0 ? (
-          <div className="empty-panel-body">
-            <p className="empty-hint">No saved securities yet.</p>
-            <span className="empty-subhint">Click the star icon on any stock header to monitor.</span>
+      <aside className="watchlist-sidebar-panel" aria-hidden={!isOpen}>
+        {/* Watchlist Section */}
+        <div className="panel-box watchlist-box">
+          <div className="panel-box-header">
+            <div className="header-left">
+              <IconStar size={18} fill="#f59e0b" stroke="#f59e0b" className="header-star" />
+              <h3 className="panel-title">Saved Watchlist</h3>
+            </div>
+            <span className="panel-count-pill">{watchlist.length}</span>
           </div>
-        ) : (
-          <ul className="watchlist-items-list">
-            {watchlist.map((item) => {
-              const isPositive = (item.change_percent ?? 0) >= 0;
-              const sym = item.market === "US" ? "$" : "₹";
-              return (
+
+          {watchlist.length === 0 ? (
+            <div className="empty-panel-body">
+              <p className="empty-hint">No saved securities yet.</p>
+              <span className="empty-subhint">Search a stock and click the star icon to monitor it here.</span>
+            </div>
+          ) : (
+            <ul className="watchlist-items-list">
+              {watchlist.map((item) => (
                 <li
-                  key={`${item.market}:${item.ticker}`}
+                  key={item.id}
                   className="watchlist-row"
                   onClick={() =>
                     onSelectStock({
@@ -63,19 +74,6 @@ export function WatchlistSidebar({
                     <span className="item-name">{item.company_name}</span>
                   </div>
 
-                  <div className="watchlist-row-pricing">
-                    {item.latest_price != null && (
-                      <span className="item-price">
-                        {sym}{item.latest_price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </span>
-                    )}
-                    {item.change_percent != null && (
-                      <span className={`item-change ${isPositive ? "up" : "down"}`}>
-                        {isPositive ? "+" : ""}{item.change_percent.toFixed(2)}%
-                      </span>
-                    )}
-                  </div>
-
                   <button
                     type="button"
                     className="item-delete-btn"
@@ -83,55 +81,38 @@ export function WatchlistSidebar({
                     aria-label={`Remove ${item.ticker} from watchlist`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      onRemoveFromWatchlist(item.ticker, item.market);
+                      onRemoveFromWatchlist(item.id);
                     }}
                   >
                     <IconTrash size={14} />
                   </button>
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      {/* Recent Searches Section */}
-      <div className="panel-box recents-box">
-        <div className="panel-box-header">
-          <div className="header-left">
-            <span className="recents-clock-icon">🕒</span>
-            <h3 className="panel-title">Recent Searches</h3>
-          </div>
-          {recentSearches.length > 0 && (
-            <button
-              type="button"
-              className="recents-clear-btn"
-              onClick={onClearRecentSearches}
-            >
-              Clear
-            </button>
+              ))}
+            </ul>
           )}
         </div>
 
-        {recentSearches.length === 0 ? (
-          <p className="empty-hint">Your recent searches will appear here.</p>
-        ) : (
-          <div className="recent-chips-container">
-            {recentSearches.map((stock) => (
-              <button
-                key={`${stock.market}:${stock.ticker}`}
-                type="button"
-                className="recent-chip-btn"
-                onClick={() => onSelectStock(stock)}
-                title={stock.company_name}
-              >
-                <span className="chip-ticker">{stock.ticker}</span>
-                <span className="chip-market">{stock.market}</span>
-              </button>
-            ))}
+        {/* Shortcut to Dedicated Search History Section */}
+        <div className="panel-box recents-box">
+          <div className="panel-box-header">
+            <div className="header-left">
+              <IconSearch size={16} className="header-star" />
+              <h3 className="panel-title">Search History</h3>
+            </div>
+            <span className="panel-count-pill">{searchHistoryCount}</span>
           </div>
-        )}
-      </div>
-    </aside>
+          <p className="empty-subhint">
+            All searched companies are logged in the dedicated Search History section.
+          </p>
+          <button
+            type="button"
+            className="btn-open-history-section"
+            onClick={onOpenSearchHistory}
+          >
+            Open Search History →
+          </button>
+        </div>
+      </aside>
+    </div>
   );
 }

@@ -1,14 +1,15 @@
 // Typed API Client for FastAPI backend with Cookie Auth and CSRF Protection
 import type {
-  AuthResponse,
   CompanyProfile,
+  DataRetrievalLogItem,
   FinancialsResponse,
   FundamentalAnalysis,
   Market,
   PriceHistoryResponse,
+  ResearchChartResponse,
   ResearchTask,
   StockSearchResult,
-  User,
+  TechnicalAnalysisResponse,
   UserPreferences,
   WatchlistItem,
 } from "./types";
@@ -60,8 +61,12 @@ export async function api<T = any>(path: string, { method = "GET", body }: Reque
       credentials: "include",
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-  } catch (err) {
+  } catch {
     throw new ApiError("Unable to connect to the backend server. Please verify the backend is running.", 0);
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
   }
 
   const data = await res.json().catch(() => null);
@@ -72,6 +77,8 @@ export async function api<T = any>(path: string, { method = "GET", body }: Reque
         ? data.detail
         : typeof data?.message === "string"
         ? data.message
+        : data === null && res.status >= 500
+        ? "Unable to reach the backend API on port 8000. Please verify the FastAPI server is running."
         : "An unexpected error occurred. Please try again.";
 
     if (res.status === 401 && !path.startsWith("/auth/") && onUnauthorized) {
@@ -96,21 +103,53 @@ export const marketApi = {
     return api<PriceHistoryResponse>(`/market/${market}/${encodeURIComponent(ticker)}/prices?${params.toString()}`);
   },
 
-  getProfile: (market: Market, ticker: string): Promise<CompanyProfile> => {
-    return api<CompanyProfile>(`/market/${market}/${encodeURIComponent(ticker)}/company`);
+  getProfile: async (market: Market, ticker: string): Promise<CompanyProfile> => {
+    const res = await api<any>(`/market/${market}/${encodeURIComponent(ticker)}/profile`);
+    const p = res?.profile || {};
+    return {
+      ticker: res.ticker,
+      market: res.market,
+      symbol: res.symbol,
+      company_name: p.name || res.ticker,
+      sector: p.sector ?? null,
+      industry: p.industry ?? null,
+      country: p.country ?? null,
+      city: p.city ?? null,
+      website: p.website ?? null,
+      employees: p.employees ?? null,
+      currency: p.currency ?? null,
+      exchange: p.exchange ?? null,
+      market_cap: p.market_cap ?? null,
+      summary: p.summary ?? null,
+      provenance: res.provenance,
+      notes: res.notes ?? [],
+    };
   },
 
-  getFinancials: (market: Market, ticker: string, frequency = "annual"): Promise<FinancialsResponse> => {
-    const params = new URLSearchParams({ frequency });
-    return api<FinancialsResponse>(`/market/${market}/${encodeURIComponent(ticker)}/financials?${params.toString()}`);
+  getFinancials: (market: Market, ticker: string): Promise<FinancialsResponse> => {
+    return api<FinancialsResponse>(`/market/${market}/${encodeURIComponent(ticker)}/financials`);
   },
 
-  getFundamentals: (market: Market, ticker: string): Promise<FundamentalAnalysis> => {
-    return api<FundamentalAnalysis>(`/market/${market}/${encodeURIComponent(ticker)}/fundamentals`);
+  getFundamentals: async (market: Market, ticker: string): Promise<FundamentalAnalysis> => {
+    const res = await api<any>(`/market/${market}/${encodeURIComponent(ticker)}/fundamentals`);
+    const analysis = res?.analysis || {};
+    return {
+      ...analysis,
+      market: res.market ?? analysis.market,
+      ticker: res.ticker ?? analysis.ticker,
+      company_name: res.company_name ?? analysis.company_name,
+      notes: [...(analysis.notes ?? []), ...(res.notes ?? [])],
+      provenance: res.provenance,
+    };
   },
 
-  getRetrievals: (): Promise<any[]> => {
-    return api<any[]>("/market/retrievals");
+  getTechnical: (market: Market, ticker: string, period = "1 year"): Promise<TechnicalAnalysisResponse> => {
+    const params = new URLSearchParams({ period });
+    return api<TechnicalAnalysisResponse>(`/market/${market}/${encodeURIComponent(ticker)}/technical?${params.toString()}`);
+  },
+
+  getRetrievals: (limit = 50): Promise<DataRetrievalLogItem[]> => {
+    return api<DataRetrievalLogItem[]>(`/market/retrievals?limit=${limit}`);
   },
 };
 
@@ -120,15 +159,15 @@ export const watchlistApi = {
     return api<WatchlistItem[]>("/watchlist");
   },
 
-  add: (item: { ticker: string; market: Market; company_name: string; notes?: string }): Promise<WatchlistItem> => {
+  add: (item: { ticker: string; market: Market }): Promise<WatchlistItem> => {
     return api<WatchlistItem>("/watchlist", {
       method: "POST",
-      body: item,
+      body: { ticker: item.ticker, market: item.market },
     });
   },
 
-  remove: (ticker: string, market: Market): Promise<{ message: string }> => {
-    return api<{ message: string }>(`/watchlist/${market}/${encodeURIComponent(ticker)}`, {
+  remove: (id: number): Promise<void> => {
+    return api<void>(`/watchlist/${id}`, {
       method: "DELETE",
     });
   },
@@ -140,25 +179,27 @@ export const researchApi = {
     return api<ResearchTask[]>("/research");
   },
 
-  get: (id: string): Promise<ResearchTask> => {
+  get: (id: number): Promise<ResearchTask> => {
     return api<ResearchTask>(`/research/${id}`);
+  },
+
+  chart: (id: number): Promise<ResearchChartResponse> => {
+    return api<ResearchChartResponse>(`/research/${id}/chart`);
+  },
+
+  downloadUrl: (id: number, format: "txt" | "md" = "txt"): string => {
+    return `${BASE}/api/research/${id}/download?format=${format}`;
   },
 
   create: (payload: {
     company_name: string;
     ticker: string;
     market: Market;
-    analysis_period?: string;
+    analysis_period: string;
   }): Promise<ResearchTask> => {
     return api<ResearchTask>("/research", {
       method: "POST",
       body: payload,
-    });
-  },
-
-  cancel: (id: string): Promise<{ message: string }> => {
-    return api<{ message: string }>(`/research/${id}/cancel`, {
-      method: "POST",
     });
   },
 };
@@ -169,7 +210,7 @@ export const preferencesApi = {
     return api<UserPreferences>("/preferences");
   },
 
-  update: (prefs: Partial<UserPreferences>): Promise<UserPreferences> => {
+  update: (prefs: UserPreferences): Promise<UserPreferences> => {
     return api<UserPreferences>("/preferences", {
       method: "PUT",
       body: prefs,

@@ -59,7 +59,7 @@ def run_analysis(task) -> str:
         return risk.analyze(prices, days, benchmark, vol_index, notes)
 
     results = [
-        _safe("Technical", lambda: technical.analyze(prices, days)),
+        _safe("Technical", lambda: technical.analyze(prices, days, market=task.market, ticker=task.ticker, period_label=task.analysis_period)),
         _safe("Sentiment", lambda: sentiment.analyze(news_data.get_news(task.market, task.ticker, task.company_name), days)),
         _safe("Fundamentals", lambda: fundamentals.analyze(fundamentals_data.get_fundamentals(task.market, task.ticker), market=task.market, ticker=task.ticker)),
         _safe("Risk", run_risk),

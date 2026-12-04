@@ -1,33 +1,34 @@
-export type Market = "NSE" | "BSE" | "US";
+export type Market = "NSE" | "BSE" | "NASDAQ" | "NYSE" | "US";
 
 export interface User {
   id: number;
   email: string;
   full_name: string;
-  is_active: boolean;
-  is_verified: boolean;
   created_at: string;
 }
 
 export interface AuthResponse {
   user: User;
-  csrf_token: string;
+  csrf_token: string | null;
 }
 
 export interface UserPreferences {
-  default_market: Market;
+  market: Market;
   analysis_period: string;
-  risk_tolerance: "low" | "medium" | "high";
-  dark_mode: boolean;
-  enable_email_alerts: boolean;
 }
 
 export interface StockSearchResult {
   ticker: string;
   company_name: string;
   market: Market;
+  provider_symbol?: string;
+  source?: string;
   sector?: string;
   industry?: string;
+}
+
+export interface SearchHistoryEntry extends StockSearchResult {
+  searched_at: string;
 }
 
 export interface PricePoint {
@@ -36,14 +37,18 @@ export interface PricePoint {
   high: number | null;
   low: number | null;
   close: number;
-  volume: number;
-  flag?: string;
+  volume: number | null;
+  flag?: string | null;
 }
 
 export interface Provenance {
   source: string;
   retrieved_at: string | null;
   from_cache: boolean;
+  symbol?: string;
+  rows?: number;
+  first_date?: string | null;
+  last_date?: string | null;
 }
 
 export interface QualityCheck {
@@ -51,6 +56,7 @@ export interface QualityCheck {
   label: string;
   passed: boolean;
   severity: "error" | "warning";
+  count: number;
   detail: string;
   examples: string[];
 }
@@ -58,14 +64,15 @@ export interface QualityCheck {
 export interface QualityReport {
   status: "ok" | "warnings" | "errors";
   rows: number;
-  first_date: string;
-  last_date: string;
+  first_date: string | null;
+  last_date: string | null;
   checks: QualityCheck[];
 }
 
 export interface PriceHistoryResponse {
   ticker: string;
   market: Market;
+  company_name?: string | null;
   period: string;
   rows: PricePoint[];
   provenance: Provenance;
@@ -75,109 +82,112 @@ export interface PriceHistoryResponse {
 export interface CompanyProfile {
   ticker: string;
   market: Market;
+  symbol: string;
   company_name: string;
-  sector: string;
-  industry: string;
-  country: string;
-  description: string;
+  sector: string | null;
+  industry: string | null;
+  country: string | null;
+  city: string | null;
+  website: string | null;
+  employees: number | null;
+  currency: string | null;
+  exchange: string | null;
   market_cap: number | null;
-  pe_ratio: number | null;
-  dividend_yield: number | null;
-  fifty_two_week_high: number | null;
-  fifty_two_week_low: number | null;
-  current_price?: number | null;
-  day_high?: number | null;
-  day_low?: number | null;
-  volume?: number | null;
+  summary: string | null;
   provenance: Provenance;
+  notes: string[];
 }
 
-export interface FinancialStatementRow {
-  period: string;
-  revenue: number | null;
-  cost_of_revenue: number | null;
-  gross_profit: number | null;
-  operating_income: number | null;
-  net_income: number | null;
-  total_assets: number | null;
-  total_liabilities: number | null;
-  total_equity: number | null;
-  operating_cash_flow: number | null;
-  capital_expenditure: number | null;
-  free_cash_flow: number | null;
+export interface StatementSheet {
+  periods: string[];
+  rows: Array<{
+    item: string;
+    values: Array<number | null>;
+  }>;
 }
 
 export interface FinancialsResponse {
-  ticker: string;
   market: Market;
-  frequency: "annual" | "quarterly";
-  fiscal_currency: string;
-  rows: FinancialStatementRow[];
+  ticker: string;
+  statements: {
+    income_statement?: StatementSheet;
+    balance_sheet?: StatementSheet;
+    cash_flow?: StatementSheet;
+  };
   provenance: Provenance;
+  notes: string[];
 }
 
 export interface KeyRatio {
-  id: string;
   name: string;
+  category: string;
   value: number | null;
-  unit: string;
-  category: "valuation" | "profitability" | "solvency" | "liquidity" | "per_share";
+  formatted: string;
   formula: string;
-  explanation: string;
-  status: "healthy" | "warning" | "caution" | "neutral" | "not_available";
-}
-
-export interface TrendPeriodValue {
-  period: string;
-  value: number | null;
+  description: string;
 }
 
 export interface HistoricalTrend {
-  id: string;
-  name: string;
-  unit: string;
-  trend_status: "improving" | "declining" | "stable" | "insufficient_data";
-  values: TrendPeriodValue[];
+  metric: string;
+  category: string;
+  periods: string[];
+  values: Array<number | null>;
+  trend: "improving" | "declining" | "stable" | "insufficient_data";
+  change_yoy: number | null;
+  formula: string;
+}
+
+export interface PeerComparisonRow {
+  metric: string;
+  label: string;
+  company_value: number | null;
+  peer_median: number | null;
+  difference: number | null;
+  status: "favorable" | "unfavorable" | "in_line";
   explanation: string;
 }
 
-export interface PeerMetricComparison {
-  id: string;
+export interface PeerGroupItem {
+  market: string;
+  ticker: string;
   name: string;
-  company_value: number | null;
-  peer_median: number | null;
-  unit: string;
-  status: "superior" | "inferior" | "inline" | "unknown";
-  explanation: string;
+  trailing_pe: number | null;
+  price_to_book: number | null;
+  net_margin: number | null;
+  roe: number | null;
+  debt_to_equity: number | null;
+  revenue_growth: number | null;
 }
 
 export interface PeerComparison {
-  category: string;
-  company_ticker: string;
-  peer_tickers: string[];
-  metrics: PeerMetricComparison[];
-  missing_peers: Array<{ ticker: string; name: string }>;
+  peer_group: PeerGroupItem[];
+  medians: Record<string, number>;
+  comparisons: PeerComparisonRow[];
+  missing_peers: Array<{ market?: string; ticker: string; name: string; reason?: string }>;
 }
 
-export interface AccountingInconsistency {
-  check_id: string;
-  severity: "warning" | "error";
-  title: string;
-  explanation: string;
-  affected_periods: string[];
+export interface FundamentalDataQualityIssue {
+  type: string;
+  severity: "warning" | "error" | "info";
+  message: string;
 }
 
 export interface FundamentalAnalysis {
-  ticker: string;
   market: Market;
+  ticker: string;
   company_name: string;
-  fiscal_currency: string;
+  as_of: string | null;
+  score: number;
+  stance: "Bullish" | "Neutral" | "Bearish" | string;
   ratios: KeyRatio[];
   historical_trends: HistoricalTrend[];
-  peer_comparison: PeerComparison | null;
-  inconsistencies: AccountingInconsistency[];
+  peer_comparison: PeerComparison;
+  data_quality: FundamentalDataQualityIssue[];
+  summary_points: string[];
+  sources: string[];
   notes: string[];
-  generated_at: string;
+  headline_metrics: Record<string, any>;
+  provenance?: { source: string; as_of?: string | null; symbol?: string };
 }
 
 export interface WatchlistItem {
@@ -185,50 +195,190 @@ export interface WatchlistItem {
   ticker: string;
   market: Market;
   company_name: string;
-  added_at: string;
-  notes?: string;
-  latest_price?: number | null;
-  change_percent?: number | null;
-}
-
-export type AgentSignal = "STRONG_BUY" | "BUY" | "NEUTRAL" | "SELL" | "STRONG_SELL" | "HIGH_RISK" | "MODERATE_RISK" | "LOW_RISK";
-
-export interface AgentResult {
-  agent_name: string;
-  title: string;
-  signal: AgentSignal;
-  confidence: number;
-  summary: string;
-  key_points: string[];
-  metrics: Record<string, any>;
   created_at: string;
 }
 
-export type TaskStatus = "pending" | "processing" | "completed" | "failed" | "cancelled";
+export interface DataRetrievalLogItem {
+  id: number;
+  market: string;
+  ticker: string;
+  dataset: string;
+  source: string;
+  retrieved_at: string | null;
+  from_cache: boolean;
+  rows: number | null;
+  quality_status: string | null;
+  logged_at: string | null;
+}
+
+export type TaskStatus = "pending" | "processing" | "completed" | "failed";
 
 export interface ResearchTask {
-  id: string;
-  user_id: number;
+  id: number;
   ticker: string;
   market: Market;
   company_name: string;
   analysis_period: string;
   status: TaskStatus;
-  progress: number;
-  status_message?: string;
+  error?: string | null;
+  report?: string | null;
   created_at: string;
-  updated_at: string;
-  completed_at?: string;
-  error_message?: string;
-  agents?: AgentResult[];
-  consensus?: {
-    recommendation: string;
-    confidence: number;
-    target_price_upside?: number;
-    risk_rating: string;
+  completed_at?: string | null;
+}
+
+export interface ResearchChartResponse {
+  symbol: string;
+  source: string;
+  retrieved_at: string | null;
+  period: string;
+  rows: TechnicalChartPoint[];
+  ml_probabilities?: MLProbabilities | null;
+  ml_trajectory?: MLTrajectory | null;
+  summary: {
+    start_date: string;
+    end_date: string;
+    first_close: number | null;
+    last_close: number | null;
+    period_return: number | null;
+    high: number | null;
+    low: number | null;
   };
 }
 
-export type ActiveNavTab = "research" | "watchlist" | "agents" | "settings";
+export type ActiveNavTab = "research" | "watchlist" | "history" | "agents" | "settings";
 
-export type TechnicalIndicator = "SMA 20" | "SMA 50" | "SMA 200" | "EMA 12" | "EMA 26" | "EMA 50" | "RSI (14)" | "MACD";
+export type TechnicalIndicator =
+  | "SMA 20"
+  | "SMA 50"
+  | "SMA 200"
+  | "EMA 12"
+  | "EMA 26"
+  | "EMA 50"
+  | "ML Trajectory"
+  | "RSI (14)"
+  | "MACD"
+  | "Volatility (20D)";
+
+export interface MLProbabilities {
+  downward: number;
+  mixed: number;
+  upward: number;
+  horizon_days: number;
+  training_samples: number;
+  model: string;
+}
+
+export interface MLTrajectoryPoint {
+  step: number;
+  date: string;
+  predicted_close: number;
+  upper_band: number;
+  lower_band: number;
+}
+
+export interface MLTrajectory {
+  horizon_days: number;
+  training_samples: number;
+  model: string;
+  last_actual_date: string;
+  last_actual_close: number;
+  projected_end_close: number;
+  projected_return: number;
+  points: MLTrajectoryPoint[];
+  disclaimer: string;
+}
+
+export interface TechnicalCondition {
+  id: string;
+  name: string;
+  indicator: string;
+  status: "bullish" | "bearish" | "neutral" | "info";
+  signal: string;
+  summary: string;
+  value_text?: string | null;
+}
+
+export interface TechnicalIndicatorSnapshot {
+  last_close: number | null;
+  sma20: number | null;
+  sma50: number | null;
+  sma200: number | null;
+  ema12: number | null;
+  ema26: number | null;
+  ema50: number | null;
+  rsi14: number | null;
+  macd: number | null;
+  macd_signal: number | null;
+  macd_hist: number | null;
+  atr14?: number | null;
+}
+
+export interface TechnicalTrendMetrics {
+  start_date: string;
+  end_date: string;
+  first_close: number | null;
+  last_close: number | null;
+  period_return: number | null;
+  period_high: number | null;
+  period_low: number | null;
+  high_52w: number | null;
+  low_52w: number | null;
+  range_position: number | null;
+  annualised_trend_slope: number | null;
+  positive_days_share: number | null;
+  trading_sessions: number;
+}
+
+export interface TechnicalVolatilitySummary {
+  period_annual_volatility: number | null;
+  rolling_20d_volatility: number | null;
+  rolling_60d_volatility: number | null;
+  regime: string;
+  description: string;
+}
+
+export interface TechnicalAnalysis {
+  market: string;
+  ticker: string;
+  symbol: string;
+  period: string;
+  as_of: string;
+  trend_signal: "Upward trend" | "Downward trend" | "Mixed signals" | string;
+  score: number;
+  stance: "Bullish" | "Bearish" | "Neutral" | string;
+  explanation: string;
+  disclaimer: string;
+  indicators: TechnicalIndicatorSnapshot;
+  trend_metrics: TechnicalTrendMetrics;
+  volatility: TechnicalVolatilitySummary;
+  ml_probabilities?: MLProbabilities;
+  ml_trajectory?: MLTrajectory;
+  conditions: TechnicalCondition[];
+  summary_points: string[];
+  warnings: string[];
+}
+
+export interface TechnicalChartPoint extends PricePoint {
+  sma20?: number | null;
+  sma50?: number | null;
+  sma200?: number | null;
+  ema12?: number | null;
+  ema26?: number | null;
+  ema50?: number | null;
+  rsi?: number | null;
+  macd?: number | null;
+  macd_signal?: number | null;
+  macd_hist?: number | null;
+  volatility20?: number | null;
+}
+
+export interface TechnicalAnalysisResponse {
+  market: Market;
+  ticker: string;
+  company_name: string;
+  period: string;
+  analysis: TechnicalAnalysis;
+  rows: TechnicalChartPoint[];
+  provenance: Provenance;
+  quality: QualityReport;
+}

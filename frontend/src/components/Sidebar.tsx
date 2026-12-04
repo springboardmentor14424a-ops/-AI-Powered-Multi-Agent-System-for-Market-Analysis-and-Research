@@ -1,14 +1,15 @@
 import React from "react";
-import { IconActivity, IconCpu, IconLayers, IconSettings, IconShield, IconStar } from "./Icons";
+import { IconActivity, IconCpu, IconSearch, IconSettings, IconStar } from "./Icons";
 import type { ActiveNavTab } from "../types";
 
 interface SidebarProps {
   activeTab: ActiveNavTab;
   onTabChange: (tab: ActiveNavTab) => void;
   watchlistCount: number;
+  searchHistoryCount: number;
 }
 
-export function Sidebar({ activeTab, onTabChange, watchlistCount }: SidebarProps) {
+export function Sidebar({ activeTab, onTabChange, watchlistCount, searchHistoryCount }: SidebarProps) {
   return (
     <aside className="app-sidebar">
       {/* Brand & Platform Badge */}
@@ -59,6 +60,18 @@ export function Sidebar({ activeTab, onTabChange, watchlistCount }: SidebarProps
             <span className="nav-label">Saved Watchlist</span>
           </div>
           {watchlistCount > 0 && <span className="nav-badge-count">{watchlistCount}</span>}
+        </button>
+
+        <button
+          type="button"
+          className={`nav-item-btn ${activeTab === "history" ? "active" : ""}`}
+          onClick={() => onTabChange("history")}
+        >
+          <div className="nav-item-left">
+            <IconSearch size={18} className="nav-icon" />
+            <span className="nav-label">Search History</span>
+          </div>
+          {searchHistoryCount > 0 && <span className="nav-badge-count">{searchHistoryCount}</span>}
         </button>
 
         <button

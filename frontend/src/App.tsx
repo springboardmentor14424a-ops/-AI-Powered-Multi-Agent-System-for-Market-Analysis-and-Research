@@ -2,9 +2,11 @@ import React from "react";
 import { Link, Route, Routes } from "react-router-dom";
 import { GuestRoute, ProtectedRoute } from "./components/RouteGuards";
 import Dashboard from "./pages/Dashboard";
+import ForgotPassword from "./pages/ForgotPassword";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import ResetPassword from "./pages/ResetPassword";
 
 function NotFound() {
   return (
@@ -37,6 +39,22 @@ export default function App() {
         element={
           <GuestRoute>
             <Register />
+          </GuestRoute>
+        }
+      />
+      <Route
+        path="/forgot-password"
+        element={
+          <GuestRoute>
+            <ForgotPassword />
+          </GuestRoute>
+        }
+      />
+      <Route
+        path="/reset-password"
+        element={
+          <GuestRoute>
+            <ResetPassword />
           </GuestRoute>
         }
       />

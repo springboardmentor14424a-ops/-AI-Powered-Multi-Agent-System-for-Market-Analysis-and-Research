@@ -48,6 +48,23 @@ class OAuthAccount(Base):
     )
 
 
+class PasswordResetToken(Base):
+    """Single-use, expiring password reset token (stored as a SHA-256 hash)."""
+
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[int] = mapped_column("reset_token_id", Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.user_id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class DataRetrieval(Base):
     """Audit trail: which dataset was served to a user, from which source, and when the
     provider was actually asked (retrieved_at), not just when the user looked."""

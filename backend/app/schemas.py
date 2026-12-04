@@ -5,6 +5,24 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
+def _validate_strong_password(v: str) -> str:
+    if len(v) < 8:
+        raise ValueError("Password must be at least 8 characters.")
+    # bcrypt only uses the first 72 bytes, so reject anything longer.
+    if len(v.encode("utf-8")) > 72:
+        raise ValueError("Password must be at most 72 bytes long.")
+    if not re.search(r"[a-z]", v):
+        raise ValueError("Password must include a lowercase letter.")
+    if not re.search(r"[A-Z]", v):
+        raise ValueError("Password must include an uppercase letter.")
+    if not re.search(r"\d", v):
+        raise ValueError("Password must include a number.")
+    # Anything that isn't a letter, digit or whitespace (! @ # $ % ^ & * _ - etc.)
+    if not re.search(r"[^A-Za-z0-9\s]", v):
+        raise ValueError("Password must include a special character (e.g. ! @ # $ %).")
+    return v
+
+
 class RegisterIn(BaseModel):
     full_name: str = Field(min_length=2, max_length=100)
     email: EmailStr
@@ -27,21 +45,39 @@ class RegisterIn(BaseModel):
     @field_validator("password")
     @classmethod
     def strong_password(cls, v: str) -> str:
-        if len(v) < 8:
-            raise ValueError("Password must be at least 8 characters.")
-        # bcrypt only uses the first 72 bytes, so reject anything longer.
-        if len(v.encode("utf-8")) > 72:
-            raise ValueError("Password must be at most 72 bytes long.")
-        if not re.search(r"[a-z]", v):
-            raise ValueError("Password must include a lowercase letter.")
-        if not re.search(r"[A-Z]", v):
-            raise ValueError("Password must include an uppercase letter.")
-        if not re.search(r"\d", v):
-            raise ValueError("Password must include a number.")
-        # Anything that isn't a letter, digit or whitespace (! @ # $ % ^ & * _ - etc.)
-        if not re.search(r"[^A-Za-z0-9\s]", v):
-            raise ValueError("Password must include a special character (e.g. ! @ # $ %).")
+        return _validate_strong_password(v)
+
+    @field_validator("confirm_password")
+    @classmethod
+    def passwords_match(cls, v: str, info) -> str:
+        if "password" in info.data and v != info.data["password"]:
+            raise ValueError("Passwords do not match.")
         return v
+
+
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalise_email(cls, v: str) -> str:
+        return str(v).strip().lower()
+
+
+class ForgotPasswordOut(BaseModel):
+    message: str
+    dev_reset_url: str | None = None
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+    password: str
+    confirm_password: str
+
+    @field_validator("password")
+    @classmethod
+    def strong_password(cls, v: str) -> str:
+        return _validate_strong_password(v)
 
     @field_validator("confirm_password")
     @classmethod

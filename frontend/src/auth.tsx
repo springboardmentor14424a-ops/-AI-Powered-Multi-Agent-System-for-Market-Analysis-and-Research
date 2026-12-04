@@ -7,7 +7,7 @@ interface AuthContextType {
   loading: boolean;
   expired: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (payload: { email: string; password: string; full_name: string }) => Promise<any>;
+  register: (payload: { email: string; password: string; confirm_password: string; full_name: string }) => Promise<any>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -59,7 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setExpired(false);
   }, []);
 
-  const register = useCallback((payload: { email: string; password: string; full_name: string }) => {
+  const register = useCallback((payload: { email: string; password: string; confirm_password: string; full_name: string }) => {
     return api("/auth/register", {
       method: "POST",
       body: payload,

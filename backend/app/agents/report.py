@@ -13,8 +13,9 @@ STALE_DAYS = 10  # prices older than this (calendar days) trigger the stale-data
 WEIGHTS = {"Technical": 0.30, "Sentiment": 0.25, "Fundamentals": 0.30, "Risk": 0.15}
 
 DISCLAIMER = (
-    "This report is generated automatically from historical data using fixed rules. It is for "
-    "education and research only and is not financial advice."
+    "This report is generated automatically from third-party historical market and financial data "
+    "using fixed rules. External data may be delayed, incomplete, or contain provider discrepancies "
+    "and cannot be guaranteed 100% accurate. It is for education and research only and is not financial advice."
 )
 
 

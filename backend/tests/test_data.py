@@ -45,8 +45,10 @@ def test_offline_nifty_fallback_for_nse_only(monkeypatch):
     assert "Kaggle NIFTY-50" in p.source and p.symbol == "RELIANCE.NS"
     assert len(p.frame) > 100 and p.frame["close"].iloc[-1] > 1000
 
-    with pytest.raises(DataUnavailable):  # same ticker on another market must not use it
-        helpers.REAL_GET_PRICES("BSE", "500325", 365)
+    bse = helpers.REAL_GET_PRICES("BSE", "500325", 365)
+    assert "Kaggle NIFTY-50" in bse.source and bse.symbol == "500325.BO"
+    with pytest.raises(DataUnavailable):  # same ticker on a non-Indian market must not use it
+        helpers.REAL_GET_PRICES("NASDAQ", "RELIANCE", 365)
     with pytest.raises(DataUnavailable):
         helpers.REAL_GET_PRICES("NSE", "NOTINSET", 365)
 

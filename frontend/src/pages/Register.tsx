@@ -5,14 +5,7 @@ import { useAuth } from "../auth";
 import AuthLayout from "../components/AuthLayout";
 import Field from "../components/Field";
 import SocialButtons from "../components/SocialButtons";
-
-const RULES: [string, (p: string) => boolean][] = [
-  ["At least 8 characters", (p) => p.length >= 8],
-  ["A lowercase letter", (p) => /[a-z]/.test(p)],
-  ["An uppercase letter", (p) => /[A-Z]/.test(p)],
-  ["A number", (p) => /\d/.test(p)],
-  ["A special character (! @ # $ %)", (p) => /[^A-Za-z0-9\s]/.test(p)],
-];
+import { PASSWORD_RULES, validatePasswordStrength } from "../utils/passwordRules";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,11 +13,8 @@ function validate(f: { full_name: string; email: string; password: string; confi
   const e: Record<string, string> = {};
   if (f.full_name.trim().length < 2) e.full_name = "Enter your full legal name.";
   if (!EMAIL_RE.test(f.email.trim())) e.email = "Enter a valid email address.";
-  if (!RULES.every(([, ok]) => ok(f.password))) {
-    e.password = "Password does not meet the security requirements below.";
-  } else if (new TextEncoder().encode(f.password).length > 72) {
-    e.password = "Password must be at most 72 bytes long.";
-  }
+  const pwErr = validatePasswordStrength(f.password);
+  if (pwErr) e.password = pwErr;
   if (f.confirm_password !== f.password) e.confirm_password = "Passwords do not match.";
   return e;
 }
@@ -62,6 +52,7 @@ export default function Register() {
         full_name: form.full_name.trim(),
         email: form.email.trim(),
         password: form.password,
+        confirm_password: form.confirm_password,
       });
       setRegisteredName(res.user?.full_name || form.full_name);
     } catch (err: any) {
@@ -143,7 +134,7 @@ export default function Register() {
         />
 
         <ul className="password-rules" aria-label="Password rules">
-          {RULES.map(([label, ok]) => {
+          {PASSWORD_RULES.map(([label, ok]) => {
             const passed = ok(form.password);
             return (
               <li key={label} className={passed ? "rule-pass" : "rule-fail"}>
