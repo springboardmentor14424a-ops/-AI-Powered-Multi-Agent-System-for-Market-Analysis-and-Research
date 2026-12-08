@@ -1,3 +1,4 @@
+import NewsSentimentPanel from './NewsSentimentPanel';
 import FundamentalPanel from './FundamentalPanel';
 import TechnicalPanel from './TechnicalPanel';
 import MLPredictionPanel from './MLPredictionPanel';
@@ -703,6 +704,11 @@ function Dashboard() {
           <div style={{ width: '100%' }}>
             <TechnicalPanel defaultMarket="NSE" />
           </div>
+          {/* MODULE 5: News & Sentiment Analysis Agent */}
+          <div style={{ width: '100%' }}>
+            <NewsSentimentPanel defaultMarket={preferredMarket} />
+          </div>
+
 
           {/* LangGraph Multi-Watchlists, Future Price Forecast & Alerts */}
           <div style={{ width: '100%' }}>

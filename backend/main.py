@@ -1,3 +1,4 @@
+from news_sentiment_agent import run_news_sentiment_analysis
 from datetime import datetime
 from typing import Optional
 
@@ -770,3 +771,26 @@ def delete_growth_alert(
     db.delete(alert)
     db.commit()
     return {"message": "Alert deleted"}
+# --- MODULE 5: NEWS & SENTIMENT ANALYSIS AGENT ENDPOINT ---
+
+@app.get("/agents/news-sentiment/{symbol}")
+def get_news_sentiment(
+    symbol: str,
+    market: Optional[str] = None,
+    max_articles: int = 12,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    user = db.query(models.User).filter(models.User.user_id == user_id).first()
+    selected_market = market or (user.preferred_market if user else "NSE") or "NSE"
+
+    try:
+        return run_news_sentiment_analysis(
+            symbol=symbol,
+            market=selected_market,
+            max_articles=max_articles
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"News sentiment analysis failed: {str(e)}")
