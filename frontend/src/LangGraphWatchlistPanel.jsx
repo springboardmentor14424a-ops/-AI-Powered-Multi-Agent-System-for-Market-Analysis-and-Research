@@ -39,6 +39,17 @@ const getTagStyle = (tag = '') => {
   return { bg: '#fef3c7', text: '#92400e', border: '#fcd34d' };
 };
 
+const getNewsBadgeStyle = (signal = '') => {
+  const lower = signal.toLowerCase();
+  if (lower.includes('positive')) {
+    return { backgroundColor: '#dcfce7', color: '#166534', border: '1px solid #86efac' };
+  }
+  if (lower.includes('negative')) {
+    return { backgroundColor: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5' };
+  }
+  return { backgroundColor: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' };
+};
+
 const getAlertPalette = (alertType) => {
   if (alertType === 'BULLISH_GROWTH') {
     return { bg: '#f0fdf4', border: '#86efac', text: '#166534', badge: '#dcfce7', label: 'GROWTH ALERT' };
@@ -726,6 +737,41 @@ export default function LangGraphWatchlistPanel({ defaultMarket = 'NSE' }) {
                     <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '12px', backgroundColor: '#f1f5f9', color: '#334155', fontWeight: '600' }}>
                       Technical: {comp.technical_signal}
                     </span>
+                    {comp.news_sentiment_signal && (
+                      <span
+                        style={{
+                          ...getNewsBadgeStyle(comp.news_sentiment_signal),
+                          padding: '4px 10px',
+                          borderRadius: '999px',
+                          fontSize: '12px',
+                          fontWeight: '600',
+                        }}
+                      >
+                        News: {comp.news_sentiment_signal}
+                        {comp.news_sentiment_data?.sentiment_score !== undefined && (
+                          <span>
+                            {' '}({comp.news_sentiment_data.sentiment_score > 0 ? '+' : ''}
+                            {comp.news_sentiment_data.sentiment_score})
+                          </span>
+                        )}
+                      </span>
+                    )}
+                    {comp.news_sentiment_data?.has_conflict && (
+                      <span
+                        title={comp.news_sentiment_data.conflict_note}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '999px',
+                          fontSize: '12px',
+                          fontWeight: '600',
+                          backgroundColor: '#fef3c7',
+                          color: '#92400e',
+                          border: '1px solid #fcd34d',
+                        }}
+                      >
+                        Conflicting News
+                      </span>
+                    )}
                   </div>
                 </div>
 
