@@ -4,13 +4,14 @@ import toast from 'react-hot-toast';
 import {
   TrendingUp, LogOut, Plus, Search, X, ChevronDown,
   BookOpen, Star, Settings, FileText, Trash2, Eye,
-  BarChart2, Clock, CheckCircle, AlertCircle, Loader2, LineChart, Bot, Activity
+  BarChart2, Clock, CheckCircle, AlertCircle, Loader2, LineChart, Bot, Activity, Newspaper
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import MarketDataTab from '../components/MarketDataTab';
 import AgentTab from '../components/AgentTab';
 import TechnicalAgentTab from '../components/TechnicalAgentTab';
+import NewsSentimentTab from '../components/NewsSentimentTab';
 import WatchlistsTab from '../components/WatchlistsTab';
 
 /* ─── Status Badge ─── */
@@ -477,6 +478,7 @@ export default function DashboardPage() {
   const [selectedStockForOHLCV, setSelectedStockForOHLCV] = useState(null);
   const [selectedStockForAgent, setSelectedStockForAgent] = useState(null);
   const [selectedStockForTechnical, setSelectedStockForTechnical] = useState(null);
+  const [selectedStockForNews, setSelectedStockForNews] = useState(null);
   const [showResearchModal, setShowResearchModal] = useState(false);
   const [researchPrefill, setResearchPrefill] = useState(null);
   const [tasks, setTasks] = useState([]);
@@ -519,6 +521,16 @@ export default function DashboardPage() {
     setActiveTab('technical-agent');
   };
 
+  const handleAnalyzeNews = (stock) => {
+    setSelectedStockForNews({
+      ticker: stock.ticker,
+      market: stock.market || 'NSE',
+      company_name: stock.company_name || '',
+      requestKey: Date.now(),
+    });
+    setActiveTab('news-agent');
+  };
+
   const handleStartResearch = (stock) => {
     setResearchPrefill(stock);
     setShowResearchModal(true);
@@ -549,6 +561,7 @@ export default function DashboardPage() {
     { id: 'watchlist', label: 'Watchlists', icon: Star },
     { id: 'agent', label: 'Fundamental Analysis Agent', icon: Bot },
     { id: 'technical-agent', label: 'Technical Analysis Agent', icon: Activity },
+    { id: 'news-agent', label: 'News & Sentiment Agent', icon: Newspaper },
     { id: 'preferences', label: 'Preferences', icon: Settings },
   ];
 
@@ -603,6 +616,7 @@ export default function DashboardPage() {
               onClick={() => {
                 if (id === 'agent') setSelectedStockForAgent(null);
                 if (id === 'technical-agent') setSelectedStockForTechnical(null);
+                if (id === 'news-agent') setSelectedStockForNews(null);
                 setActiveTab(id);
               }}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
@@ -626,6 +640,7 @@ export default function DashboardPage() {
               onStartResearch={handleStartResearch}
               onAnalyzeWithAgent={handleAnalyzeWithAgent}
               onAnalyzeTechnical={handleAnalyzeTechnical}
+              onAnalyzeNews={handleAnalyzeNews}
             />
           )}
           {activeTab === 'history' && <ResearchHistoryTab />}
@@ -633,6 +648,7 @@ export default function DashboardPage() {
             <WatchlistsTab
               onSelectForOHLCV={handleSelectForOHLCV}
               onAnalyzeTechnical={handleAnalyzeTechnical}
+              onAnalyzeNews={handleAnalyzeNews}
               onOpenResearch={handleStartResearch}
             />
           )}
@@ -646,6 +662,12 @@ export default function DashboardPage() {
             <TechnicalAgentTab
               key={selectedStockForTechnical?.requestKey || 'tech-manual'}
               initialStock={selectedStockForTechnical}
+            />
+          )}
+          {activeTab === 'news-agent' && (
+            <NewsSentimentTab
+              key={selectedStockForNews?.requestKey || 'news-manual'}
+              initialStock={selectedStockForNews}
             />
           )}
           {activeTab === 'preferences' && <PreferencesTab />}

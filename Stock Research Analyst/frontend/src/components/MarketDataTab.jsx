@@ -5,7 +5,7 @@ import {
   Download, RefreshCw, Star, ArrowUpRight,
   ArrowDownRight, Loader2, Layers, Sliders,
   Building2, FileSpreadsheet, ShieldCheck, Clock, ExternalLink,
-  Users, Globe, MapPin, DollarSign, Activity, FileText, Bot
+  Users, Globe, MapPin, DollarSign, Activity, FileText, Bot, Newspaper
 } from 'lucide-react';
 import api from '../api/axios';
 
@@ -48,6 +48,7 @@ export default function MarketDataTab({
   onStartResearch,
   onAnalyzeWithAgent,
   onAnalyzeTechnical,
+  onAnalyzeNews,
 }) {
   const [query, setQuery] = useState('');
   const [market, setMarket] = useState('ALL');
@@ -669,8 +670,9 @@ export default function MarketDataTab({
       ) : (
       <div className="bg-gray-900/80 border border-emerald-900/40 rounded-2xl p-6 shadow-xl space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-emerald-900/30">
-          <div>
-            <div className="flex items-center gap-3">
+          {/* Left: Company Info */}
+          <div className="min-w-0">
+            <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl font-extrabold text-white tracking-tight">
                 {selectedStock.company_name}
               </h1>
@@ -695,15 +697,15 @@ export default function MarketDataTab({
             </div>
           </div>
 
-          {/* Action Buttons (Row 1: Workspace Actions, Row 2: AI Agents) */}
-          <div className="flex flex-col items-start lg:items-end gap-2.5">
-            <div className="flex flex-wrap items-center gap-2.5">
+          {/* Action Buttons (Strictly 2 Lines — Line 1: Workspace Actions, Line 2: AI Agents) */}
+          <div className="flex flex-col items-start lg:items-end gap-2 shrink-0">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
               {userWatchlists.length > 0 && (
                 <select
                   value={targetWatchlistId}
                   onChange={(e) => setTargetWatchlistId(e.target.value)}
                   title="Target Watchlist"
-                  className="bg-gray-800 border border-gray-700 text-gray-200 text-xs px-2.5 py-2 rounded-xl outline-none focus:border-emerald-500"
+                  className="bg-gray-800 border border-gray-700 text-gray-200 text-xs px-2.5 py-1.5 rounded-xl outline-none focus:border-emerald-500 max-w-[140px] truncate whitespace-nowrap"
                 >
                   {userWatchlists.map((wl) => (
                     <option key={wl.id} value={wl.id}>{wl.name}</option>
@@ -712,14 +714,14 @@ export default function MarketDataTab({
               )}
               <button
                 onClick={addToWatchlist}
-                className="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs px-3.5 py-2 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700"
+                className="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs px-3 py-1.5 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700 whitespace-nowrap"
               >
                 <Star className="w-3.5 h-3.5 text-yellow-400" />
                 Save to Watchlist
               </button>
               <button
                 onClick={() => onStartResearch && onStartResearch(selectedStock)}
-                className="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs px-3.5 py-2 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700"
+                className="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs px-3 py-1.5 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700 whitespace-nowrap"
               >
                 <BarChart2 className="w-3.5 h-3.5 text-emerald-400" />
                 New Research
@@ -727,19 +729,19 @@ export default function MarketDataTab({
               <button
                 onClick={exportCSV}
                 disabled={!bars.length}
-                className="bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-gray-200 text-xs px-3.5 py-2 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700"
+                className="bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-gray-200 text-xs px-3 py-1.5 rounded-xl font-medium flex items-center gap-1.5 transition-colors border border-gray-700 whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-cyan-400" />
                 Export CSV
               </button>
             </div>
 
-            {(onAnalyzeWithAgent || onAnalyzeTechnical) && (
-              <div className="flex flex-wrap items-center gap-2.5">
+            {(onAnalyzeWithAgent || onAnalyzeTechnical || onAnalyzeNews) && (
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                 {onAnalyzeWithAgent && (
                   <button
                     onClick={() => onAnalyzeWithAgent(selectedStock)}
-                    className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors shadow-lg shadow-emerald-900/40 ring-1 ring-emerald-400/40"
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition-colors shadow-lg shadow-emerald-900/40 ring-1 ring-emerald-400/40 whitespace-nowrap"
                   >
                     <Bot className="w-4 h-4" />
                     Fundamental Agent
@@ -748,10 +750,19 @@ export default function MarketDataTab({
                 {onAnalyzeTechnical && (
                   <button
                     onClick={() => onAnalyzeTechnical(selectedStock)}
-                    className="bg-cyan-700 hover:bg-cyan-600 text-white text-xs px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors shadow-lg shadow-cyan-950/40 ring-1 ring-cyan-400/40"
+                    className="bg-cyan-700 hover:bg-cyan-600 text-white text-xs px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition-colors shadow-lg shadow-cyan-950/40 ring-1 ring-cyan-400/40 whitespace-nowrap"
                   >
                     <Activity className="w-4 h-4" />
                     Technical Agent
+                  </button>
+                )}
+                {onAnalyzeNews && (
+                  <button
+                    onClick={() => onAnalyzeNews(selectedStock)}
+                    className="bg-violet-700 hover:bg-violet-600 text-white text-xs px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition-colors shadow-lg shadow-violet-950/40 ring-1 ring-violet-400/40 whitespace-nowrap"
+                  >
+                    <Newspaper className="w-4 h-4" />
+                    News & Sentiment
                   </button>
                 )}
               </div>

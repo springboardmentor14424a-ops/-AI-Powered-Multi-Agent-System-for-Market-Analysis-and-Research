@@ -9,6 +9,7 @@ from routers.watchlist import router as watchlist_router
 from routers.preferences import router as preferences_router
 from routers.fundamental_agent import router as fundamental_agent_router
 from routers.technical_agent import router as technical_agent_router
+from routers.news_agent import router as news_agent_router
 
 app = FastAPI(
     title="Multi-Agent Stock Research Analyst",
@@ -34,6 +35,7 @@ app.include_router(watchlist_router)
 app.include_router(preferences_router)
 app.include_router(fundamental_agent_router)
 app.include_router(technical_agent_router)
+app.include_router(news_agent_router)
 
 
 # ─── Health Check ─────────────────────────────────────────────────────────────
