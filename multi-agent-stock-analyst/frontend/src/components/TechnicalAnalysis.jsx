@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import axios from "axios";
-
 import {
     LineChart,
     Line,
@@ -14,37 +13,23 @@ import {
     ComposedChart,
     Bar
 } from "recharts";
-
-
 const TechnicalAnalysis = ({ token }) => {
-
     const [ticker, setTicker] = useState("RELIANCE");
     const [market, setMarket] = useState("NSE");
     const [period, setPeriod] = useState("1y");
-
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [isHovered, setIsHovered] = useState(false);
-
-
-    // ---------------------------------------------
-    // FETCH TECHNICAL ANALYSIS
-    // ---------------------------------------------
-
     const fetchAnalysis = async () => {
-
         if (!ticker.trim()) {
             setError("Please enter a stock ticker.");
             return;
         }
-
         try {
-
             setLoading(true);
             setError("");
             setData(null);
-
             const response = await axios.get(
                 `http://127.0.0.1:8000/technical/analyze/${encodeURIComponent(ticker.trim())}`,
                 {
@@ -57,36 +42,22 @@ const TechnicalAnalysis = ({ token }) => {
                     }
                 }
             );
-
             setData(response.data);
-
         } catch (err) {
-
             console.error("Technical Analysis Error:", err);
-
             setError(
                 err.response?.data?.detail ||
                 "Unable to fetch technical analysis."
             );
-
         } finally {
-
             setLoading(false);
-
         }
     };
-
-
-    // ---------------------------------------------
-    // FORMAT VALUES & STYLES
-    // ---------------------------------------------
-
     const formatValue = (value) => {
         return value != null && Number.isFinite(Number(value))
             ? Number(value).toFixed(2)
             : "N/A";
     };
-
     const getStatusStyle = (status) => {
         if (status === "Overbought" || status === "Bearish" || status === "High") {
             return styles.bearish;
@@ -99,7 +70,6 @@ const TechnicalAnalysis = ({ token }) => {
         }
         return styles.neutral;
     };
-
     const getConditionCardAccent = (condition) => {
         if (!condition.detected) {
             return styles.conditionCardNeutral;
@@ -115,7 +85,6 @@ const TechnicalAnalysis = ({ token }) => {
         }
         return styles.conditionCardNeutral;
     };
-
     const getConditionBadgeStyle = (condition) => {
         if (!condition.detected) {
             return styles.neutralBadge;
@@ -131,11 +100,8 @@ const TechnicalAnalysis = ({ token }) => {
         }
         return styles.neutralBadge;
     };
-
-
     return (
         <div style={styles.container}>
-
             {/* HEADER */}
             <div style={styles.header}>
                 <h2 style={styles.heading}>
@@ -145,8 +111,6 @@ const TechnicalAnalysis = ({ token }) => {
                     Analyze historical stock prices using SMA, EMA, RSI, MACD, and volatility indicators.
                 </p>
             </div>
-
-
             {/* STOCK SELECTION CONTROLS */}
             <div style={styles.controlBar}>
                 <div style={styles.inputGroup}>
@@ -160,7 +124,6 @@ const TechnicalAnalysis = ({ token }) => {
                         style={styles.input}
                     />
                 </div>
-
                 <div style={styles.inputGroup}>
                     <label style={styles.controlLabel}>Exchange</label>
                     <select
@@ -174,7 +137,6 @@ const TechnicalAnalysis = ({ token }) => {
                         <option value="NASDAQ">NASDAQ</option>
                     </select>
                 </div>
-
                 <div style={styles.inputGroup}>
                     <label style={styles.controlLabel}>Timeframe</label>
                     <select
@@ -203,33 +165,21 @@ const TechnicalAnalysis = ({ token }) => {
                     {loading ? "Analyzing..." : "Analyze Stock"}
                 </button>
             </div>
-
-
-            {/* LOADING & ERROR BANNERS */}
             {loading && (
                 <div style={styles.loadingBanner}>
                     Fetching historical stock data and computing indicators...
                 </div>
             )}
-
             {error && (
                 <div style={styles.errorBanner}>
                     {error}
                 </div>
             )}
-
-
-            {/* ANALYSIS RESULTS */}
             {data && (
                 <div style={styles.resultsWrapper}>
-
-                    {/* ---------------------------------
-                        MOVING AVERAGE INDICATORS
-                    --------------------------------- */}
                     <h3 style={styles.sectionHeading}>
                         Moving Average Indicators
                     </h3>
-
                     <div style={styles.cards}>
                         <div style={{ ...styles.card, ...styles.primaryCard }}>
                             <span style={styles.cardLabel}>Latest Price</span>
@@ -237,28 +187,24 @@ const TechnicalAnalysis = ({ token }) => {
                                 {formatValue(data.latest_price)}
                             </h3>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>SMA 20</span>
                             <h3 style={styles.cardValue}>
                                 {formatValue(data.indicators.sma_20)}
                             </h3>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>SMA 50</span>
                             <h3 style={styles.cardValue}>
                                 {formatValue(data.indicators.sma_50)}
                             </h3>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>EMA 20</span>
                             <h3 style={styles.cardValue}>
                                 {formatValue(data.indicators.ema_20)}
                             </h3>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>EMA 50</span>
                             <h3 style={styles.cardValue}>
@@ -266,15 +212,9 @@ const TechnicalAnalysis = ({ token }) => {
                             </h3>
                         </div>
                     </div>
-
-
-                    {/* ---------------------------------
-                        RSI INDICATOR CARDS
-                    --------------------------------- */}
                     <h3 style={styles.sectionHeading}>
                         Relative Strength Index (RSI)
                     </h3>
-
                     <div style={styles.cards}>
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>RSI (14)</span>
@@ -282,7 +222,6 @@ const TechnicalAnalysis = ({ token }) => {
                                 {formatValue(data.indicators.rsi)}
                             </h2>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>RSI Condition</span>
                             <h3 style={getStatusStyle(data.indicators.rsi_status)}>
@@ -290,15 +229,9 @@ const TechnicalAnalysis = ({ token }) => {
                             </h3>
                         </div>
                     </div>
-
-
-                    {/* ---------------------------------
-                        MACD INDICATOR CARDS
-                    --------------------------------- */}
                     <h3 style={styles.sectionHeading}>
                         Moving Average Convergence Divergence (MACD)
                     </h3>
-
                     <div style={styles.cards}>
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>MACD Line</span>
@@ -306,28 +239,24 @@ const TechnicalAnalysis = ({ token }) => {
                                 {formatValue(data.indicators.macd)}
                             </h3>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>Signal Line</span>
                             <h3 style={styles.cardValue}>
                                 {formatValue(data.indicators.macd_signal)}
                             </h3>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>MACD Histogram</span>
                             <h3 style={styles.cardValue}>
                                 {formatValue(data.indicators.macd_histogram)}
                             </h3>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>MACD Condition</span>
                             <h3 style={getStatusStyle(data.indicators.macd_status)}>
                                 {data.indicators.macd_status || "N/A"}
                             </h3>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>MACD Crossover</span>
                             <h3 style={styles.signalText}>
@@ -335,15 +264,9 @@ const TechnicalAnalysis = ({ token }) => {
                             </h3>
                         </div>
                     </div>
-
-
-                    {/* ---------------------------------
-                        HISTORICAL VOLATILITY
-                    --------------------------------- */}
                     <h3 style={styles.sectionHeading}>
                         Historical Volatility
                     </h3>
-
                     <div style={styles.cards}>
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>Annualized Volatility</span>
@@ -353,14 +276,12 @@ const TechnicalAnalysis = ({ token }) => {
                                     : "N/A"}
                             </h2>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>Volatility Level</span>
                             <h3 style={getStatusStyle(data.historical_volatility?.level)}>
                                 {data.historical_volatility?.level || "N/A"}
                             </h3>
                         </div>
-
                         <div style={styles.card}>
                             <span style={styles.cardLabel}>Calculation Type</span>
                             <h3 style={styles.cardValue}>
@@ -368,32 +289,23 @@ const TechnicalAnalysis = ({ token }) => {
                             </h3>
                         </div>
                     </div>
-
                     <p style={styles.helperText}>
                         Historical volatility measures the annualized variation in a stock's daily returns. Higher volatility indicates greater price fluctuations.
                     </p>
-
-
-                    {/* ---------------------------------
-                        TECHNICAL SUMMARY
-                    --------------------------------- */}
                     <div style={styles.summary}>
                         <div style={styles.summaryHeader}>
                             <h3 style={styles.summaryTitle}>Technical Summary</h3>
                             <span style={styles.tickerBadge}>{data.ticker}</span>
                         </div>
-
                         <div style={styles.summaryGrid}>
                             <div style={styles.summaryItem}>
                                 <span style={styles.summaryLabel}>Overall Trend</span>
                                 <span style={styles.summaryValue}>{data.trend}</span>
                             </div>
-
                             <div style={styles.summaryItem}>
                                 <span style={styles.summaryLabel}>Current SMA Signal</span>
                                 <span style={styles.summaryValue}>{data.current_signal}</span>
                             </div>
-
                             <div style={styles.summaryItem}>
                                 <span style={styles.summaryLabel}>Last SMA Crossover</span>
                                 <span style={styles.summaryValue}>
@@ -402,41 +314,30 @@ const TechnicalAnalysis = ({ token }) => {
                                         : "No crossover detected"}
                                 </span>
                             </div>
-
                             <div style={styles.summaryItem}>
                                 <span style={styles.summaryLabel}>RSI Condition</span>
                                 <span style={styles.summaryValue}>{data.indicators.rsi_status}</span>
                             </div>
-
                             <div style={styles.summaryItem}>
                                 <span style={styles.summaryLabel}>MACD Condition</span>
                                 <span style={styles.summaryValue}>{data.indicators.macd_status}</span>
                             </div>
-
                             <div style={styles.summaryItem}>
                                 <span style={styles.summaryLabel}>MACD Crossover</span>
                                 <span style={styles.summaryValue}>{data.indicators.macd_crossover}</span>
                             </div>
                         </div>
-
                         <div style={styles.analysisCallout}>
                             {data.analysis}
                         </div>
                     </div>
-
-
-                    {/* ---------------------------------
-                        PREDEFINED TECHNICAL CONDITIONS
-                    --------------------------------- */}
                     <div style={styles.conditionsContainer}>
                         <h3 style={styles.sectionHeading}>
                             Predefined Technical Conditions
                         </h3>
-
                         <p style={styles.helperText}>
                             Automated screening across recent moving average crossovers, RSI thresholds, MACD crossovers, and volatility risk.
                         </p>
-
                         {data.technical_conditions && data.technical_conditions.length > 0 ? (
                             <div style={styles.conditionsGrid}>
                                 {data.technical_conditions.map((condition, index) => (
@@ -617,18 +518,11 @@ const TechnicalAnalysis = ({ token }) => {
                             </LineChart>
                         </ResponsiveContainer>
                     </div>
-
-
-                    {/* ---------------------------------
-                        MACD CHART
-                    --------------------------------- */}
                     <div style={styles.chartContainer}>
                         <h3 style={styles.chartTitle}>MACD Indicator (12, 26, 9)</h3>
-
                         <p style={styles.chartDescription}>
                             MACD compares short-term and long-term momentum. The histogram shows the difference between the MACD line and Signal line.
                         </p>
-
                         <ResponsiveContainer width="100%" height={350}>
                             <ComposedChart
                                 data={data.chart_data}
@@ -824,7 +718,6 @@ const styles = {
         display: "flex",
         flexDirection: "column"
     },
-
     sectionHeading: {
         fontSize: "17px",
         fontWeight: "700",
@@ -833,14 +726,12 @@ const styles = {
         marginBottom: "14px",
         letterSpacing: "-0.01em"
     },
-
     cards: {
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
         gap: "16px",
         marginBottom: "12px"
     },
-
     card: {
         padding: "18px 20px",
         borderRadius: "12px",
@@ -852,12 +743,10 @@ const styles = {
         justifyContent: "space-between",
         gap: "8px"
     },
-
     primaryCard: {
         backgroundColor: "#eff6ff",
         border: "1px solid #bfdbfe"
     },
-
     cardLabel: {
         fontSize: "12px",
         fontWeight: "600",
@@ -865,70 +754,60 @@ const styles = {
         letterSpacing: "0.04em",
         color: "#64748b"
     },
-
     cardValue: {
         fontSize: "22px",
         fontWeight: "700",
         color: "#0f172a",
         margin: 0
     },
-
     primaryCardValue: {
         fontSize: "24px",
         fontWeight: "800",
         color: "#1d4ed8",
         margin: 0
     },
-
     rsiValue: {
         color: "#7c3aed",
         fontSize: "24px",
         fontWeight: "800",
         margin: 0
     },
-
     volatilityValue: {
         color: "#7c3aed",
         fontSize: "24px",
         fontWeight: "800",
         margin: 0
     },
-
     bullish: {
         color: "#15803d",
         fontSize: "18px",
         fontWeight: "700",
         margin: 0
     },
-
     bearish: {
         color: "#dc2626",
         fontSize: "18px",
         fontWeight: "700",
         margin: 0
     },
-
     warning: {
         color: "#b45309",
         fontSize: "18px",
         fontWeight: "700",
         margin: 0
     },
-
     neutral: {
         color: "#475569",
         fontSize: "18px",
         fontWeight: "700",
         margin: 0
     },
-
     signalText: {
         fontSize: "16px",
         fontWeight: "700",
         color: "#2563eb",
         margin: 0
     },
-
     helperText: {
         color: "#64748b",
         fontSize: "13px",
@@ -936,7 +815,6 @@ const styles = {
         marginBottom: "16px",
         lineHeight: "1.5"
     },
-
     summary: {
         padding: "24px",
         borderRadius: "14px",
@@ -946,7 +824,6 @@ const styles = {
         marginTop: "20px",
         marginBottom: "12px"
     },
-
     summaryHeader: {
         display: "flex",
         alignItems: "center",
@@ -955,14 +832,12 @@ const styles = {
         marginBottom: "18px",
         borderBottom: "1px solid #f1f5f9"
     },
-
     summaryTitle: {
         fontSize: "18px",
         fontWeight: "700",
         color: "#0f172a",
         margin: 0
     },
-
     tickerBadge: {
         padding: "4px 12px",
         borderRadius: "999px",
@@ -972,14 +847,12 @@ const styles = {
         fontWeight: "700",
         letterSpacing: "0.03em"
     },
-
     summaryGrid: {
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
         gap: "16px",
         marginBottom: "18px"
     },
-
     summaryItem: {
         display: "flex",
         flexDirection: "column",
@@ -988,19 +861,16 @@ const styles = {
         borderRadius: "8px",
         backgroundColor: "#f8fafc"
     },
-
     summaryLabel: {
         fontSize: "12px",
         fontWeight: "600",
         color: "#64748b"
     },
-
     summaryValue: {
         fontSize: "14px",
         fontWeight: "700",
         color: "#0f172a"
     },
-
     analysisCallout: {
         padding: "14px 16px",
         borderRadius: "10px",
@@ -1010,18 +880,15 @@ const styles = {
         fontSize: "14px",
         lineHeight: "1.6"
     },
-
     conditionsContainer: {
         marginTop: "8px",
         marginBottom: "24px"
     },
-
     conditionsGrid: {
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))",
         gap: "16px"
     },
-
     conditionCard: {
         padding: "20px",
         borderRadius: "12px",
@@ -1032,23 +899,18 @@ const styles = {
         flexDirection: "column",
         justifyContent: "space-between"
     },
-
     conditionCardNeutral: {
         borderTop: "3px solid #cbd5e1"
     },
-
     conditionCardBullish: {
         borderTop: "3px solid #16a34a"
     },
-
     conditionCardBearish: {
         borderTop: "3px solid #dc2626"
     },
-
     conditionCardRisk: {
         borderTop: "3px solid #d97706"
     },
-
     conditionHeader: {
         display: "flex",
         justifyContent: "space-between",
@@ -1056,14 +918,12 @@ const styles = {
         flexWrap: "wrap",
         gap: "10px"
     },
-
     conditionName: {
         fontSize: "15px",
         fontWeight: "700",
         color: "#0f172a",
         margin: 0
     },
-
     conditionBadge: {
         padding: "4px 10px",
         borderRadius: "999px",
@@ -1071,27 +931,22 @@ const styles = {
         fontWeight: "700",
         letterSpacing: "0.02em"
     },
-
     bullishBadge: {
         backgroundColor: "#dcfce7",
         color: "#15803d"
     },
-
     bearishBadge: {
         backgroundColor: "#fee2e2",
         color: "#dc2626"
     },
-
     riskBadge: {
         backgroundColor: "#fef3c7",
         color: "#b45309"
     },
-
     neutralBadge: {
         backgroundColor: "#f1f5f9",
         color: "#475569"
     },
-
     conditionExplanation: {
         fontSize: "13px",
         color: "#475569",
@@ -1099,7 +954,6 @@ const styles = {
         marginTop: "12px",
         marginBottom: 0
     },
-
     chartContainer: {
         padding: "24px",
         backgroundColor: "#ffffff",
@@ -1110,14 +964,12 @@ const styles = {
         boxSizing: "border-box",
         marginBottom: "24px"
     },
-
     chartTitle: {
         fontSize: "17px",
         fontWeight: "700",
         color: "#0f172a",
         margin: "0 0 6px 0"
     },
-
     chartDescription: {
         color: "#64748b",
         fontSize: "13px",
@@ -1125,7 +977,6 @@ const styles = {
         marginBottom: "20px",
         lineHeight: "1.5"
     },
-
     tooltipStyle: {
         backgroundColor: "#ffffff",
         border: "1px solid #e2e8f0",
@@ -1134,6 +985,4 @@ const styles = {
         fontSize: "12px"
     }
 };
-
-
 export default TechnicalAnalysis;

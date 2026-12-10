@@ -14,7 +14,7 @@ import "./DashboardTheme.css";
 import Navbar from "../components/Navbar";
 import Watchlist from "../components/Watchlist";
 import TechnicalAnalysis from "../components/TechnicalAnalysis";
-
+import NewsSentiment from "../components/NewsSentiment";
 const PERIOD_OPTIONS = [
     ["1mo", "1 Month"],
     ["3mo", "3 Months"],
@@ -912,7 +912,6 @@ function Dashboard({ token, onLogout, onCompanySelected }) {
 
                                             </div>
                                         )}
-
                                         {/* Financial Statements */}
                                         {companyProfile && (
                                             <div className="financial-statements-section">
@@ -924,7 +923,6 @@ function Dashboard({ token, onLogout, onCompanySelected }) {
                                                             Explore the company's financial performance.
                                                         </p>
                                                     </div>
-
                                                     <select
                                                         value={financialPeriod}
                                                         onChange={(e) => {
@@ -938,37 +936,30 @@ function Dashboard({ token, onLogout, onCompanySelected }) {
                                                         <option value="quarterly">Quarterly</option>
                                                     </select>
                                                 </div>
-
                                                 {financialLoading && (
                                                     <p>Retrieving financial statements...</p>
                                                 )}
-
                                                 {financialError && (
                                                     <p className="error">{financialError}</p>
                                                 )}
-
                                                 {financialData && (
                                                     <>
                                                         {renderStatementTable(
                                                             "Income Statement",
                                                             financialData.financial_statements.income_statement
                                                         )}
-
                                                         {renderStatementTable(
                                                             "Balance Sheet",
                                                             financialData.financial_statements.balance_sheet
                                                         )}
-
                                                         {renderStatementTable(
                                                             "Cash Flow Statement",
                                                             financialData.financial_statements.cash_flow_statement
                                                         )}
-
                                                         <div className="company-source">
                                                             <span>
                                                                 Source: {financialData.source}
                                                             </span>
-
                                                             <span>
                                                                 Retrieved: {new Date(
                                                                     financialData.retrieved_at
@@ -977,18 +968,14 @@ function Dashboard({ token, onLogout, onCompanySelected }) {
                                                         </div>
                                                     </>
                                                 )}
-
                                             </div>
                                         )}
-
                                     </section>
                                 </div>
                             )}
-
                         </section>
                     </div>
                 )}
-
                 {/* ================= WATCHLIST VIEW ================= */}
                 {activeView === "watchlist" && (
                     <div className="view-pane" key="watchlist">
@@ -999,17 +986,20 @@ function Dashboard({ token, onLogout, onCompanySelected }) {
                         </section>
                     </div>
                 )}
-
                 {/* ================= TECHNICAL AGENT VIEW ================= */}
                 {activeView === "technical" && (
                     <div className="view-pane" key="technical">
                         <TechnicalAnalysis token={token} />
                     </div>
                 )}
-
+            {/* ================= NEWS AGENT VIEW ================= */}
+{activeView === "news" && (
+    <div className="view-pane" key="news">
+        <NewsSentiment token={token} />
+    </div>
+)}
             </main>
         </div>
     );
 }
-
 export default Dashboard;

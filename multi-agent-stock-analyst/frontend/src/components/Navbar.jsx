@@ -30,6 +30,13 @@ const TABS = [
                 <path d="M14 7h7v7" />
             </>
         )
+    },
+    { id: "news", label: "News & Sentiment", icon: (
+            <>
+                <path d="M3 17l6-6 4 4 8-8" />
+                <path d="M14 7h7v7" />
+            </>
+        )
     }
 ];
 

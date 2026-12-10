@@ -1,75 +1,52 @@
 import yfinance as yf
 import pandas as pd
 import numpy as np
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from app.auth import get_current_user
 from app.market_utils import resolve_ticker
-
-
 router = APIRouter(
     prefix="/technical",
     tags=["Technical Analysis"]
 )
-
-
 class TechnicalAnalysisAgent:
-
     # ---------------------------------------------
     # 1. FETCH HISTORICAL STOCK DATA
     # ---------------------------------------------
-
     def fetch_historical_data(self, ticker, period, market):
-
         yahoo_ticker = resolve_ticker(ticker, market)
-
         stock = yf.Ticker(yahoo_ticker)
-
         history = stock.history(
             period=period,
             interval="1d"
         )
-
         if history.empty:
             raise ValueError("Historical stock data not found.")
-
         history = history.replace(
             [np.inf, -np.inf],
             np.nan
         )
-
         history = history.dropna(subset=["Close"])
         history = history.sort_index()
-
         if len(history) < 50:
             raise ValueError(
                 "At least 50 trading days are required."
             )
-
         return yahoo_ticker, history
-
     # ---------------------------------------------
     # 2. CALCULATE SMA
     # ---------------------------------------------
-
     def calculate_sma(self, df):
-
         df["SMA_20"] = (
             df["Close"].rolling(window=20).mean()
         )
-
         df["SMA_50"] = (
             df["Close"].rolling(window=50).mean()
         )
-
         return df
-
     # ---------------------------------------------
     # 3. CALCULATE EMA
     # ---------------------------------------------
-
     def calculate_ema(self, df):
-
         df["EMA_20"] = (
             df["Close"].ewm(
                 span=20,
@@ -77,7 +54,6 @@ class TechnicalAnalysisAgent:
                 min_periods=20
             ).mean()
         )
-
         df["EMA_50"] = (
             df["Close"].ewm(
                 span=50,
@@ -85,174 +61,107 @@ class TechnicalAnalysisAgent:
                 min_periods=50
             ).mean()
         )
-
         return df
-
-    # ---------------------------------------------
     # 4. CALCULATE RSI
-    # ---------------------------------------------
-
     def calculate_rsi(self, close, period=14):
-
         delta = close.diff()
-
         gain = delta.clip(lower=0)
         loss = -delta.clip(upper=0)
-
         avg_gain = gain.ewm(
             alpha=1 / period,
             min_periods=period,
             adjust=False
         ).mean()
-
         avg_loss = loss.ewm(
             alpha=1 / period,
             min_periods=period,
             adjust=False
         ).mean()
-
         rs = avg_gain / avg_loss.replace(0, np.nan)
-
         rsi = 100 - (100 / (1 + rs))
-
         # Handle periods with no losses
         rsi = rsi.where(avg_loss != 0, 100)
-
         # Handle completely flat periods
         rsi = rsi.where(
             ~((avg_gain == 0) & (avg_loss == 0)),
             50
         )
-
         return rsi
-
-    # ---------------------------------------------
     # 5. CALCULATE MACD
-    # ---------------------------------------------
-
     def calculate_macd(self, close):
-
         ema_12 = close.ewm(
             span=12,
             adjust=False,
             min_periods=12
         ).mean()
-
         ema_26 = close.ewm(
             span=26,
             adjust=False,
             min_periods=26
         ).mean()
-
         macd = ema_12 - ema_26
-
         signal = macd.ewm(
             span=9,
             adjust=False,
             min_periods=9
         ).mean()
-
         histogram = macd - signal
-
         return macd, signal, histogram
-
-    # ---------------------------------------------
     # 6. CALCULATE ALL TECHNICAL INDICATORS
-    # ---------------------------------------------
-
     def calculate_indicators(self, df):
-
         df = self.calculate_sma(df)
         df = self.calculate_ema(df)
-
         df["RSI"] = self.calculate_rsi(
             df["Close"]
         )
-
         (
             df["MACD"],
             df["MACD_Signal"],
             df["MACD_Histogram"]
         ) = self.calculate_macd(df["Close"])
-
         return df
-
-    # ---------------------------------------------
     # 7. IDENTIFY HISTORICAL PRICE TREND
-    # ---------------------------------------------
-
     def identify_trend(self, df):
-
         latest = df.iloc[-1]
-
         if pd.isna(latest["SMA_20"]) or pd.isna(latest["SMA_50"]):
             return "Insufficient Data"
-
         if latest["SMA_20"] > latest["SMA_50"]:
             return "Uptrend"
-
         elif latest["SMA_20"] < latest["SMA_50"]:
             return "Downtrend"
-
         return "Sideways"
-
-    # ---------------------------------------------
     # 8. DETECT SMA CROSSOVER SIGNALS
-    # ---------------------------------------------
-
     def detect_crossover(self, df):
-
         df["Signal"] = "No Signal"
-
         golden_cross = (
             (df["SMA_20"] > df["SMA_50"]) &
             (df["SMA_20"].shift(1) <= df["SMA_50"].shift(1))
         )
-
         death_cross = (
             (df["SMA_20"] < df["SMA_50"]) &
             (df["SMA_20"].shift(1) >= df["SMA_50"].shift(1))
         )
-
         df.loc[golden_cross, "Signal"] = "Golden Cross"
         df.loc[death_cross, "Signal"] = "Death Cross"
-
         return df
-
-    # ---------------------------------------------
     # 9. IDENTIFY RSI STATUS
-    # ---------------------------------------------
-
     def identify_rsi_status(self, rsi):
-
         if pd.isna(rsi):
             return "Insufficient Data"
-
         if rsi >= 70:
             return "Overbought"
-
         elif rsi <= 30:
             return "Oversold"
-
         return "Neutral"
-
-    # ---------------------------------------------
     # 10. IDENTIFY MACD STATUS
-    # ---------------------------------------------
-
     def identify_macd_status(self, macd, signal):
-
         if pd.isna(macd) or pd.isna(signal):
             return "Insufficient Data"
-
         if macd > signal:
             return "Bullish"
-
         elif macd < signal:
             return "Bearish"
-
         return "Neutral"
-
     # ---------------------------------------------
     # 11. DETECT MACD CROSSOVER
     # ---------------------------------------------
@@ -822,19 +731,9 @@ class TechnicalAnalysisAgent:
                 f"MACD indicates {macd_status.lower()} momentum."
             )
         }
-
-
-# ---------------------------------------------
 # CREATE AGENT INSTANCE
-# ---------------------------------------------
-
 technical_agent = TechnicalAnalysisAgent()
-
-
-# ---------------------------------------------
 # 15. FASTAPI ENDPOINT
-# ---------------------------------------------
-
 @router.get("/analyze/{ticker}")
 def analyze_stock(
     ticker: str,
@@ -842,87 +741,56 @@ def analyze_stock(
     market: str = Query("NSE"),
     current_user=Depends(get_current_user)
 ):
-
     allowed_periods = ["3mo", "6mo", "1y", "5y"]
-
     if period not in allowed_periods:
         raise HTTPException(
             status_code=400,
             detail="Invalid analysis period."
         )
-
     try:
-
         result = technical_agent.analyze(
             ticker=ticker,
             period=period,
             market=market
         )
-
         return make_json_safe(result)
-
     except HTTPException:
         raise
-
     except ValueError as e:
-
         raise HTTPException(
             status_code=400,
             detail=str(e)
         )
-
     except Exception as e:
-
         print("Technical Analysis Error:", str(e))
-
         raise HTTPException(
             status_code=500,
             detail="Unable to perform technical analysis."
         )
-
-
-# ---------------------------------------------
 # 16. JSON SAFE RESPONSE
-# ---------------------------------------------
-
 def make_json_safe(value):
-
     if isinstance(value, dict):
-
         return {
             key: make_json_safe(val)
             for key, val in value.items()
         }
-
     if isinstance(value, (list, tuple)):
-
         return [
             make_json_safe(item)
             for item in value
         ]
-
     if isinstance(value, (pd.Timestamp,)):
-
         return value.isoformat()
-
     if isinstance(value, (np.bool_,)):
         return bool(value)
-
     if isinstance(value, (bool,)):
         return value
-
     if isinstance(value, (float, np.floating)):
-
         return float(value) if np.isfinite(value) else None
-
     if isinstance(value, (int, np.integer)):
-
         return int(value)
-
     if value is None:
         return None
-
     if pd.isna(value):
         return None
-
     return value
