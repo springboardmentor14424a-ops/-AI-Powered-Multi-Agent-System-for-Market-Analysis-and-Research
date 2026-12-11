@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+:root {
+  --bg-obsidian: #06071A;
+  --bg-navy: #0E1029;
+  --bg-navy-elevated: #121432;
+  --text-primary: #E0E1EE;
+  --accent-gold: #E6C27A;
+  --accent-gold-bright: #F5D793;
+}
+
+@layer base {
+  body {
+    font-family: "Rubik", -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--bg-obsidian);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  input,
+  select,
+  button {
+    font-family: "Rubik", sans-serif;
+  }
+}
+
+.font-display {
+  font-family: "Playfair Display", Georgia, serif;
+}
