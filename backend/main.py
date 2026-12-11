@@ -1,14 +1,14 @@
-
+﻿
 import datetime
 import logging
 import os
 import re
+import math
 from typing import Optional
 
 from dotenv import load_dotenv
 
-# Load environment variables BEFORE importing application modules
-load_dotenv()
+
 
 import yfinance as yf
 from google.auth.transport import requests as google_requests
@@ -18,6 +18,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
+
+# Load environment variables BEFORE importing application modules
+load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), ".env"))
 
 import auth
 import database
@@ -179,6 +182,93 @@ def update_task_status(
     db.commit()
 
 
+def serialize_financial_statement(statement):
+    """Convert a yfinance financial statement into JSON-safe records."""
+
+    if statement is None or statement.empty:
+        return []
+
+    records = []
+
+    for period in statement.columns:
+        metrics = {}
+
+        for metric, value in statement[period].items():
+            try:
+                numeric_value = float(value)
+
+                metrics[str(metric)] = (
+                    numeric_value
+                    if math.isfinite(numeric_value)
+                    else None
+                )
+
+            except (TypeError, ValueError, OverflowError):
+                metrics[str(metric)] = (
+                    None if value is None else str(value)
+                )
+
+        if any(value is not None for value in metrics.values()):
+            records.append({
+                "period_end": period.strftime("%Y-%m-%d"),
+                "metrics": metrics
+            })
+
+    return records
+
+
+def serialize_company_profile(info):
+    """Extract useful company profile fields from yfinance."""
+
+    profile_fields = [
+        "longName",
+        "symbol",
+        "sector",
+        "industry",
+        "country",
+        "website",
+        "currency",
+        "marketCap",
+        "enterpriseValue",
+        "trailingPE",
+        "forwardPE",
+        "priceToBook",
+        "beta",
+        "dividendYield",
+        "fullTimeEmployees",
+        "longBusinessSummary"
+    ]
+
+    profile = {}
+
+    for field in profile_fields:
+        value = info.get(field)
+
+        if value is None:
+            profile[field] = None
+
+        elif isinstance(value, (str, bool)):
+            profile[field] = value
+
+        else:
+            try:
+                numeric_value = float(value)
+
+                profile[field] = (
+                    int(numeric_value)
+                    if math.isfinite(numeric_value)
+                    and numeric_value.is_integer()
+                    else numeric_value
+                    if math.isfinite(numeric_value)
+                    else None
+                )
+
+            except (TypeError, ValueError, OverflowError):
+                profile[field] = str(value)
+
+    return profile
+
+
 # ---------------------------------------------------------
 # GENERAL / HEALTH ENDPOINTS
 # ---------------------------------------------------------
@@ -300,9 +390,11 @@ def login_user(
     )
 
     return {
-        "access_token": token,
-        "token_type": "bearer"
-    }
+    "access_token": token,
+    "token_type": "bearer",
+    "email": user.email,
+    "full_name": user.full_name
+}
 
 @app.post("/api/auth/google")
 def google_login(
@@ -987,9 +1079,468 @@ def remove_from_watchlist(
             detail="Unable to update your watchlist."
         )
 
+
+
+# ---------------------------------------------------------
+# STOCK NOTES
+# ---------------------------------------------------------
+
+@app.post(
+    "/api/notes",
+    response_model=schemas.StockNoteResponse,
+    status_code=status.HTTP_201_CREATED
+)
+def create_stock_note(
+    note_data: schemas.StockNoteCreate,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db)
+):
+    ticker = normalize_ticker(
+        note_data.ticker,
+        note_data.market
+    )
+
+    content = note_data.content.strip()
+
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Note content cannot be empty."
+        )
+
+    new_note = models.StockNote(
+        user_id=current_user.user_id,
+        ticker=ticker,
+        market=note_data.market,
+        content=content
+    )
+
+    try:
+        db.add(new_note)
+        db.commit()
+        db.refresh(new_note)
+
+        return new_note
+
+    except SQLAlchemyError:
+        db.rollback()
+        logger.exception("Failed to create stock note.")
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to save stock note."
+        )
+
+
+@app.get(
+    "/api/notes/{ticker}",
+    response_model=list[schemas.StockNoteResponse]
+)
+def get_stock_notes(
+    ticker: str,
+    market: schemas.MarketType,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db)
+):
+    normalized_ticker = normalize_ticker(ticker, market)
+
+    return (
+        db.query(models.StockNote)
+        .filter(
+            models.StockNote.user_id == current_user.user_id,
+            models.StockNote.ticker == normalized_ticker,
+            models.StockNote.market == market
+        )
+        .order_by(models.StockNote.updated_at.desc())
+        .all()
+    )
+
+
+@app.put(
+    "/api/notes/{note_id}",
+    response_model=schemas.StockNoteResponse
+)
+def update_stock_note(
+    note_id: int,
+    note_data: schemas.StockNoteUpdate,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db)
+):
+    note = (
+        db.query(models.StockNote)
+        .filter(
+            models.StockNote.note_id == note_id,
+            models.StockNote.user_id == current_user.user_id
+        )
+        .first()
+    )
+
+    if not note:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Stock note not found."
+        )
+
+    content = note_data.content.strip()
+
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Note content cannot be empty."
+        )
+
+    try:
+        note.content = content
+
+        db.commit()
+        db.refresh(note)
+
+        return note
+
+    except SQLAlchemyError:
+        db.rollback()
+        logger.exception("Failed to update stock note.")
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to update stock note."
+        )
+
+
+@app.delete("/api/notes/{note_id}")
+def delete_stock_note(
+    note_id: int,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db)
+):
+    note = (
+        db.query(models.StockNote)
+        .filter(
+            models.StockNote.note_id == note_id,
+            models.StockNote.user_id == current_user.user_id
+        )
+        .first()
+    )
+
+    if not note:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Stock note not found."
+        )
+
+    try:
+        db.delete(note)
+        db.commit()
+
+        return {
+            "message": "Stock note deleted successfully."
+        }
+
+    except SQLAlchemyError:
+        db.rollback()
+        logger.exception("Failed to delete stock note.")
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to delete stock note."
+        )
+
+
 # ---------------------------------------------------------
 # MARKET DATA / STOCK SEARCH
 # ---------------------------------------------------------
+
+@app.get("/api/market/compare")
+def compare_stocks(
+    tickers: str,
+    market: str = "NSE",
+    period: str = "1y",
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    """
+    Compare 2–3 stocks in the same market.
+
+    This endpoint does not create research tasks or history records.
+    """
+
+    market = market.strip().upper()
+    period = period.strip().lower()
+
+    if market not in ALLOWED_MARKETS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported market. Choose NSE, BSE or US."
+        )
+
+    if period not in ALLOWED_PERIODS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported historical period."
+        )
+
+    ticker_list = [
+        item.strip().upper()
+        for item in tickers.split(",")
+        if item.strip()
+    ]
+
+    if len(ticker_list) < 2 or len(ticker_list) > 3:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide between 2 and 3 stock tickers."
+        )
+
+    if len(set(ticker_list)) != len(ticker_list):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Duplicate stock tickers are not allowed."
+        )
+
+    results = []
+
+    def find_metric(records, possible_names):
+        """Find the newest available value for a financial metric."""
+
+        for record in records:
+            metrics = record.get("metrics", {})
+
+            for name in possible_names:
+                value = metrics.get(name)
+
+                if isinstance(value, (int, float)):
+                    return value
+
+        return None
+
+    for ticker in ticker_list:
+        yahoo_ticker = normalize_ticker(ticker, market)
+
+        try:
+            stock = yf.Ticker(yahoo_ticker)
+
+            history = stock.history(
+                period=period,
+                auto_adjust=False
+            )
+
+            if history is None or history.empty:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"No historical market data found for {ticker}."
+                )
+
+            history = history.dropna(subset=["Close"])
+
+            if history.empty:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"No valid closing prices found for {ticker}."
+                )
+
+            price_history = [
+                {
+                    "date": index.strftime("%Y-%m-%d"),
+                    "close": float(row["Close"])
+                }
+                for index, row in history.iterrows()
+            ]
+
+            latest_price = price_history[-1]["close"]
+
+            previous_price = (
+                price_history[-2]["close"]
+                if len(price_history) > 1
+                else None
+            )
+
+            price_change_percent = (
+                (
+                    (latest_price - previous_price)
+                    / previous_price
+                ) * 100
+                if previous_price
+                else None
+            )
+
+            try:
+                company_info = stock.info or {}
+            except Exception:
+                company_info = {}
+
+            profile = serialize_company_profile(company_info)
+
+            try:
+                income_statement = serialize_financial_statement(
+                    stock.income_stmt
+                )
+            except Exception:
+                income_statement = []
+
+            try:
+                balance_sheet = serialize_financial_statement(
+                    stock.balance_sheet
+                )
+            except Exception:
+                balance_sheet = []
+
+            try:
+                cash_flow = serialize_financial_statement(
+                    stock.cashflow
+                )
+            except Exception:
+                cash_flow = []
+
+            revenue = find_metric(
+                income_statement,
+                ["Total Revenue", "Operating Revenue"]
+            )
+
+            net_income = find_metric(
+                income_statement,
+                ["Net Income", "Net Income Common Stockholders"]
+            )
+
+            total_debt = find_metric(
+                balance_sheet,
+                ["Total Debt", "Long Term Debt And Capital Lease Obligation"]
+            )
+
+            total_equity = find_metric(
+                balance_sheet,
+                [
+                    "Stockholders Equity",
+                    "Total Stockholder Equity",
+                    "Total Equity Gross Minority Interest"
+                ]
+            )
+
+            current_assets = find_metric(
+                balance_sheet,
+                ["Current Assets", "Total Current Assets"]
+            )
+
+            current_liabilities = find_metric(
+                balance_sheet,
+                ["Current Liabilities", "Total Current Liabilities"]
+            )
+
+            operating_cash_flow = find_metric(
+                cash_flow,
+                [
+                    "Operating Cash Flow",
+                    "Cash Flow From Continuing Operating Activities"
+                ]
+            )
+
+            revenue_growth = None
+
+            if len(income_statement) >= 2:
+                latest_revenue = find_metric(
+                    income_statement[:1],
+                    ["Total Revenue", "Operating Revenue"]
+                )
+
+                previous_revenue = find_metric(
+                    income_statement[1:2],
+                    ["Total Revenue", "Operating Revenue"]
+                )
+
+                if latest_revenue is not None and previous_revenue:
+                    revenue_growth = (
+                        (
+                            latest_revenue - previous_revenue
+                        ) / abs(previous_revenue)
+                    ) * 100
+
+            profit_margin = (
+                (net_income / revenue) * 100
+                if net_income is not None and revenue
+                else None
+            )
+
+            debt_to_equity = (
+                total_debt / total_equity
+                if total_debt is not None and total_equity
+                else None
+            )
+
+            current_ratio = (
+                current_assets / current_liabilities
+                if current_assets is not None and current_liabilities
+                else None
+            )
+
+            results.append({
+                "ticker": ticker,
+                "yahoo_ticker": yahoo_ticker,
+                "company_name": (
+    profile.get("longName")
+    or ticker
+),
+"currency": profile.get("currency"),
+
+# Format expected by the frontend
+"price_summary": {
+    "latest_price": latest_price,
+    "previous_price": previous_price,
+    "percentage_change": price_change_percent,
+    "currency": profile.get("currency"),
+},
+
+"company_profile": profile,
+
+"data_source": {
+    "provider": "Yahoo Finance",
+    "retrieved_at": datetime.datetime.now(
+        datetime.timezone.utc
+    ).isoformat(),
+},
+
+# Keep the original fields too
+"price": latest_price,
+                "price_change_percent": price_change_percent,
+                "fifty_two_week_high": company_info.get(
+                    "fiftyTwoWeekHigh"
+                ),
+                "fifty_two_week_low": company_info.get(
+                    "fiftyTwoWeekLow"
+                ),
+                "market_cap": profile.get("marketCap"),
+                "trailing_pe": profile.get("trailingPE"),
+                "price_to_book": profile.get("priceToBook"),
+                "revenue": revenue,
+                "net_income": net_income,
+                "profit_margin": profit_margin,
+                "revenue_growth": revenue_growth,
+                "debt_to_equity": debt_to_equity,
+                "current_ratio": current_ratio,
+                "operating_cash_flow": operating_cash_flow,
+                "price_history": price_history,
+            })
+
+        except HTTPException:
+            raise
+
+        except Exception as exc:
+            logger.exception(
+                "Comparison data retrieval failed for %s",
+                yahoo_ticker
+            )
+
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Could not retrieve comparison data for {ticker}."
+            ) from exc
+
+    return {
+        "market": market,
+        "period": period,
+        "stocks": results,
+        "data_source": "Yahoo Finance",
+        "retrieved_at": datetime.datetime.now(
+            datetime.timezone.utc
+        ).isoformat(),
+    }
 
 @app.get("/api/market/search")
 def search_stock(
@@ -1085,8 +1636,51 @@ def search_stock(
                 detail="The market data provider returned incomplete data."
             )
 
+        # Track the original number of records.
+        original_records = len(history)
+
+        # Treat infinite values as missing.
+        history[required_columns] = history[required_columns].replace(
+            [float("inf"), float("-inf")],
+            float("nan")
+        )
+
+        # 1. Remove records with missing OHLCV values.
+        missing_records = int(
+            history[required_columns].isna().any(axis=1).sum()
+        )
+
         history = history.dropna(subset=required_columns)
 
+        # 2. Remove duplicate trading dates, keeping the latest occurrence.
+        duplicate_records = int(
+            history.index.duplicated(keep="last").sum()
+        )
+
+        history = history.loc[~history.index.duplicated(keep="last")]
+
+        # 3. Validate price relationships and trading volumes.
+        invalid_price_mask = (
+            (history["Open"] <= 0)
+            | (history["High"] <= 0)
+            | (history["Low"] <= 0)
+            | (history["Close"] <= 0)
+            | (history["Volume"] < 0)
+            | (
+                history["High"]
+                < history[["Open", "Close", "Low"]].max(axis=1)
+            )
+            | (
+                history["Low"]
+                > history[["Open", "Close", "High"]].min(axis=1)
+            )
+        )
+
+        invalid_records = int(invalid_price_mask.sum())
+
+        history = history.loc[~invalid_price_mask]
+
+        # 4. Ensure valid records remain.
         if history.empty:
             update_task_status(db, task, "FAILED")
 
@@ -1094,6 +1688,16 @@ def search_stock(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="No valid historical price records were found."
             )
+
+        # Summarize data quality.
+        data_quality = {
+            "original_records": original_records,
+            "missing_records_removed": missing_records,
+            "duplicate_records_removed": duplicate_records,
+            "invalid_records_removed": invalid_records,
+            "valid_records": len(history),
+            "validation_status": "PASSED"
+        }
 
         # Select the most recent 50 records.
 
@@ -1123,22 +1727,80 @@ def search_stock(
         }
 
 
-# Company information is supplementary.
-        # A failure here should not invalidate valid price data.
-        company_name = yahoo_ticker
+
+        # Retrieve company profile information.
+        company_info = {}
 
         try:
-            company_info = stock.info
-            company_name = (
-                company_info.get("longName")
-                or company_info.get("shortName")
-                or yahoo_ticker
-            )
+            company_info = stock.info or {}
         except Exception:
             logger.warning(
                 "Could not retrieve company information for %s.",
                 yahoo_ticker
             )
+
+        company_profile = serialize_company_profile(company_info)
+
+        company_name = (
+            company_info.get("longName")
+            or company_info.get("shortName")
+            or yahoo_ticker
+        )
+
+        # Retrieve annual and quarterly financial statements.
+        statement_attributes = {
+            "annual_income_statement": "income_stmt",
+            "annual_balance_sheet": "balance_sheet",
+            "annual_cash_flow": "cashflow",
+            "quarterly_income_statement": "quarterly_income_stmt",
+            "quarterly_balance_sheet": "quarterly_balance_sheet",
+            "quarterly_cash_flow": "quarterly_cashflow"
+        }
+
+        financial_statements = {}
+
+        for dataset_name, attribute_name in statement_attributes.items():
+            try:
+                statement = getattr(stock, attribute_name)
+                financial_statements[dataset_name] = (
+                    serialize_financial_statement(statement)
+                )
+
+            except Exception:
+                logger.warning(
+                    "Could not retrieve %s for %s.",
+                    dataset_name,
+                    yahoo_ticker
+                )
+                financial_statements[dataset_name] = []
+
+        # Record the data provider and retrieval timestamp.
+        retrieved_at = datetime.datetime.now(
+            datetime.timezone.utc
+        )
+
+        source_document = models.SourceDocument(
+            task_id=task.task_id,
+            source_type="MARKET_DATA",
+            title=f"Yahoo Finance market data for {yahoo_ticker}",
+            url=f"https://finance.yahoo.com/quote/{yahoo_ticker}/",
+            publisher="Yahoo Finance",
+            retrieved_at=retrieved_at,
+            content_summary=(
+                "Company profile, historical OHLCV prices "
+                "and available annual and quarterly financial statements."
+            ),
+            metadata_json={
+                "provider": "Yahoo Finance",
+                "ticker": yahoo_ticker,
+                "market": market,
+                "requested_period": period,
+                "retrieved_at": retrieved_at.isoformat(),
+                "datasets": list(financial_statements.keys())
+            }
+        )
+
+        db.add(source_document)
 
         update_task_status(
             db,
@@ -1147,16 +1809,22 @@ def search_stock(
             completed=True
         )
 
-
         return {
-    "task_id": task.task_id,
-    "ticker": yahoo_ticker,
-    "company_name": company_name,
-    "market": market,
-    "period": period,
-    "summary": summary,
-    "chart_data": chart_data,
-    "historical_data": formatted_history
+            "task_id": task.task_id,
+            "ticker": yahoo_ticker,
+            "company_name": company_name,
+            "market": market,
+            "period": period,
+            "summary": summary,
+            "data_quality": data_quality,
+            "chart_data": chart_data,
+            "historical_data": formatted_history,
+            "company_profile": company_profile,
+            "financial_statements": financial_statements,
+            "data_source": {
+                "provider": "Yahoo Finance",
+                "retrieved_at": retrieved_at.isoformat()
+            }
         }
 
 
@@ -1184,3 +1852,251 @@ def search_stock(
                 "data provider. Please try again later."
             )
         )
+
+@app.get("/api/market/compare")
+def compare_stocks(
+    tickers: str,
+    market: str = "NSE",
+    period: str = "1y",
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    """
+    Retrieve comparable market and financial data for 2–3 stocks.
+    Does not create research history records.
+    """
+
+    market = market.strip().upper()
+    period = period.strip().lower()
+
+    if period not in ALLOWED_PERIODS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported historical period."
+        )
+
+    requested_tickers = [
+        item.strip()
+        for item in tickers.split(",")
+        if item.strip()
+    ]
+
+    if len(requested_tickers) not in (2, 3):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide exactly 2 or 3 stock tickers."
+        )
+
+    normalized_tickers = [
+        normalize_ticker(ticker, market)
+        for ticker in requested_tickers
+    ]
+
+    if len(set(normalized_tickers)) != len(normalized_tickers):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please select different stocks for comparison."
+        )
+
+    statement_attributes = {
+        "annual_income_statement": "income_stmt",
+        "annual_balance_sheet": "balance_sheet",
+        "annual_cash_flow": "cashflow",
+        "quarterly_income_statement": "quarterly_income_stmt",
+        "quarterly_balance_sheet": "quarterly_balance_sheet",
+        "quarterly_cash_flow": "quarterly_cashflow"
+    }
+
+    comparison_results = []
+
+    for yahoo_ticker in normalized_tickers:
+        try:
+            stock = yf.Ticker(yahoo_ticker)
+
+            history = stock.history(
+                period=period,
+                auto_adjust=False
+            )
+
+            if history.empty or "Close" not in history.columns:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"No historical price data found for {yahoo_ticker}."
+                )
+
+            history = history.replace(
+                [float("inf"), float("-inf")],
+                float("nan")
+            )
+
+            history = history.dropna(subset=["Close"])
+
+            if history.empty:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"No valid closing prices found for {yahoo_ticker}."
+                )
+
+            price_history = []
+
+            for date, row in history.iterrows():
+                close = float(row["Close"])
+
+                if math.isfinite(close):
+                    price_history.append({
+                        "date": date.strftime("%Y-%m-%d"),
+                        "close": round(close, 2)
+                    })
+
+            if not price_history:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"No valid price records found for {yahoo_ticker}."
+                )
+
+            latest_price = price_history[-1]["close"]
+
+            previous_price = (
+                price_history[-2]["close"]
+                if len(price_history) > 1
+                else None
+            )
+
+            percentage_change = None
+
+            if previous_price not in (None, 0):
+                percentage_change = round(
+                    (
+                        (latest_price - previous_price)
+                        / previous_price
+                    ) * 100,
+                    2
+                )
+
+            try:
+                company_info = stock.info or {}
+            except Exception:
+                logger.warning(
+                    "Could not retrieve company profile for %s.",
+                    yahoo_ticker
+                )
+                company_info = {}
+
+            company_profile = serialize_company_profile(company_info)
+
+            company_name = (
+                company_info.get("longName")
+                or company_info.get("shortName")
+                or yahoo_ticker
+            )
+
+            financial_statements = {}
+
+            for dataset_name, attribute_name in statement_attributes.items():
+                try:
+                    statement = getattr(stock, attribute_name)
+
+                    financial_statements[dataset_name] = (
+                        serialize_financial_statement(statement)
+                    )
+
+                except Exception:
+                    logger.warning(
+                        "Could not retrieve %s for %s.",
+                        dataset_name,
+                        yahoo_ticker
+                    )
+                    financial_statements[dataset_name] = []
+
+            comparison_results.append({
+                "ticker": yahoo_ticker,
+                "company_name": company_name,
+                "market": market,
+                "price_summary": {
+                    "latest_price": latest_price,
+                    "previous_price": previous_price,
+                    "percentage_change": percentage_change,
+                    "currency": company_profile.get("currency")
+                },
+                "price_history": price_history,
+                "company_profile": company_profile,
+                "financial_statements": financial_statements,
+                "data_source": {
+                    "provider": "Yahoo Finance",
+                    "retrieved_at": datetime.datetime.now(
+                        datetime.timezone.utc
+                    ).isoformat()
+                }
+            })
+
+        except HTTPException:
+            raise
+
+        except Exception:
+            logger.exception(
+                "Comparison data retrieval failed for %s.",
+                yahoo_ticker
+            )
+
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Unable to retrieve comparison data for {yahoo_ticker}."
+            )
+
+    return {
+        "market": market,
+        "period": period,
+        "stocks": comparison_results,
+        "stock_count": len(comparison_results),
+        "data_source": "Yahoo Finance"
+    }
+
+from ml.fundamental_analysis.analysis import run_fundamental_analysis
+
+@app.get("/api/fundamental/{ticker}")
+def get_fundamental_analysis(ticker: str):
+    try:
+        return run_fundamental_analysis(ticker)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+from ml.technical_analysis.analysis import run_technical_analysis
+
+@app.get("/api/technical/{ticker}")
+def get_technical_analysis(ticker: str):
+    try:
+        return run_technical_analysis(ticker)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+from ml.sentiment_analysis.analysis import run_sentiment_analysis
+
+@app.get("/api/sentiment/{ticker}")
+def get_sentiment_analysis(ticker: str):
+    try:
+        return run_sentiment_analysis(ticker)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+from ml.risk_analysis.analysis import run_risk_analysis
+
+@app.get("/api/risk/{ticker}")
+def get_risk_analysis(ticker: str):
+    try:
+        return run_risk_analysis(ticker)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+from pydantic import BaseModel
+from typing import List
+from ml.technical_analysis.analysis import run_watchlist_technical_overlay
+
+class WatchlistOverlayRequest(BaseModel):
+    watchlist_name: str = "Watchlist"
+    tickers: List[str]
+
+@app.post("/api/technical/watchlist-overlay")
+def post_watchlist_technical_overlay(payload: WatchlistOverlayRequest):
+    try:
+        return run_watchlist_technical_overlay(payload.tickers, payload.watchlist_name)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))

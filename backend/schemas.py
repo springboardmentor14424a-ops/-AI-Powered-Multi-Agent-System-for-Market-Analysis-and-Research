@@ -84,16 +84,12 @@ class GoogleAuthRequest(BaseModel):
 
 
 
-# ---------------------------------------------------------
-# 3. AUTHENTICATION RESPONSE
-# ---------------------------------------------------------
-
 class TokenResponse(BaseModel):
 
     access_token: str
-
     token_type: str = "bearer"
-
+    email: str
+    full_name: str
 
 # ---------------------------------------------------------
 # 4. USER PREFERENCES
@@ -318,3 +314,52 @@ class ResearchReportResponse(BaseModel):
 class MessageResponse(BaseModel):
 
     message: str
+
+# ---------------------------------------------------------
+# 13. STOCK NOTES
+# ---------------------------------------------------------
+
+class StockNoteCreate(BaseModel):
+
+    ticker: str = Field(
+        ...,
+        min_length=1,
+        max_length=30,
+        pattern=r"^[A-Za-z0-9^.=_-]+$"
+    )
+
+    market: MarketType
+
+    content: str = Field(
+        ...,
+        min_length=1,
+        max_length=10000
+    )
+
+
+class StockNoteUpdate(BaseModel):
+
+    content: str = Field(
+        ...,
+        min_length=1,
+        max_length=10000
+    )
+
+
+class StockNoteResponse(BaseModel):
+
+    note_id: int
+
+    user_id: int
+
+    ticker: str
+
+    market: MarketType
+
+    content: str
+
+    created_at: datetime
+
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

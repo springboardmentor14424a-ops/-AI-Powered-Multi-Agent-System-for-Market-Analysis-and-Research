@@ -92,6 +92,14 @@ class User(Base):
         cascade="all, delete-orphan"
     )
 
+    notes = relationship(
+    "StockNote",
+    back_populates="user",
+    cascade="all, delete-orphan"
+)
+
+ 
+
 
 # ---------------------------------------------------------
 # 2. USER PREFERENCES
@@ -489,5 +497,65 @@ class SavedStock(Base):
             "watchlist_id",
             "ticker",
             name="uq_watchlist_saved_ticker"
+        ),
+    )
+
+# ---------------------------------------------------------
+# 9. STOCK NOTES
+# ---------------------------------------------------------
+
+class StockNote(Base):
+    __tablename__ = "stock_notes"
+
+    note_id = Column(
+        Integer,
+        primary_key=True
+    )
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False
+    )
+
+    ticker = Column(
+        String(30),
+        nullable=False,
+        index=True
+    )
+
+    market = Column(
+        String(20),
+        nullable=False
+    )
+
+    content = Column(
+        Text,
+        nullable=False
+    )
+
+    created_at = Column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False
+    )
+
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=utc_now,
+        onupdate=utc_now,
+        nullable=False
+    )
+
+    user = relationship(
+        "User",
+        back_populates="notes"
+    )
+
+    __table_args__ = (
+        Index(
+            "ix_stock_notes_user_ticker",
+            "user_id",
+            "ticker"
         ),
     )

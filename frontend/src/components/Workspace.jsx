@@ -1,14 +1,22 @@
 
 import React, { useEffect, useState } from 'react';
 import StockChart from './StockChart';
+import ComparisonChart from './ComparisonChart';
+import FinancialCharts from './FinancialCharts';
 import { GoogleLogin } from '@react-oauth/google';
 import {
-  Search, Plus, Trash2, History, Settings, TrendingUp,
+  Search, Plus, Trash2, History, Settings, TrendingUp, ShieldAlert,
   LogOut, Loader2, Sparkles, BarChart3, Globe, Clock,
   Shield, User, Mail, Lock, Activity, ArrowUpRight,
   RefreshCw, Eye, EyeOff, X, Database, Wallet,
   ChevronRight
 } from 'lucide-react';
+import FundamentalAnalysis from './FundamentalAnalysis';
+import TechnicalAnalysis from './TechnicalAnalysis';
+import SentimentAnalysis from './SentimentAnalysis';
+import RiskAnalysis from './RiskAnalysis';
+
+
 
 // ======================================================
 // CONFIGURATION
@@ -47,10 +55,13 @@ async function apiRequest(path, options = {}, token = '') {
   }
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || `Request failed (${response.status})`
-    );
-  }
+  const error = new Error(
+    data.detail || `Request failed (${response.status})`
+  );
+
+  error.status = response.status;
+  throw error;
+}
 
   return data;
 }
@@ -77,10 +88,13 @@ function formatDate(value) {
 
   if (Number.isNaN(date.getTime())) return String(value);
 
-  return date.toLocaleDateString('en-IN', {
+  return date.toLocaleString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
   });
 }
 
@@ -193,7 +207,9 @@ export default function Workspace() {
   const [isRegistering, setIsRegistering] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const [fullName, setFullName] = useState('');
+  const [fullName, setFullName] = useState(
+  () => localStorage.getItem('fullName') || ''
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -202,6 +218,7 @@ export default function Workspace() {
   // APPLICATION
 
   const [activeTab, setActiveTab] = useState('search');
+  const [activeResearchTab, setActiveResearchTab] = useState('overview');
   const [loading, setLoading] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
 
@@ -212,6 +229,55 @@ export default function Workspace() {
 
   const [tickerInput, setTickerInput] = useState('');
   const [searchResult, setSearchResult] = useState(null);
+  const [fundamentalResult, setFundamentalResult] = useState(null);
+  const [fundamentalLoading, setFundamentalLoading] = useState(false);
+  const [fundamentalError, setFundamentalError] = useState(''); 
+  const [technicalResult, setTechnicalResult] = useState(null);
+  const [technicalLoading, setTechnicalLoading] = useState(false);
+  const [technicalError, setTechnicalError] = useState('');
+  const [selectedWatchlistOverlayId, setSelectedWatchlistOverlayId] = useState(null);
+  const [watchlistOverlayData, setWatchlistOverlayData] = useState(null);
+  const [watchlistOverlayLoading, setWatchlistOverlayLoading] = useState(false);
+  const [watchlistOverlayError, setWatchlistOverlayError] = useState('');
+
+  const [sentimentResult, setSentimentResult] = useState(null);
+  const [sentimentLoading, setSentimentLoading] = useState(false);
+  const [sentimentError, setSentimentError] = useState('');
+  const [riskResult, setRiskResult] = useState(null);
+  const [riskLoading, setRiskLoading] = useState(false);
+  const [riskError, setRiskError] = useState('');
+
+
+  const [selectedStatement, setSelectedStatement] = useState('annual_income_statement');
+
+
+    // STOCK COMPARISON
+
+  const [compareTickers, setCompareTickers] = useState([
+    '',
+    '',
+    '',
+  ]);
+
+  const [compareMarket, setCompareMarket] = useState(
+  DEFAULT_PREFERENCES.preferred_market
+);
+
+const [comparePeriod, setComparePeriod] = useState(
+  DEFAULT_PREFERENCES.default_period
+);
+  const [comparisonResult, setComparisonResult] = useState(null);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [comparisonError, setComparisonError] = useState('');
+
+  // STOCK NOTES
+
+  const [notes, setNotes] = useState([]);
+  const [notesLoading, setNotesLoading] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [notesError, setNotesError] = useState('');
+  const [editingNoteId, setEditingNoteId] = useState(null);
+  const [editDraft, setEditDraft] = useState('');
   // HISTORICAL DATA PAGINATION
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -227,9 +293,11 @@ const [selectedWatchlistId, setSelectedWatchlistId] = useState(null);
 const [newWatchlistName, setNewWatchlistName] = useState('');
 
 const [history, setHistory] = useState([]);
-  const [preferences, setPreferences] = useState(
+const [preferences, setPreferences] = useState(
     DEFAULT_PREFERENCES
   );
+
+
 
   // ====================================================
   // AUTHENTICATION
@@ -312,6 +380,9 @@ const [history, setHistory] = useState([]);
       });
 
       setToken(data.access_token);
+      setEmail(data.email);
+      setFullName(data.full_name);
+      localStorage.setItem('fullName', data.full_name);
       setPassword('');
 
     } catch (err) {
@@ -341,6 +412,7 @@ const [history, setHistory] = useState([]);
     setToken(data.access_token);
     setEmail(data.email);
     setFullName(data.full_name);
+    localStorage.setItem('fullName', data.full_name);
     setPassword('');
   } catch (err) {
     setError(err.message || 'Google sign-in failed.');
@@ -358,7 +430,10 @@ const [history, setHistory] = useState([]);
     setSearchResult(null);
 
     setEmail('');
+    setFullName('');
     setPassword('');
+
+    localStorage.removeItem('fullName');  
 
     setMessage('');
     setError('');
@@ -424,9 +499,16 @@ const [history, setHistory] = useState([]);
       });
 
     } catch (err) {
-      console.error('Workspace loading error:', err);
-      setError(`Could not load workspace data: ${err.message}`);
-    }
+  console.error('Workspace loading error:', err);
+
+  if (err.status === 401) {
+    handleLogout();
+    setError('Your session has expired. Please sign in again.');
+    return;
+  }
+
+  setError(`Could not load workspace data: ${err.message}`);
+}
   }
 
   loadWorkspace();
@@ -569,9 +651,135 @@ async function createWatchlist() {
     }
   }
 
+
+
+
   // ====================================================
   // STOCK SEARCH
   // ====================================================
+
+async function fetchStockNotes(ticker, market) {
+  if (!ticker || !market) return;
+
+  setNotesLoading(true);
+  setNotesError('');
+
+  try {
+    const params = new URLSearchParams({ market });
+
+    const data = await apiRequest(
+      `/notes/${encodeURIComponent(ticker)}?${params.toString()}`,
+      {},
+      token
+    );
+
+    setNotes(data);
+  } catch (err) {
+    setNotes([]);
+    setNotesError(err.message || 'Unable to load stock notes.');
+  } finally {
+    setNotesLoading(false);
+  }
+}
+
+
+async function handleCreateNote() {
+  const ticker = searchResult?.ticker;
+  const market = searchResult?.market || preferences.preferred_market;
+
+  if (!ticker || !market || !noteDraft.trim()) return;
+
+  setNotesLoading(true);
+  setNotesError('');
+
+  try {
+    const newNote = await apiRequest(
+      '/notes',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ticker,
+          market,
+          content: noteDraft,
+        }),
+      },
+      token
+    );
+
+    setNotes(previousNotes => [newNote, ...previousNotes]);
+    setNoteDraft('');
+  } catch (err) {
+    setNotesError(err.message || 'Unable to save your note.');
+  } finally {
+    setNotesLoading(false);
+  }
+}
+
+
+async function handleUpdateNote(noteId) {
+  if (!editDraft.trim()) return;
+
+  setNotesLoading(true);
+  setNotesError('');
+
+  try {
+    const updatedNote = await apiRequest(
+      `/notes/${noteId}`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          content: editDraft,
+        }),
+      },
+      token
+    );
+
+    setNotes(previousNotes =>
+      previousNotes.map(note =>
+        note.note_id === noteId ? updatedNote : note
+      )
+    );
+
+    setEditingNoteId(null);
+    setEditDraft('');
+  } catch (err) {
+    setNotesError(err.message || 'Unable to update your note.');
+  } finally {
+    setNotesLoading(false);
+  }
+}
+
+
+async function handleDeleteNote(noteId) {
+  setNotesLoading(true);
+  setNotesError('');
+
+  try {
+    await apiRequest(
+      `/notes/${noteId}`,
+      {
+        method: 'DELETE',
+      },
+      token
+    );
+
+    setNotes(previousNotes =>
+      previousNotes.filter(note => note.note_id !== noteId)
+    );
+  } catch (err) {
+    setNotesError(err.message || 'Unable to delete your note.');
+  } finally {
+    setNotesLoading(false);
+  }
+}
+
+
 
   async function handleStockSearch(symbol) {
     const ticker = symbol.trim().toUpperCase();
@@ -585,6 +793,11 @@ async function createWatchlist() {
     setError('');
     setMessage('');
     setSearchResult(null);
+    setFundamentalResult(null);
+    setFundamentalError('');
+    setNotes([]);
+    setNotesError('');
+    setActiveResearchTab('overview');
     setCurrentPage(1);
     try {
       const params = new URLSearchParams({
@@ -600,6 +813,10 @@ async function createWatchlist() {
       );
 
       setSearchResult(data);
+      await fetchStockNotes(
+      data.ticker || ticker,
+      data.market || preferences.preferred_market
+      );
 
       await fetchHistory();
 
@@ -609,6 +826,152 @@ async function createWatchlist() {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  }
+  async function handleFundamentalSearch() {
+  if (!searchResult?.ticker) return;
+
+  setFundamentalLoading(true);
+  setFundamentalError('');
+  setFundamentalResult(null);
+
+  try {
+    const data = await apiRequest(
+      `/fundamental/${encodeURIComponent(searchResult.ticker)}`,
+      {},
+      token
+    );
+
+    setFundamentalResult(data);
+  } catch (err) {
+    setFundamentalError(
+      err.message || 'Unable to retrieve fundamental analysis.'
+    );
+  } finally {
+    setFundamentalLoading(false);
+  }
+}
+
+async function handleTechnicalSearch() {
+  if (!searchResult?.ticker) return;
+  setTechnicalLoading(true);
+  setTechnicalError('');
+  setTechnicalResult(null);
+  try {
+    const data = await apiRequest(`/technical/${encodeURIComponent(searchResult.ticker)}`, {}, token);
+    setTechnicalResult(data);
+  } catch (err) {
+    setTechnicalError(err.message || 'Unable to retrieve technical analysis.');
+  } finally {
+    setTechnicalLoading(false);
+  }
+}
+async function handleSelectWatchlistOverlay(wlObj) {
+  if (!wlObj?.watchlist_id) return;
+  setSelectedWatchlistOverlayId(wlObj.watchlist_id);
+  setWatchlistOverlayLoading(true);
+  setWatchlistOverlayError('');
+  setWatchlistOverlayData(null);
+  try {
+    const stocksData = await apiRequest(`/watchlists/${wlObj.watchlist_id}/stocks`, {}, token);
+    const items = Array.isArray(stocksData) ? stocksData : stocksData.items || [];
+    const tickers = items.map(s => s.ticker).filter(Boolean);
+    if (tickers.length === 0) {
+      setWatchlistOverlayError(`"${wlObj.name}" has no stocks saved yet.`);
+      return;
+    }
+    const overlay = await apiRequest('/technical/watchlist-overlay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ watchlist_name: wlObj.name, tickers }),
+    }, token);
+    setWatchlistOverlayData(overlay);
+  } catch (err) {
+    setWatchlistOverlayError(err.message || 'Unable to generate watchlist overlay chart.');
+  } finally {
+    setWatchlistOverlayLoading(false);
+  }
+}
+
+async function handleSentimentSearch() {
+  if (!searchResult?.ticker) return;
+  setSentimentLoading(true);
+  setSentimentError('');
+  setSentimentResult(null);
+  try {
+    const data = await apiRequest(`/sentiment/${encodeURIComponent(searchResult.ticker)}`, {}, token);
+    setSentimentResult(data);
+  } catch (err) {
+    setSentimentError(err.message || 'Unable to retrieve news and sentiment analysis.');
+  } finally {
+    setSentimentLoading(false);
+  }
+}
+async function handleRiskSearch() {
+  if (!searchResult?.ticker) return;
+  setRiskLoading(true);
+  setRiskError('');
+  setRiskResult(null);
+  try {
+    const data = await apiRequest(`/risk/${encodeURIComponent(searchResult.ticker)}`, {}, token);
+    setRiskResult(data);
+  } catch (err) {
+    setRiskError(err.message || 'Unable to retrieve risk analysis.');
+  } finally {
+    setRiskLoading(false);
+  }
+}
+
+
+
+    // ====================================================
+  // STOCK COMPARISON
+  // ====================================================
+
+  async function handleCompareStocks() {
+    const selectedTickers = compareTickers
+      .map(ticker => ticker.trim().toUpperCase())
+      .filter(Boolean);
+
+    if (selectedTickers.length < 2) {
+      setComparisonError('Please enter at least two stock tickers.');
+      return;
+    }
+
+    if (selectedTickers.length > 3) {
+      setComparisonError('You can compare a maximum of three stocks.');
+      return;
+    }
+
+    if (new Set(selectedTickers).size !== selectedTickers.length) {
+      setComparisonError('Please enter different stock tickers.');
+      return;
+    }
+
+    setComparisonLoading(true);
+    setComparisonError('');
+    setComparisonResult(null);
+
+    try {
+      const params = new URLSearchParams({
+        tickers: selectedTickers.join(','),
+        market: compareMarket,
+        period: comparePeriod,
+      });
+
+      const data = await apiRequest(
+        `/market/compare?${params.toString()}`,
+        {},
+        token
+      );
+
+      setComparisonResult(data);
+    } catch (err) {
+      setComparisonError(
+        err.message || 'Unable to compare these stocks.'
+      );
+    } finally {
+      setComparisonLoading(false);
     }
   }
 
@@ -708,6 +1071,7 @@ async function createWatchlist() {
 
               </div>
             </div>
+            {/*HAS BEEN UPDATED */}
 
             {/* DECORATIVE MARKET CARD */}
 
@@ -1000,6 +1364,22 @@ async function createWatchlist() {
       icon: Search,
     },
     {
+  id: 'fundamental',
+  label: 'Fundamental Analysis',
+  icon: Activity,
+},
+{ id: 'technical', label: 'Technical Analysis', icon: TrendingUp },
+
+        {
+      id: 'compare',
+      label: 'Compare',
+      icon: BarChart3,
+    },
+    { id: 'sentiment', label: 'News & Sentiment', icon: Sparkles },
+    { id: 'risk', label: 'Risk Analysis', icon: ShieldAlert },
+
+
+    {
       id: 'history',
       label: 'Research History',
       icon: History,
@@ -1010,11 +1390,17 @@ async function createWatchlist() {
       icon: Settings,
     },
   ];
+  const historicalData = searchResult?.chart_data || searchResult?.historical_data || [];
+  const financialStatements = searchResult?.financial_statements || {};
 
-  const historicalData = searchResult?.historical_data || [];
+  const selectedStatementData = financialStatements[selectedStatement] || [];
+
+  const statementMetrics = selectedStatementData.length > 0
+  ? Object.keys(selectedStatementData[0].metrics || {})
+  : [];
   const sortedHistoricalData = [...historicalData].reverse();
 
-const totalPages = Math.ceil(
+  const totalPages = Math.ceil(
   sortedHistoricalData.length / recordsPerPage
 );
 
@@ -1075,10 +1461,21 @@ const currentRecords = sortedHistoricalData.slice(
                 <button
                   key={tab.id}
                   onClick={() => {
-                    setActiveTab(tab.id);
-                    setError('');
-                    setMessage('');
-                  }}
+  setActiveTab(tab.id);
+  setError('');
+  setMessage('');
+
+  if (tab.id === 'fundamental') {
+    handleFundamentalSearch();
+  }
+  if (tab.id === 'technical') { handleTechnicalSearch(); }
+  if (tab.id === 'sentiment') { handleSentimentSearch(); }
+  if (tab.id === 'risk') { handleRiskSearch(); }
+
+  
+
+
+}}
                   style={{
                     ...navButton,
                     background: active ? '#EAF2FF' : 'transparent',
@@ -1099,30 +1496,15 @@ const currentRecords = sortedHistoricalData.slice(
             })}
           </nav>
 
-          <div style={systemCard}>
-            <div style={systemHeading}>
-              <Activity size={14} />
-              SYSTEM STATUS
-            </div>
-
-            <p style={systemText}>
-              Backend connected
-            </p>
-
-            <p style={systemSubtext}>
-              PostgreSQL workspace
-            </p>
-          </div>
-        </div>
-
-        <div>
+          
+        
           <div style={signedInCard}>
             <div style={signedInLabel}>
               SIGNED IN AS
             </div>
 
             <div style={signedInEmail}>
-              {email || 'Workspace user'}
+              {fullName || email || 'Workspace user'}
             </div>
           </div>
 
@@ -1155,13 +1537,29 @@ const currentRecords = sortedHistoricalData.slice(
               MARKET INTELLIGENCE PLATFORM
             </p>
 
-            <h1 style={headerTitle}>
+                                    <h1 style={headerTitle}>
               {activeTab === 'search'
                 ? 'Market Analysis'
-                : activeTab === 'history'
-                  ? 'Research History'
-                  : 'Workspace Settings'}
+                : activeTab === 'fundamental'
+                  ? 'Fundamental Analysis'
+                  : activeTab === 'technical'
+                    ? 'Technical Analysis'
+                    : activeTab === 'sentiment'
+  ? 'News & Sentiment Analysis'
+                    : activeTab === 'risk'
+  ? 'Risk & Reliability Analysis'
+
+
+                    : activeTab === 'compare'
+                      ? 'Stock Comparison Studio'
+                      : activeTab === 'history'
+                        ? 'Research History'
+                        : 'Workspace Settings'
+                        
+                        
+                        }
             </h1>
+
 
             <p style={headerDescription}>
               Research, monitor and analyze financial markets.
@@ -1476,6 +1874,235 @@ const currentRecords = sortedHistoricalData.slice(
                 </div>
 
 
+{/* RESEARCH SECTION TABS */}
+
+<div style={{
+  display: 'flex',
+  gap: '8px',
+  borderBottom: `1px solid ${colors.border}`,
+  marginBottom: '24px',
+  overflowX: 'auto',
+}}>
+  {[
+    { id: 'overview', label: 'Overview' },
+    { id: 'market', label: 'Market Data' },
+    { id: 'financials', label: 'Financials' },
+    { id: 'notes', label: 'Notes' },
+  ].map(tab => {
+    const active = activeResearchTab === tab.id;
+
+    return (
+      <button
+        key={tab.id}
+        onClick={() => setActiveResearchTab(tab.id)}
+        style={{
+          padding: '13px 20px',
+          border: 'none',
+          borderBottom: active
+            ? `3px solid ${colors.primary}`
+            : '3px solid transparent',
+          background: 'transparent',
+          color: active ? colors.primary : colors.muted,
+          fontSize: '13px',
+          fontWeight: active ? 800 : 600,
+          cursor: 'pointer',
+          whiteSpace: 'nowrap',
+          marginBottom: '-1px',
+          transition: '0.2s',
+        }}
+      >
+        {tab.label}
+      </button>
+    );
+  })}
+</div>
+
+{activeResearchTab === 'overview' && (
+  <>
+
+{/* COMPANY OVERVIEW */}
+
+{searchResult?.company_profile && (
+  <div style={{
+    background: colors.white,
+    border: `1px solid ${colors.border}`,
+    borderRadius: '14px',
+    padding: '22px',
+    marginBottom: '28px',
+  }}>
+
+    <div style={sectionHeading}>
+      <Activity size={18} color={colors.primary} />
+
+      <h2 style={sectionTitle}>
+        Company Overview
+      </h2>
+    </div>
+
+    <h3 style={{
+      fontSize: '20px',
+      fontWeight: 800,
+      color: colors.text,
+      margin: '16px 0 5px',
+    }}>
+      {searchResult.company_profile.longName ||
+        searchResult.company_name}
+    </h3>
+
+    <p style={{
+      color: colors.muted,
+      fontSize: '13px',
+      marginBottom: '20px',
+    }}>
+      {searchResult.company_profile.symbol} ·
+      {searchResult.company_profile.sector || 'Sector unavailable'} ·
+      {searchResult.company_profile.industry || 'Industry unavailable'}
+    </p>
+
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+      gap: '14px',
+    }}>
+
+      {[
+        [
+          'MARKET CAP',
+          searchResult.company_profile.marketCap
+            ? `${searchResult.company_profile.currency || ''} ${Intl.NumberFormat('en-IN', {
+                notation: 'compact',
+                maximumFractionDigits: 2,
+              }).format(searchResult.company_profile.marketCap)}`
+            : '—',
+        ],
+        [
+          'ENTERPRISE VALUE',
+          searchResult.company_profile.enterpriseValue
+            ? `${searchResult.company_profile.currency || ''} ${Intl.NumberFormat('en-IN', {
+                notation: 'compact',
+                maximumFractionDigits: 2,
+              }).format(searchResult.company_profile.enterpriseValue)}`
+            : '—',
+        ],
+        [
+          'TRAILING P/E',
+          searchResult.company_profile.trailingPE != null
+            ? Number(searchResult.company_profile.trailingPE).toFixed(2)
+            : '—',
+        ],
+        [
+          'FORWARD P/E',
+          searchResult.company_profile.forwardPE != null
+            ? Number(searchResult.company_profile.forwardPE).toFixed(2)
+            : '—',
+        ],
+        [
+          'PRICE TO BOOK',
+          searchResult.company_profile.priceToBook != null
+            ? Number(searchResult.company_profile.priceToBook).toFixed(2)
+            : '—',
+        ],
+        [
+          'BETA',
+          searchResult.company_profile.beta != null
+            ? Number(searchResult.company_profile.beta).toFixed(2)
+            : '—',
+        ],
+      ].map(([label, value]) => (
+        <div key={label} style={{
+          background: colors.background,
+          border: `1px solid ${colors.border}`,
+          borderRadius: '10px',
+          padding: '14px',
+        }}>
+          <p style={{
+            fontSize: '10px',
+            fontWeight: 700,
+            color: colors.muted,
+            marginBottom: '8px',
+            letterSpacing: '0.5px',
+          }}>
+            {label}
+          </p>
+
+          <p style={{
+            fontSize: '17px',
+            fontWeight: 800,
+            color: colors.text,
+          }}>
+            {value}
+          </p>
+        </div>
+      ))}
+
+    </div>
+
+    {searchResult.company_profile.longBusinessSummary && (
+      <div style={{ marginTop: '20px' }}>
+        <h4 style={{
+          fontSize: '13px',
+          fontWeight: 700,
+          marginBottom: '8px',
+          color: colors.text,
+        }}>
+          About the Company
+        </h4>
+
+        <p style={{
+          fontSize: '13px',
+          lineHeight: 1.7,
+          color: colors.muted,
+        }}>
+          {searchResult.company_profile.longBusinessSummary}
+        </p>
+      </div>
+    )}
+
+  </div>
+)}
+  </>
+)}
+
+{activeResearchTab === 'market' && (
+  <>
+
+
+{/* DATA SOURCE ATTRIBUTION */}
+
+{searchResult?.data_source && (
+  <div style={{
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '12px 16px',
+    marginBottom: '20px',
+    background: colors.background,
+    border: `1px solid ${colors.border}`,
+    borderRadius: '9px',
+    fontSize: '12px',
+    color: colors.muted,
+  }}>
+    <Database size={14} color={colors.primary} />
+
+    <span>
+      Source: <strong style={{ color: colors.text }}>
+        {searchResult.data_source.provider}
+      </strong>
+    </span>
+
+    <span>·</span>
+
+    <span>
+      Retrieved: <strong style={{ color: colors.text }}>
+        {new Date(searchResult.data_source.retrieved_at).toLocaleString('en-IN')}
+      </strong>
+    </span>
+  </div>
+)}
+
+
+
 {/* STOCK PRICE AND VOLUME CHART */}
 
 {historicalData.length > 0 && (
@@ -1497,8 +2124,370 @@ const currentRecords = sortedHistoricalData.slice(
 
   </div>
 )}
+  </>
+)}
+  
+
+{activeResearchTab === 'financials' && (
+  <>
+
+{/* FINANCIAL STATEMENTS */}
+
+{searchResult?.financial_statements && (
+  <div style={{
+    background: colors.white,
+    border: `1px solid ${colors.border}`,
+    borderRadius: '14px',
+    padding: '22px',
+    marginBottom: '28px',
+  }}>
+
+    <div style={sectionHeading}>
+      <Database size={18} color={colors.primary} />
+      <h2 style={sectionTitle}>Financial Statements</h2>
+    </div>
+
+    <p style={sectionDescription}>
+      Explore the company's reported annual and quarterly financial data.
+    </p>
+
+    <select
+      value={selectedStatement}
+      onChange={(event) => setSelectedStatement(event.target.value)}
+      style={{
+        padding: '11px 14px',
+        border: `1px solid ${colors.border}`,
+        borderRadius: '8px',
+        background: colors.white,
+        color: colors.text,
+        fontSize: '13px',
+        fontWeight: 600,
+        width: '100%',
+        maxWidth: '320px',
+        marginTop: '12px',
+        marginBottom: '20px',
+      }}
+    >
+      <option value="annual_income_statement">Annual Income Statement</option>
+      <option value="annual_balance_sheet">Annual Balance Sheet</option>
+      <option value="annual_cash_flow">Annual Cash Flow</option>
+      <option value="quarterly_income_statement">Quarterly Income Statement</option>
+      <option value="quarterly_balance_sheet">Quarterly Balance Sheet</option>
+      <option value="quarterly_cash_flow">Quarterly Cash Flow</option>
+    </select>
+
+    <FinancialCharts
+  data={selectedStatementData}
+  selectedStatement={selectedStatement}
+/>
+
+    {selectedStatementData.length === 0 ? (
+      <EmptyState
+        title="Statement data unavailable"
+        description="Yahoo Finance has not provided this statement for the selected company."
+      />
+    ) : (
+      <div style={{
+        overflowX: 'auto',
+        border: `1px solid ${colors.border}`,
+        borderRadius: '10px',
+      }}>
+        <table style={{
+          ...tableStyle,
+          minWidth: '650px',
+        }}>
+          <thead>
+            <tr>
+              <th style={tableHeaderStyle}>FINANCIAL METRIC</th>
+
+              {selectedStatementData.map((period) => (
+                <th key={period.period_end} style={tableHeaderStyle}>
+                  {formatDate(period.period_end)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+
+          <tbody>
+            {statementMetrics.map((metric) => (
+              <tr key={metric}>
+                <td style={{
+                  ...tableCellStyle,
+                  fontWeight: 700,
+                  textAlign: 'left',
+                }}>
+                  {metric.replace(/_/g, ' ')}
+                </td>
+
+                {selectedStatementData.map((period) => {
+                  const value = period.metrics?.[metric];
+
+                  return (
+                    <td key={period.period_end} style={tableCellStyle}>
+                      {value == null
+                        ? '—'
+                        : Number(value).toLocaleString('en-IN', {
+                            maximumFractionDigits: 2,
+                          })}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+
+    <p style={{
+      color: colors.muted,
+      fontSize: '11px',
+      marginTop: '12px',
+    }}>
+      Figures are displayed as reported by Yahoo Finance. Missing values are shown as dashes.
+    </p>
+
+  </div>
+)}
+  </>
+)}
 
 
+{activeResearchTab === 'notes' && (
+  <div
+    style={{
+      marginTop: 24,
+      padding: 24,
+      background: colors.panel,
+      border: `1px solid ${colors.border}`,
+      borderRadius: 16,
+    }}
+  >
+    <div style={{ marginBottom: 20 }}>
+      <h3 style={{ color: colors.text, margin: 0, fontSize: 18 }}>
+        Research Notes
+      </h3>
+
+      <p style={{ color: colors.muted, fontSize: 13, marginTop: 6 }}>
+        Your personal notes for {searchResult?.ticker || 'this stock'}.
+      </p>
+    </div>
+
+
+<div style={{ marginBottom: 20 }}>
+  <textarea
+    value={noteDraft}
+    onChange={(event) => setNoteDraft(event.target.value)}
+    placeholder="Write your research observations, valuation thoughts, risks, or investment thesis..."
+    rows={5}
+    maxLength={10000}
+    style={{
+      width: '100%',
+      boxSizing: 'border-box',
+      padding: '14px',
+      border: `1px solid ${colors.border}`,
+      borderRadius: '10px',
+      background: colors.input,
+      color: colors.text,
+      fontSize: '13px',
+      lineHeight: 1.7,
+      resize: 'vertical',
+      fontFamily: 'inherit',
+      outline: 'none',
+    }}
+  />
+
+  <div style={{
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: '10px',
+  }}>
+    <span style={{ color: colors.subtle, fontSize: '11px' }}>
+      {noteDraft.length}/10000 characters
+    </span>
+
+    <button
+      onClick={handleCreateNote}
+      disabled={!noteDraft.trim() || notesLoading}
+      style={{
+        padding: '10px 18px',
+        border: 'none',
+        borderRadius: '8px',
+        background: colors.primary,
+        color: '#FFFFFF',
+        fontSize: '13px',
+        fontWeight: 600,
+        cursor: noteDraft.trim() && !notesLoading ? 'pointer' : 'not-allowed',
+        opacity: noteDraft.trim() && !notesLoading ? 1 : 0.5,
+      }}
+    >
+      {notesLoading ? 'Saving...' : 'Save Note'}
+    </button>
+  </div>
+</div>
+
+
+    {notesLoading ? (
+      <p style={{ color: colors.muted }}>Loading your notes...</p>
+    ) : notesError ? (
+      <p style={{ color: colors.red }}>{notesError}</p>
+    ) : notes.length === 0 ? (
+      <p style={{ color: colors.muted, fontSize: 14 }}>
+        No notes yet. You can add your first research note here.
+      </p>
+    ) : (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        
+{notes.map(note => (
+  <div
+    key={note.note_id}
+    style={{
+      padding: 16,
+      background: colors.input,
+      border: `1px solid ${colors.border}`,
+      borderRadius: 12,
+    }}
+  >
+    {editingNoteId === note.note_id ? (
+      <>
+        <textarea
+          value={editDraft}
+          onChange={(event) => setEditDraft(event.target.value)}
+          rows={5}
+          maxLength={10000}
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            padding: 12,
+            border: `1px solid ${colors.border}`,
+            borderRadius: 8,
+            background: colors.white,
+            color: colors.text,
+            fontSize: 13,
+            lineHeight: 1.7,
+            resize: 'vertical',
+            fontFamily: 'inherit',
+          }}
+        />
+
+        <div style={{
+          display: 'flex',
+          gap: 8,
+          justifyContent: 'flex-end',
+          marginTop: 12,
+        }}>
+          <button
+            onClick={() => {
+              setEditingNoteId(null);
+              setEditDraft('');
+            }}
+            style={{
+              padding: '8px 14px',
+              border: `1px solid ${colors.border}`,
+              borderRadius: 8,
+              background: colors.white,
+              color: colors.muted,
+              cursor: 'pointer',
+            }}
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={() => handleUpdateNote(note.note_id)}
+            disabled={!editDraft.trim() || notesLoading}
+            style={{
+              padding: '8px 14px',
+              border: 'none',
+              borderRadius: 8,
+              background: colors.primary,
+              color: '#FFFFFF',
+              cursor: 'pointer',
+              opacity: !editDraft.trim() || notesLoading ? 0.5 : 1,
+            }}
+          >
+            Save Changes
+          </button>
+        </div>
+      </>
+    ) : (
+      <>
+        <p style={{
+          color: colors.text,
+          fontSize: 14,
+          lineHeight: 1.7,
+          whiteSpace: 'pre-wrap',
+          margin: 0,
+        }}>
+          {note.content}
+        </p>
+
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 10,
+          marginTop: 12,
+        }}>
+          <span style={{
+            color: colors.subtle,
+            fontSize: 11,
+          }}>
+            Updated {new Date(note.updated_at).toLocaleString()}
+          </span>
+
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              onClick={() => {
+                setEditingNoteId(note.note_id);
+                setEditDraft(note.content);
+              }}
+              style={{
+                padding: '7px 12px',
+                border: `1px solid ${colors.border}`,
+                borderRadius: 7,
+                background: colors.white,
+                color: colors.primary,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Edit
+            </button>
+
+            <button
+              onClick={() => handleDeleteNote(note.note_id)}
+              disabled={notesLoading}
+              style={{
+                padding: '7px 12px',
+                border: `1px solid ${colors.border}`,
+                borderRadius: 7,
+                background: colors.white,
+                color: colors.red,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      </>
+    )}
+  </div>
+))}
+      </div>
+    )}
+  </div>
+)}
+
+
+{activeResearchTab === 'market' && (
+  <>
                 {historicalData.length === 0 ? (
                   <EmptyState
                     title="No historical records"
@@ -1597,6 +2586,8 @@ const currentRecords = sortedHistoricalData.slice(
   </button>
 </div>
 
+  </>
+)}
 
 
 
@@ -1651,6 +2642,52 @@ const currentRecords = sortedHistoricalData.slice(
           </div>
         )}
 
+        {/* FUNDAMENTAL ANALYSIS */}
+
+{activeTab === 'fundamental' && (
+  <FundamentalAnalysis
+    data={fundamentalResult}
+    loading={fundamentalLoading}
+    error={fundamentalError}
+    ticker={searchResult?.ticker}
+    onSearch={handleFundamentalSearch}
+  />
+)}
+{activeTab === 'technical' && (
+  <TechnicalAnalysis
+    data={technicalResult}
+    loading={technicalLoading}
+    error={technicalError}
+    onSearch={handleTechnicalSearch}
+    watchlists={watchlists}
+    selectedWatchlistOverlayId={selectedWatchlistOverlayId}
+    overlayData={watchlistOverlayData}
+    overlayLoading={watchlistOverlayLoading}
+    overlayError={watchlistOverlayError}
+    onSelectWatchlistOverlay={handleSelectWatchlistOverlay}
+  />
+)}
+
+{activeTab === 'sentiment' && (
+  <SentimentAnalysis
+    data={sentimentResult}
+    loading={sentimentLoading}
+    error={sentimentError}
+    onSearch={handleSentimentSearch}
+  />
+)}
+{activeTab === 'risk' && (
+  <RiskAnalysis
+    data={riskResult}
+    loading={riskLoading}
+    error={riskError}
+    onSearch={handleRiskSearch}
+  />
+)}
+
+
+
+
         {/* RESEARCH HISTORY */}
 
         {activeTab === 'history' && (
@@ -1696,7 +2733,8 @@ const currentRecords = sortedHistoricalData.slice(
                         'MARKET',
                         'PERIOD',
                         'STATUS',
-                        'DATE',
+                        'REQUESTED AT',
+                      'RETRIEVED AT',
                       ].map(item => (
                         <th key={item} style={tableHeaderStyle}>
                           {item}
@@ -1738,8 +2776,14 @@ const currentRecords = sortedHistoricalData.slice(
                         </td>
 
                         <td style={tableCellStyle}>
-                          {formatDate(task.created_at)}
-                        </td>
+  {formatDate(task.created_at)}
+</td>
+
+<td style={tableCellStyle}>
+  {task.completed_at
+    ? formatDate(task.completed_at)
+    : '—'}
+</td>
 
                       </tr>
                     ))}
@@ -1751,6 +2795,568 @@ const currentRecords = sortedHistoricalData.slice(
 
           </section>
         )}
+
+
+         
+{/* STOCK COMPARISON */}
+
+{activeTab === 'compare' && (
+  <section style={{
+    ...styles.panel,
+    padding: '28px',
+  }}>
+    <div style={sectionHeading}>
+      <BarChart3 size={20} color={colors.primary} />
+
+      <h2 style={sectionTitle}>
+        Stock Comparison Studio
+      </h2>
+    </div>
+
+    <p style={sectionDescription}>
+      Compare financial performance and market metrics across companies.
+    </p>
+
+    {/* COMPARISON SETTINGS */}
+
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+      gap: '16px',
+      marginTop: '28px',
+      marginBottom: '24px',
+    }}>
+      <div>
+        <label style={{
+          display: 'block',
+          fontSize: '12px',
+          fontWeight: 600,
+          marginBottom: '8px',
+          color: colors.muted,
+        }}>
+          MARKET
+        </label>
+
+        <select
+          value={compareMarket}
+          onChange={e => setCompareMarket(e.target.value)}
+          style={{
+            width: '100%',
+            padding: '12px',
+            border: '1px solid #DCE5F0',
+            borderRadius: '9px',
+            background: '#FFFFFF',
+            color: '#26364D',
+            fontSize: '13px',
+          }}
+        >
+          <option value="NSE">NSE — India</option>
+          <option value="BSE">BSE — India</option>
+          <option value="US">US Market</option>
+        </select>
+      </div>
+
+      <div>
+        <label style={{
+          display: 'block',
+          fontSize: '12px',
+          fontWeight: 600,
+          marginBottom: '8px',
+          color: colors.muted,
+        }}>
+          HISTORICAL PERIOD
+        </label>
+
+        <select
+          value={comparePeriod}
+          onChange={e => setComparePeriod(e.target.value)}
+          style={{
+            width: '100%',
+            padding: '12px',
+            border: '1px solid #DCE5F0',
+            borderRadius: '9px',
+            background: '#FFFFFF',
+            color: '#26364D',
+            fontSize: '13px',
+          }}
+        >
+          <option value="1mo">1 Month</option>
+          <option value="3mo">3 Months</option>
+          <option value="6mo">6 Months</option>
+          <option value="1y">1 Year</option>
+          <option value="2y">2 Years</option>
+          <option value="5y">5 Years</option>
+          <option value="10y">10 Years</option>
+          <option value="ytd">Year to Date</option>
+          <option value="max">Maximum Available</option>
+        </select>
+      </div>
+    </div>
+
+    {/* COMPANY SELECTION */}
+
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+      gap: '16px',
+    }}>
+      {compareTickers.map((ticker, index) => (
+        <div key={index}>
+          <label style={{
+            display: 'block',
+            fontSize: '12px',
+            fontWeight: 600,
+            marginBottom: '8px',
+            color: colors.muted,
+          }}>
+            COMPANY {index + 1}
+            {index < 2 ? ' *' : ' (OPTIONAL)'}
+          </label>
+
+          <input
+            type="text"
+            value={ticker}
+            onChange={e => {
+              const updated = [...compareTickers];
+              updated[index] = e.target.value;
+              setCompareTickers(updated);
+            }}
+            placeholder={
+              index === 0
+                ? 'e.g. RELIANCE'
+                : index === 1
+                  ? 'e.g. TCS'
+                  : 'Add a third company'
+            }
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              padding: '13px',
+              border: '1px solid #DCE5F0',
+              borderRadius: '9px',
+              background: '#FFFFFF',
+              color: '#26364D',
+              fontSize: '13px',
+              outlineColor: colors.primary,
+            }}
+          />
+        </div>
+      ))}
+    </div>
+
+    {/* ERROR MESSAGE */}
+
+    {comparisonError && (
+      <div style={{
+        marginTop: '18px',
+        padding: '12px 14px',
+        borderRadius: '8px',
+        background: '#FFF1F0',
+        color: '#C0392B',
+        fontSize: '13px',
+      }}>
+        {comparisonError}
+      </div>
+    )}
+
+    {/* COMPARE ACTION */}
+
+    <button
+      onClick={handleCompareStocks}
+      disabled={comparisonLoading}
+      style={{
+        marginTop: '24px',
+        padding: '13px 22px',
+        border: 'none',
+        borderRadius: '9px',
+        background: comparisonLoading ? '#91A9D0' : colors.primary,
+        color: '#FFFFFF',
+        fontSize: '13px',
+        fontWeight: 600,
+        cursor: comparisonLoading ? 'not-allowed' : 'pointer',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '9px',
+      }}
+    >
+      <BarChart3 size={16} />
+      {comparisonLoading ? 'Comparing Stocks...' : 'Compare Companies'}
+    </button>
+
+   
+{/* COMPARISON RESULTS */}
+
+{comparisonResult && (
+  <div style={{
+    marginTop: '32px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '22px',
+  }}>
+
+    {/*
+      The API returns:
+      comparisonResult.stocks = array of compared companies
+    */}
+
+    <div style={{
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: '12px',
+    }}>
+      <div>
+        <h3 style={{
+          margin: 0,
+          color: '#26364D',
+          fontSize: '18px',
+          fontWeight: 700,
+        }}>
+          Comparison Overview
+        </h3>
+
+        <p style={{
+          margin: '5px 0 0',
+          color: colors.muted,
+          fontSize: '12px',
+        }}>
+          {comparisonResult.stock_count} companies
+          {' · '}
+          {comparisonResult.market}
+          {' · '}
+          {comparisonResult.period}
+        </p>
+      </div>
+
+      <span style={{
+        padding: '7px 11px',
+        borderRadius: '20px',
+        background: '#EAF5EE',
+        color: '#25834D',
+        fontSize: '11px',
+        fontWeight: 700,
+      }}>
+        DATA RETRIEVED
+      </span>
+    </div>
+
+    {/* COMPANY CARDS */}
+
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+      gap: '14px',
+    }}>
+      {(comparisonResult.stocks || []).map(stock => (
+        <div
+          key={stock.ticker}
+          style={{
+            background: '#FFFFFF',
+            border: '1px solid #DCE5F0',
+            borderRadius: '12px',
+            padding: '19px',
+          }}
+        >
+          <div style={{
+            color: colors.muted,
+            fontSize: '11px',
+            fontWeight: 700,
+            letterSpacing: '0.5px',
+          }}>
+            {stock.ticker}
+          </div>
+
+          <h3 style={{
+            margin: '7px 0 16px',
+            color: '#26364D',
+            fontSize: '16px',
+          }}>
+            {stock.company_name}
+          </h3>
+
+          <div style={{
+            color: '#26364D',
+            fontSize: '25px',
+            fontWeight: 700,
+          }}>
+            {stock.price_summary?.currency || ''}
+            {' '}
+            {stock.price_summary?.latest_price != null
+              ? stock.price_summary.latest_price.toLocaleString('en-IN')
+              : '—'}
+          </div>
+
+          <div style={{
+            marginTop: '9px',
+            fontSize: '12px',
+            fontWeight: 600,
+            color:
+              stock.price_summary?.percentage_change > 0
+                ? '#218653'
+                : stock.price_summary?.percentage_change < 0
+                  ? '#D14B4B'
+                  : colors.muted,
+          }}>
+            {stock.price_summary?.percentage_change == null
+              ? 'Change unavailable'
+              : `${stock.price_summary.percentage_change > 0 ? '+' : ''}${stock.price_summary.percentage_change}%`}
+            {' '}
+            <span style={{
+              color: colors.muted,
+              fontWeight: 400,
+            }}>
+              vs previous trading close
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+
+
+{/* OVERLAY PERFORMANCE CHART */}
+
+<div style={{
+  background: '#FFFFFF',
+  border: '1px solid #DCE5F0',
+  borderRadius: '12px',
+  padding: '20px',
+}}>
+  <h3 style={{
+    margin: '0 0 6px',
+    fontSize: '16px',
+    color: '#26364D',
+  }}>
+    Relative Performance Comparison
+  </h3>
+
+  <p style={{
+    margin: '0 0 18px',
+    color: colors.muted,
+    fontSize: '12px',
+  }}>
+    Percentage change from each company's starting price
+    over the selected period.
+  </p>
+
+  <ComparisonChart
+    stocks={comparisonResult.stocks || []}
+  />
+</div>
+
+
+    {/* FINANCIAL COMPARISON TABLE */}
+
+    <div style={{
+      background: '#FFFFFF',
+      border: '1px solid #DCE5F0',
+      borderRadius: '12px',
+      overflowX: 'auto',
+    }}>
+      <div style={{
+        padding: '19px 20px',
+        borderBottom: '1px solid #E7EDF5',
+      }}>
+        <h3 style={{
+          margin: 0,
+          fontSize: '15px',
+          color: '#26364D',
+        }}>
+          Valuation & Company Metrics
+        </h3>
+
+        <p style={{
+          margin: '5px 0 0',
+          color: colors.muted,
+          fontSize: '12px',
+        }}>
+          Compare key market and company indicators.
+        </p>
+      </div>
+
+      <table style={{
+        width: '100%',
+        borderCollapse: 'collapse',
+        minWidth: '500px',
+        fontSize: '13px',
+      }}>
+        <thead>
+          <tr style={{
+            background: '#F5F8FC',
+            textAlign: 'left',
+          }}>
+            <th style={{ padding: '13px 18px', color: '#61748F' }}>
+              METRIC
+            </th>
+
+            {(comparisonResult.stocks || []).map(stock => (
+              <th
+                key={stock.ticker}
+                style={{ padding: '13px 18px', color: '#26364D' }}
+              >
+                {stock.ticker}
+              </th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody>
+          {[
+            { label: 'Market Capitalization', key: 'marketCap', money: true },
+            { label: 'Enterprise Value', key: 'enterpriseValue', money: true },
+            { label: 'Trailing P/E', key: 'trailingPE' },
+            { label: 'Forward P/E', key: 'forwardPE' },
+            { label: 'Price to Book', key: 'priceToBook' },
+            { label: 'Beta', key: 'beta' },
+            { label: 'Dividend Yield', key: 'dividendYield', percent: true },
+            { label: 'Full-time Employees', key: 'fullTimeEmployees' },
+          ].map(metric => (
+            <tr
+              key={metric.key}
+              style={{ borderTop: '1px solid #EDF1F6' }}
+            >
+              <td style={{
+                padding: '13px 18px',
+                color: '#61748F',
+                fontWeight: 500,
+              }}>
+                {metric.label}
+              </td>
+
+              {(comparisonResult.stocks || []).map(stock => {
+                const value = stock.company_profile?.[metric.key];
+
+                let displayValue = '—';
+
+                if (value !== null && value !== undefined) {
+                  if (metric.money) {
+                    displayValue = Number(value).toLocaleString('en-IN');
+                  } else if (metric.percent) {
+                    displayValue = `${(Number(value) * 100).toFixed(2)}%`;
+                  } else if (typeof value === 'number') {
+                    displayValue = Number(value).toLocaleString('en-IN', {
+                      maximumFractionDigits: 2,
+                    });
+                  } else {
+                    displayValue = String(value);
+                  }
+                }
+
+                return (
+                  <td
+                    key={stock.ticker}
+                    style={{
+                      padding: '13px 18px',
+                      color: '#26364D',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {displayValue}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    {/* COMPANY INFORMATION */}
+
+    <div style={{
+      background: '#FFFFFF',
+      border: '1px solid #DCE5F0',
+      borderRadius: '12px',
+      padding: '20px',
+    }}>
+      <h3 style={{
+        margin: '0 0 16px',
+        fontSize: '15px',
+        color: '#26364D',
+      }}>
+        Company Information
+      </h3>
+
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        gap: '20px',
+      }}>
+        {(comparisonResult.stocks || []).map(stock => (
+          <div key={stock.ticker}>
+            <div style={{
+              color: colors.primary,
+              fontWeight: 700,
+              fontSize: '12px',
+              marginBottom: '10px',
+            }}>
+              {stock.ticker}
+            </div>
+
+            <p style={{
+              margin: '5px 0',
+              color: '#61748F',
+              fontSize: '12px',
+            }}>
+              Sector: {stock.company_profile?.sector || '—'}
+            </p>
+
+            <p style={{
+              margin: '5px 0',
+              color: '#61748F',
+              fontSize: '12px',
+            }}>
+              Industry: {stock.company_profile?.industry || '—'}
+            </p>
+
+            <p style={{
+              margin: '5px 0',
+              color: '#61748F',
+              fontSize: '12px',
+            }}>
+              Country: {stock.company_profile?.country || '—'}
+            </p>
+
+            <p style={{
+              margin: '5px 0',
+              color: '#61748F',
+              fontSize: '12px',
+            }}>
+              Currency: {stock.company_profile?.currency || '—'}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* DATA SOURCE */}
+
+    <div style={{
+      padding: '14px 17px',
+      borderRadius: '9px',
+      background: '#F2F6FB',
+      color: '#61748F',
+      fontSize: '11px',
+    }}>
+      <strong>Data source:</strong> {comparisonResult.data_source || 'Yahoo Finance'}
+
+      <p style={{ margin: '5px 0 0' }}>
+        Individual retrieval timestamps are available for each company.
+      </p>
+
+      {(comparisonResult.stocks || []).map(stock => (
+        <div key={stock.ticker} style={{ marginTop: '5px' }}>
+          {stock.ticker}: {stock.data_source?.retrieved_at
+            ? new Date(stock.data_source.retrieved_at).toLocaleString()
+            : 'Timestamp unavailable'}
+        </div>
+      ))}
+    </div>
+  </div>
+)}
+
+  </section>
+)}
 
         {/* PREFERENCES */}
 

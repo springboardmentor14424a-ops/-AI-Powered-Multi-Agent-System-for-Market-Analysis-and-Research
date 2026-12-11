@@ -7,3 +7,4 @@ pandas==2.2.1
 passlib[bcrypt]==1.7.4
 pyjwt==2.8.0
 python-multipart==0.0.9
+psycopg[binary]==3.3.8
