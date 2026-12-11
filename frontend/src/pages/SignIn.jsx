@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { GoogleLogin } from "@react-oauth/google";
 import { api, saveToken } from "../api.js";
 
 export default function SignIn() {
@@ -25,6 +26,20 @@ export default function SignIn() {
     }
   }
 
+  async function googleSuccess(response) {
+    setError("");
+    try {
+      const res = await api("/auth/google", {
+        method: "POST",
+        body: { credential: response.credential },
+      });
+      saveToken(res.access_token);
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   return (
     <div className="auth-wrap">
       <form className="auth-card" onSubmit={submit}>
@@ -41,6 +56,15 @@ export default function SignIn() {
         <button className="btn btn-big" disabled={busy}>
           {busy ? "Signing in..." : "Sign In"}
         </button>
+
+        <div style={{ display: "flex", justifyContent: "center", margin: "14px 0" }}>
+          <GoogleLogin
+            onSuccess={googleSuccess}
+            onError={() => setError("Google sign-in failed. Please try again.")}
+            text="continue_with"
+          />
+        </div>
+
         <p className="muted">New here? <Link to="/signup">Create an account</Link></p>
         <p className="muted"><Link to="/">Back to home</Link></p>
       </form>

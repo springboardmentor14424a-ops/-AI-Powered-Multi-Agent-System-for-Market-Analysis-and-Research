@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 
 import fundamental_analysis
 import marketdata
+import news_analysis
 import models
 import schemas
 import technical_analysis
@@ -87,6 +89,70 @@ def save_preferences(
 def get_watchlist(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     q = select(models.SavedStock).where(models.SavedStock.user_id == user.user_id)
     return db.scalars(q.order_by(models.SavedStock.created_at.desc())).all()
+
+
+# ---------- Module 4 extra: future estimates for the whole watchlist ----------
+def _watchlist_company(ticker: str, market: str):
+    """Runs the technical agent for one watchlist stock and keeps only what the
+    comparison chart needs: the last 60 days of prices, the 1-week and 1-month
+    estimate lines, the latest signal and the estimate at the end of each horizon."""
+    symbol = marketdata.normalize_ticker(ticker, market)
+    result = technical_analysis.run_technical_agent(symbol, "6mo")
+    if result.get("status") != "ok":
+        raise ValueError(result.get("error", "Technical analysis failed."))
+
+    estimates = result["future_estimate"]
+    week, month = estimates.get("1w"), estimates.get("1m")
+    if not week or not month:
+        raise ValueError("Not enough price history for a future estimate.")
+
+    rows = result["chart_data"][-60:]
+    latest = result["indicators"]["latest_close"]
+    est_week = week["points"][-1]["estimate"]
+    est_month = month["points"][-1]["estimate"]
+
+    return {
+        "ticker": symbol,
+        "latest_close": latest,
+        "last_date": rows[-1]["date"],
+        "rsi14": result["indicators"]["rsi14"],
+        "overall_signal": result["technical_conditions"]["overall_signal"],
+        "history": [{"date": r["date"], "close": r["close"]} for r in rows],
+        "future": {
+            "1w": [{"date": p["date"], "estimate": p["estimate"]} for p in week["points"]],
+            "1m": [{"date": p["date"], "estimate": p["estimate"]} for p in month["points"]],
+        },
+        "estimate_1w": est_week,
+        "estimate_1m": est_month,
+        "change_1w_pct": round((est_week / latest - 1) * 100, 2),
+        "change_1m_pct": round((est_month / latest - 1) * 100, 2),
+    }
+
+
+@app.get("/api/watchlist/forecast")
+def watchlist_forecast(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Future estimates for the logged-in user's watchlist (up to 8 stocks),
+    so they can be shown together on one comparison chart."""
+    q = select(models.SavedStock).where(models.SavedStock.user_id == user.user_id)
+    saved = db.scalars(q.order_by(models.SavedStock.created_at.desc())).all()[:8]
+    tickers = [s.ticker for s in saved]
+    market = user.preferred_market
+
+    def load(ticker):
+        # One stock failing must not break the others.
+        try:
+            return {"company": _watchlist_company(ticker, market)}
+        except Exception as exc:
+            return {"ticker": ticker, "error": str(exc)}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(load, tickers))
+
+    return {
+        "companies": [r["company"] for r in results if "company" in r],
+        "skipped": [{"ticker": r["ticker"], "reason": r["error"]} for r in results if "error" in r],
+        "disclaimer": technical_analysis.FUTURE_DISCLAIMER,
+    }
 
 
 @app.post("/api/watchlist", response_model=schemas.SavedStockOut, status_code=201)
@@ -252,3 +318,18 @@ def stock_technical_analysis(
     if result.get("status") != "ok":
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, result.get("error", "Technical analysis failed."))
     return result
+
+
+# ---------- Module 5: News and Sentiment Analysis Agent ----------
+@app.get("/api/stocks/{ticker}/news-analysis")
+def stock_news_analysis(
+    ticker: str,
+    market: schemas.Market | None = None,
+    user: models.User = Depends(get_current_user),
+):
+    symbol = marketdata.normalize_ticker(ticker, market or "")
+    try:
+        return news_analysis.run_news_agent(symbol)
+    except Exception as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"News analysis failed: {exc}")
+    

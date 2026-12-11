@@ -1,11 +1,18 @@
 from datetime import datetime, timezone
 
+import numpy as np
 import pandas as pd
 import yfinance as yf
 
 DISCLAIMER = (
     "Technical indicators describe historical market conditions "
     "and should not be treated as guaranteed predictions."
+)
+
+FUTURE_DISCLAIMER = (
+    "This future estimate is generated from past price patterns only. "
+    "It is not a guarantee or financial advice, and actual prices may be very different. "
+    "Please do your own research before making any decision."
 )
 
 
@@ -201,6 +208,45 @@ def build_chart_data(close_prices):
     return rows
 
 
+def calculate_future_estimate(close_prices, horizon_days, lookback=60):
+    """Simple future estimate: continues the recent price trend.
+    NOT a forecasting model. Also returns an upper and lower band
+    based on the stock's own historical daily volatility."""
+    recent = close_prices.iloc[-lookback:]
+    if len(recent) < 30:
+        return None
+
+    # Slope of a straight line fitted to the recent closing prices
+    slope, _ = np.polyfit(np.arange(len(recent)), recent.values, 1)
+    latest = float(recent.iloc[-1])
+    daily_vol = float(close_prices.pct_change().dropna().iloc[-lookback:].std())
+
+    # Next trading days (Mon-Fri; market holidays are not excluded)
+    last_date = close_prices.index[-1]
+    future_dates = pd.bdate_range(start=last_date + pd.Timedelta(days=1),
+                                  periods=horizon_days)
+
+    points = []
+    for k, date in enumerate(future_dates, start=1):
+        estimate = max(latest + slope * k, 0)           # never below zero
+        spread = latest * daily_vol * (k ** 0.5)        # band widens with time
+        points.append({
+            "date": date.strftime("%Y-%m-%d"),
+            "estimate": round(estimate, 2),
+            "upper": round(estimate + spread, 2),
+            "lower": round(max(estimate - spread, 0), 2),
+        })
+
+    return {
+        "last_actual_date": last_date.strftime("%Y-%m-%d"),
+        "last_actual_close": round(latest, 2),
+        "horizon_days": horizon_days,
+        "basis": f"Continues the trend of the last {len(recent)} trading days",
+        "points": points,
+        "disclaimer": FUTURE_DISCLAIMER,
+    }
+
+
 def run_technical_agent(ticker, period="6mo"):
     """The Technical Analysis Agent: gets prices, calculates every indicator
     and returns one result with the data source and timestamp."""
@@ -208,7 +254,10 @@ def run_technical_agent(ticker, period="6mo"):
     if data.empty:
         return {"ticker": ticker, "status": "failed", "error": "No price data found"}
 
-    close = data["Close"]
+    # Drop any day with no closing price (for example today's row before the
+    # market has closed). A missing price would turn every latest value into
+    # "nan", which cannot be sent to the website.
+    close = data["Close"].dropna()
     if len(close) < 64:
         return {"ticker": ticker, "status": "failed",
                 "error": "Not enough price history (need at least 64 trading days)"}
@@ -245,5 +294,9 @@ def run_technical_agent(ticker, period="6mo"):
             latest, sma20, sma50, rsi, macd_value, signal_value
         ),
         "chart_data": build_chart_data(close),
+        "future_estimate": {
+            "1w": calculate_future_estimate(close, 5),
+            "1m": calculate_future_estimate(close, 21),
+        },
         "disclaimer": DISCLAIMER,
     }

@@ -1,21 +1,84 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import NewsPanel from "./NewsPanel";
+
+// ---------------------------------------------------------------------------
+// Hover helpers (new): they make every chart show the date and values when you
+// point the mouse at it.
+// ---------------------------------------------------------------------------
+
+// Names shown in the hover box for each indicator
+const NAMES = {
+  close: "Close",
+  sma20: "SMA 20",
+  sma50: "SMA 50",
+  ema20: "EMA 20",
+  rsi14: "RSI (14)",
+  macd: "MACD line",
+  signal: "Signal line",
+  histogram: "Histogram",
+};
+
+// Works out which day the mouse is over, from the mouse position on the chart.
+function indexAt(event, count, w, pad) {
+  const box = event.currentTarget.getBoundingClientRect();
+  const x = ((event.clientX - box.left) / box.width) * w;
+  const i = Math.round(((x - pad) / (w - 2 * pad)) * (count - 1));
+  return Math.min(Math.max(i, 0), count - 1);
+}
+
+const show = (v) => (typeof v === "number" ? v.toFixed(2) : v);
+
+// The small box that appears when you point at a chart: a title (the date)
+// and one "name: value" line for each series.
+function Tooltip({ x, w, top, title, items }) {
+  const boxW = 150, lineH = 15;
+  const boxH = 24 + items.length * lineH;
+  const left = x > w / 2 ? x - boxW - 10 : x + 10; // keep the box inside the chart
+  return (
+    <g pointerEvents="none">
+      <rect x={left} y={top} width={boxW} height={boxH} rx="5" fill="#ffffff" stroke="#8c959f" opacity="0.95" />
+      <text x={left + 8} y={top + 16} fontSize="11" fontWeight="600" fill="#24292f">{title}</text>
+      {items.map((it, k) => (
+        <text key={it.label} x={left + 8} y={top + 16 + (k + 1) * lineH} fontSize="11" fill={it.color}>
+          {it.label}: {show(it.value)}
+        </text>
+      ))}
+    </g>
+  );
+}
 
 function LineChart({ rows }) {
   const w = 600, h = 160, pad = 6;
+  const [hover, setHover] = useState(null);
   const closes = rows.map((r) => r.close);
   const min = Math.min(...closes), max = Math.max(...closes);
   const span = max - min || 1;
-  const pts = closes
-    .map((c, i) => {
-      const x = pad + (i / Math.max(closes.length - 1, 1)) * (w - 2 * pad);
-      const y = h - pad - ((c - min) / span) * (h - 2 * pad);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+  const xOf = (i) => pad + (i / Math.max(closes.length - 1, 1)) * (w - 2 * pad);
+  const yOf = (c) => h - pad - ((c - min) / span) * (h - 2 * pad);
+  const pts = closes.map((c, i) => `${xOf(i).toFixed(1)},${yOf(c).toFixed(1)}`).join(" ");
+  const r = hover == null ? null : rows[hover];
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="chart" role="img" aria-label="Closing price chart">
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="chart"
+      role="img"
+      aria-label="Closing price chart"
+      style={{ cursor: "crosshair" }}
+      onMouseMove={(e) => setHover(indexAt(e, rows.length, w, pad))}
+      onMouseLeave={() => setHover(null)}
+    >
       <polyline points={pts} fill="none" stroke="#1f6feb" strokeWidth="2" />
+      {r && (
+        <>
+          <line x1={xOf(hover)} x2={xOf(hover)} y1={pad} y2={h - pad} stroke="#6e7781" strokeWidth="1" strokeDasharray="3 3" />
+          <circle cx={xOf(hover)} cy={yOf(r.close)} r="4" fill="#1f6feb" />
+          <Tooltip
+            x={xOf(hover)} w={w} top={pad + 4} title={r.date}
+            items={[{ label: "Close", value: r.close, color: "#1f6feb" }]}
+          />
+        </>
+      )}
     </svg>
   );
 }
@@ -24,6 +87,7 @@ function LineChart({ rows }) {
 // (used for the MACD histogram) and optional dashed guide lines (like RSI 30 / 70).
 function IndicatorChart({ rows, lines, bars, guides, fixedRange, label }) {
   const w = 600, h = 170, pad = 6;
+  const [hover, setHover] = useState(null);
   const values = [];
   lines.forEach((l) => rows.forEach((r) => { if (r[l.key] != null) values.push(r[l.key]); }));
   if (bars) rows.forEach((r) => { if (r[bars.key] != null) values.push(r[bars.key]); });
@@ -35,8 +99,32 @@ function IndicatorChart({ rows, lines, bars, guides, fixedRange, label }) {
   const yOf = (v) => h - pad - ((v - min) / span) * (h - 2 * pad);
   const barWidth = Math.max(((w - 2 * pad) / Math.max(rows.length, 1)) * 0.7, 1);
 
+  // What to show in the hover box for the day under the mouse
+  const r = hover == null ? null : rows[hover];
+  const hoverItems = [];
+  if (r) {
+    lines.forEach((l) => {
+      if (r[l.key] != null) hoverItems.push({ label: NAMES[l.key] || l.key, value: r[l.key], color: l.color });
+    });
+    if (bars && r[bars.key] != null) {
+      hoverItems.push({
+        label: NAMES[bars.key] || bars.key,
+        value: r[bars.key],
+        color: r[bars.key] >= 0 ? "#1a7f37" : "#cf222e",
+      });
+    }
+  }
+
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="chart" role="img" aria-label={label}>
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="chart"
+      role="img"
+      aria-label={label}
+      style={{ cursor: "crosshair" }}
+      onMouseMove={(e) => setHover(indexAt(e, rows.length, w, pad))}
+      onMouseLeave={() => setHover(null)}
+    >
       {guides && guides.map((g) => (
         <g key={g.label}>
           <line
@@ -48,13 +136,13 @@ function IndicatorChart({ rows, lines, bars, guides, fixedRange, label }) {
           </text>
         </g>
       ))}
-      {bars && rows.map((r, i) => {
-        const v = r[bars.key];
+      {bars && rows.map((row, i) => {
+        const v = row[bars.key];
         if (v == null) return null;
         const y0 = yOf(0), y1 = yOf(v);
         return (
           <rect
-            key={r.date}
+            key={row.date}
             x={xOf(i) - barWidth / 2}
             y={Math.min(y0, y1)}
             width={barWidth}
@@ -66,11 +154,108 @@ function IndicatorChart({ rows, lines, bars, guides, fixedRange, label }) {
       })}
       {lines.map((l) => {
         const pts = rows
-          .map((r, i) => (r[l.key] == null ? null : `${xOf(i).toFixed(1)},${yOf(r[l.key]).toFixed(1)}`))
+          .map((row, i) => (row[l.key] == null ? null : `${xOf(i).toFixed(1)},${yOf(row[l.key]).toFixed(1)}`))
           .filter(Boolean)
           .join(" ");
         return <polyline key={l.key} points={pts} fill="none" stroke={l.color} strokeWidth="2" />;
       })}
+      {r && (
+        <>
+          <line x1={xOf(hover)} x2={xOf(hover)} y1={pad} y2={h - pad} stroke="#6e7781" strokeWidth="1" strokeDasharray="3 3" />
+          {lines.map((l) =>
+            r[l.key] == null ? null : (
+              <circle key={l.key} cx={xOf(hover)} cy={yOf(r[l.key])} r="3.5" fill={l.color} />
+            )
+          )}
+          <Tooltip x={xOf(hover)} w={w} top={pad + 4} title={r.date} items={hoverItems} />
+        </>
+      )}
+    </svg>
+  );
+}
+
+// The future estimate chart: recent price history as a solid line, a vertical
+// divider at "today", then a dotted estimate line with a light band (likely range).
+function FutureChart({ historyRows, estimate }) {
+  const w = 600, h = 220, pad = 6, top = 20;
+  const [hover, setHover] = useState(null);
+  const points = estimate.points;
+  const n = historyRows.length;
+  const total = n + points.length;
+
+  const values = [
+    ...historyRows.map((r) => r.close),
+    ...points.flatMap((p) => [p.estimate, p.upper, p.lower]),
+  ];
+  const min = Math.min(...values), max = Math.max(...values);
+  const span = max - min || 1;
+  const xOf = (i) => pad + (i / Math.max(total - 1, 1)) * (w - 2 * pad);
+  const yOf = (v) => h - pad - ((v - min) / span) * (h - top - pad);
+  const fmt = (x, y) => `${x.toFixed(1)},${y.toFixed(1)}`;
+
+  const lastClose = historyRows[n - 1].close;
+  const dividerX = xOf(n - 1);
+
+  const historyPts = historyRows.map((r, i) => fmt(xOf(i), yOf(r.close))).join(" ");
+
+  // Future lines all start at the last real price, so they join the solid line.
+  const future = (key) =>
+    [fmt(dividerX, yOf(lastClose)), ...points.map((p, k) => fmt(xOf(n + k), yOf(p[key])))].join(" ");
+
+  const bandPts = [
+    fmt(dividerX, yOf(lastClose)),
+    ...points.map((p, k) => fmt(xOf(n + k), yOf(p.upper))),
+    ...points.map((p, k) => fmt(xOf(n + points.length - 1 - k), yOf(points[points.length - 1 - k].lower))),
+  ].join(" ");
+
+  // What to show when the mouse is over a past day (actual price) or a future day (estimate)
+  let hoverTitle = "", hoverItems = [], hoverY = 0;
+  if (hover != null) {
+    if (hover < n) {
+      const row = historyRows[hover];
+      hoverTitle = row.date;
+      hoverItems = [{ label: "Actual price", value: row.close, color: "#1f6feb" }];
+      hoverY = yOf(row.close);
+    } else {
+      const p = points[hover - n];
+      hoverTitle = `${p.date} (estimate)`;
+      hoverItems = [
+        { label: "Estimate", value: p.estimate, color: "#e36209" },
+        { label: "Upper", value: p.upper, color: "#6e7781" },
+        { label: "Lower", value: p.lower, color: "#6e7781" },
+      ];
+      hoverY = yOf(p.estimate);
+    }
+  }
+
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="chart"
+      role="img"
+      aria-label="Price history with future estimate"
+      style={{ cursor: "crosshair" }}
+      onMouseMove={(e) => setHover(indexAt(e, total, w, pad))}
+      onMouseLeave={() => setHover(null)}
+    >
+      <polygon points={bandPts} fill="#8c959f" opacity="0.18" />
+      <line
+        x1={dividerX} x2={dividerX} y1={top - 6} y2={h - pad}
+        stroke="#6e7781" strokeWidth="1" strokeDasharray="4 4"
+      />
+      <text x={dividerX - 4} y={12} fontSize="11" fill="#6e7781" textAnchor="end">Today</text>
+      <text x={dividerX + 4} y={12} fontSize="11" fill="#6e7781" textAnchor="start">Estimate →</text>
+      <polyline points={future("upper")} fill="none" stroke="#8c959f" strokeWidth="1.5" strokeDasharray="2 3" />
+      <polyline points={future("lower")} fill="none" stroke="#8c959f" strokeWidth="1.5" strokeDasharray="2 3" />
+      <polyline points={historyPts} fill="none" stroke="#1f6feb" strokeWidth="2" />
+      <polyline points={future("estimate")} fill="none" stroke="#e36209" strokeWidth="2" strokeDasharray="5 4" />
+      {hover != null && (
+        <>
+          <line x1={xOf(hover)} x2={xOf(hover)} y1={top - 6} y2={h - pad} stroke="#6e7781" strokeWidth="1" strokeDasharray="3 3" />
+          <circle cx={xOf(hover)} cy={hoverY} r="4" fill={hover < n ? "#1f6feb" : "#e36209"} />
+          <Tooltip x={xOf(hover)} w={w} top={top + 4} title={hoverTitle} items={hoverItems} />
+        </>
+      )}
     </svg>
   );
 }
@@ -130,6 +315,7 @@ export default function PricePanel({ ticker, period, market, onClose, onError, o
   const [fundamentalFailed, setFundamentalFailed] = useState(false);
   const [technical, setTechnical] = useState(null);
   const [technicalFailed, setTechnicalFailed] = useState(false);
+  const [horizon, setHorizon] = useState("1w"); // "1w" = 1 week, "1m" = 1 month
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -178,6 +364,11 @@ export default function PricePanel({ ticker, period, market, onClose, onError, o
   const trend = technical && technical.price_trend;
   const vol = technical && technical.volatility;
   const cond = technical && technical.technical_conditions;
+
+  // Future estimate for the chosen horizon (can be missing if there is too little history)
+  const futureAll = technical && technical.future_estimate;
+  const future = futureAll ? futureAll[horizon] : null;
+  const futureEnd = future && future.points.length > 0 ? future.points[future.points.length - 1] : null;
 
   return (
     <section className="card">
@@ -435,6 +626,62 @@ export default function PricePanel({ ticker, period, market, onClose, onError, o
             </>
           )}
 
+          {chartRows.length > 0 && futureAll && (
+            <>
+              <h5>Future estimate (based on past price patterns)</h5>
+              <p className="row-actions">
+                <button
+                  className={horizon === "1w" ? "btn" : "btn btn-ghost"}
+                  onClick={() => setHorizon("1w")}
+                >
+                  1 Week
+                </button>{" "}
+                <button
+                  className={horizon === "1m" ? "btn" : "btn btn-ghost"}
+                  onClick={() => setHorizon("1m")}
+                >
+                  1 Month
+                </button>
+              </p>
+
+              {future ? (
+                <>
+                  <FutureChart historyRows={chartRows.slice(-60)} estimate={future} />
+                  <Legend
+                    items={[
+                      ["Actual price", "#1f6feb"],
+                      ["Estimate (dotted)", "#e36209"],
+                      ["Likely range", "#8c959f"],
+                    ]}
+                  />
+                  {futureEnd && (
+                    <p className="muted">
+                      If the recent trend simply continued, the price on {futureEnd.date} would be
+                      about {futureEnd.estimate} (range {futureEnd.lower} to {futureEnd.upper}).{" "}
+                      {future.basis}.
+                    </p>
+                  )}
+                  <div
+                    role="note"
+                    style={{
+                      background: "#fff8c5",
+                      border: "1px solid #d4a72c",
+                      color: "#3b2f00",
+                      borderRadius: 6,
+                      padding: "8px 12px",
+                      fontSize: 13,
+                      margin: "8px 0",
+                    }}
+                  >
+                    <strong>Important:</strong> {future.disclaimer}
+                  </div>
+                </>
+              ) : (
+                <p className="muted">Not enough price history to show a future estimate for this stock.</p>
+              )}
+            </>
+          )}
+
           {chartRows.length > 0 && (
             <>
               <h5>Price with moving averages</h5>
@@ -500,6 +747,8 @@ export default function PricePanel({ ticker, period, market, onClose, onError, o
           </p>
         </>
       )}
+
+      <NewsPanel ticker={ticker} />
     </section>
   );
 }

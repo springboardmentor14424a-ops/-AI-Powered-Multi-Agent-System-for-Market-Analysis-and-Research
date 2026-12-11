@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api, clearToken } from "../api.js";
 import StockSearch from "../components/StockSearch.jsx";
 import PricePanel from "../components/PricePanel.jsx";
+import WatchlistForecast from "../components/WatchlistForecast.jsx";
 
 const MARKETS = [
   ["NSE", "NSE – National Stock Exchange of India"],
@@ -238,6 +239,10 @@ export default function Dashboard() {
                 </ul>
               )}
             </section>
+
+            {watchlist.length > 0 && (
+              <WatchlistForecast tickers={watchlist.map((s) => s.ticker)} onError={handle} />
+            )}
           </>
         )}
 
