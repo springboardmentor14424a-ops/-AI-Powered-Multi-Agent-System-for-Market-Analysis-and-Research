@@ -5,11 +5,24 @@ import StockSearch from "./stocksearch";
 import Module2Data from "./module2data";
 import FundamentalAnalysis from "./fundamentalanalysis";
 import TechnicalAnalysis from "./technicalanalysis";
+import NewsSentiment from "./newssentiment";
 const API_URL = "http://127.0.0.1:8000";
 
 function Dashboard({ user, token, onLogout }) {
   const [activePage, setActivePage] = useState("My Watchlists");
-  
+  const [theme, setTheme] = useState(() => {
+    return localStorage.getItem("dashboardTheme") || "light";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("dashboardTheme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((previousTheme) =>
+      previousTheme === "light" ? "dark" : "light"
+    );
+  };
 
   const [watchlist, setWatchlist] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -353,6 +366,11 @@ function Dashboard({ user, token, onLogout }) {
     name: "Technical Analysis",
     icon: "📉",
     section: "RESEARCH"
+  },
+  {
+  name: "News & Sentiment Analysis",
+  icon: "📰",
+  section: "RESEARCH"
   },
   {
     name: "Research History",
@@ -779,7 +797,7 @@ function Dashboard({ user, token, onLogout }) {
   // =====================================
 
   return (
-    <div className="dashboard-container">
+    <div className={`dashboard-container ${theme}-mode`}>  
 
       {/* SIDEBAR */}
 
@@ -864,11 +882,21 @@ function Dashboard({ user, token, onLogout }) {
           </div>
 
           <div className="header-user">
+
+            <button
+              className="theme-toggle"
+              onClick={toggleTheme}
+              title={`Switch to ${theme === "light" ? "dark" : "bright"} mode`}
+            >
+              {theme === "light" ? "🌙 Dark Mode" : "☀️ Bright Mode"}
+            </button>
+
             <div className="header-avatar">
               {user?.full_name?.charAt(0)?.toUpperCase() || "U"}
             </div>
 
             <span>{user?.full_name || "User"}</span>
+
           </div>
 
         </header>
@@ -905,6 +933,9 @@ function Dashboard({ user, token, onLogout }) {
           )}
           {activePage === "Technical Analysis" && (
             <TechnicalAnalysis token={token} />
+          )}
+          {activePage === "News & Sentiment Analysis" && (
+            <NewsSentiment token={token} />
           )}
 
           {activePage === "Research History" && renderResearchHistory()}

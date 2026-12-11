@@ -1,0 +1,584 @@
+.ns-page{
+    width:100%;
+    min-height:100%;
+    padding:18px;
+    background:#f4f6f9;
+    color:#172033;
+    box-sizing:border-box;
+    font-family:Arial,Helvetica,sans-serif
+}
+.ns-topbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:18px;
+    background:#fff;
+    padding:14px 18px;
+    border:1px solid #e6eaf0;
+    border-radius:12px;
+    box-shadow:0 2px 7px #16233a0b
+}
+.ns-brand{
+    display:flex;
+    align-items:center;
+    gap:12px
+}
+.ns-brand-icon{
+    width:38px;
+    height:38px;
+    border-radius:50%;
+    display:grid;
+    place-items:center;
+    background:#e7f0ff;
+    color:#2563eb;
+    font-size:23px;
+    font-weight:800
+}
+.ns-brand h1{
+    font-size:20px;
+    margin:0 0 4px;
+    font-weight:750
+}
+.ns-brand p{
+    margin:0;
+    color:#7b8493;
+    font-size:12px
+}
+.ns-search{
+    display:flex;
+    gap:8px;
+    align-items:center
+}
+.ns-search input{
+    width:175px;
+    padding:10px 12px;
+    border:1px solid #e1e6ee;
+    border-radius:7px;
+    outline:none
+}
+.ns-search button,.ns-refresh{
+    border:0;
+    border-radius:7px;
+    background:#1764d8;
+    color:#fff;
+    padding:10px 15px;
+    font-weight:700;
+    cursor:pointer
+}
+.ns-search button:disabled,.ns-refresh:disabled{
+    opacity:.6;
+    cursor:wait
+}
+.ns-stockbar{
+    margin-top:12px;
+    padding:12px 16px;
+    background:#fff;
+    border:1px solid #e6eaf0;
+    border-radius:12px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    box-shadow:0 2px 7px #16233a0b
+}
+.ns-symbol{
+    background:#1764d8;
+    color:#fff;
+    font-weight:800;
+    border-radius:7px;
+    padding:12px 15px
+}
+.ns-market-info{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    flex-wrap:wrap;
+    font-size:12px;
+    color:#7b8493
+}
+.ns-market-info strong{
+    color:#25334a;
+    font-size:13px
+}
+.ns-stock-actions{
+    margin-left:auto;
+    display:flex;
+    align-items:center;
+    gap:10px
+}
+.ns-stock-actions select{
+    padding:9px;
+    border:1px solid #e1e6ee;
+    border-radius:7px;
+    background:#fff
+}
+.ns-filings-toggle{
+    display:flex;
+    gap:5px;
+    align-items:center;
+    font-size:12px;
+    color:#566276;
+    white-space:nowrap
+}
+.ns-overview-grid{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:14px;
+    margin-top:16px
+}
+.ns-panel{
+    background:#fff;
+    border:1px solid #e7ebf1;
+    border-radius:11px;padding:16px;
+    box-shadow:0 2px 7px #16233a0b;
+    min-width:0
+}
+.ns-panel-title{
+    display:flex;
+    justify-content:space-between;
+    align-items:center
+}
+.ns-panel h2{
+    font-size:14px;
+    margin:0;
+    color:#273449;
+    font-weight:750
+}
+.ns-panel-title>span{
+    color:#4f83d8;
+    font-size:16px
+}
+.ns-consensus{
+    margin-top:17px;
+    padding:10px 13px;
+    border:1px solid #e5e9ef;
+    border-radius:22px;
+    font-size:13px;
+    font-weight:700;
+    color:#253247
+}
+.ns-percentages{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+    text-align:center;
+    margin-top:17px
+}
+.ns-percentages div{
+    display:flex;
+    flex-direction:column;
+    gap:4px
+}
+.ns-percentages strong{
+    font-size:17px;
+    color:#202b3d
+}
+.ns-percentages span{
+    font-size:11px;
+    font-weight:700
+}
+.positive-text span{
+    color:#16a34a
+}
+.neutral-text span{
+    color:#d69a20
+}
+.negative-text span{
+    color:#e11d48
+}
+.ns-total-note{
+    font-size:10px;
+    color:#8b95a5;
+    margin-top:17px
+}
+.ns-prediction{
+    display:flex;
+    flex-direction:column;
+    align-items:center
+}
+.ns-prediction .ns-panel-title{
+    width:100%
+}
+.ns-prediction-pill{
+    margin:20px auto 15px;
+    padding:11px 22px;
+    border:1px solid #e3e7ed;
+    border-radius:24px;
+    font-size:13px;
+    font-weight:700;
+    color:#344054
+}
+.ns-prediction-pill.ns-positive{
+    color:#168044;
+    background:#f0fdf4
+}
+.ns-prediction-pill.ns-negative{
+    color:#be123c;
+    background:#fff1f2
+}
+.ns-prediction-pill.ns-neutral{
+    color:#475569;
+    background:#f8fafc
+}
+.ns-progress{
+    height:7px;
+    width:100%;
+    background:#e5e7eb;
+    border-radius:20px;
+    overflow:hidden
+}
+.ns-progress span{
+    display:block;
+    height:100%;
+    background:#687386;
+    border-radius:20px
+}
+.ns-prediction>p{
+    font-size:11px;
+    color:#64748b;
+    margin:9px 0 5px
+}
+.ns-prediction>small{
+    font-size:10px;
+    color:#8a94a4;
+    text-align:center;
+    line-height:1.4
+}
+.ns-chart-caption{
+    text-align:center;
+    color:#657186;
+    font-size:12px;
+    margin:14px 0 8px
+}
+.ns-chart-layout{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:18px;
+    min-height:130px
+}
+.ns-donut{
+    width:126px;
+    height:126px;
+    border-radius:50%;
+    display:grid;
+    place-items:center;
+    flex-shrink:0
+}
+.ns-donut-hole{
+    width:68px;
+    height:68px;
+    border-radius:50%;
+    background:white;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center
+}
+.ns-donut-hole strong{
+    font-size:18px
+}
+.ns-donut-hole span{
+    font-size:10px;
+    color:#7b8493
+}
+.ns-legend{
+    display:flex;
+    flex-direction:column;
+    gap:9px;
+    font-size:11px;
+    color:#596579
+}
+.ns-legend span{
+    display:flex;
+    align-items:center;
+    gap:7px
+}
+.dot{
+    width:9px;
+    height:9px;
+    border-radius:2px;
+    display:inline-block
+}
+.positive-dot{
+    background:#16a34a
+}
+.neutral-dot{
+    background:#f4b740
+}
+.negative-dot{
+    background:#e11d48
+}
+.ns-highlights-grid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:14px;
+    margin-top:16px
+}
+.ns-highlight{
+    background:#fff;
+    border:1px solid #e5eaf0;
+    border-radius:11px;
+    overflow:hidden;
+    box-shadow:0 2px 7px #16233a0b
+}
+.ns-highlight-heading{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:10px 14px;
+    font-size:12px
+}
+.ns-positive .ns-highlight-heading{
+    background:#d9fbe9;
+    color:#166534
+}
+.ns-negative .ns-highlight-heading{
+    background:#ffe0e5;
+    color:#9f1239
+}
+.ns-strength{
+    font-size:10px;
+    padding:4px 8px;
+    border-radius:12px;
+    background:#16864b;
+    color:white
+}
+.ns-negative .ns-strength{
+    background:#d61f45
+}
+.ns-highlight-body{
+    padding:13px 15px
+}
+.ns-highlight h3{
+    font-size:13px;
+    line-height:1.45;
+    margin:0 0 8px;
+    color:#273449
+}
+.ns-highlight p{
+    font-size:12px;
+    line-height:1.5;
+    color:#526075;
+    margin:0 0 10px
+}
+.ns-meta{
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    flex-wrap:wrap;
+    font-size:10px;
+    color:#8791a1
+}
+.ns-highlight a,.ns-news-item>a{
+    display:inline-block;
+    margin-top:9px;
+    color:#1764d8;
+    text-decoration:none;
+    font-size:11px;
+    font-weight:700
+}
+.ns-lower-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+    margin-top:16px
+}
+.ns-event-list,.ns-tags{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-top:12px
+}
+.ns-event-list span,.ns-tags span{
+    background:#eff6ff;
+    color:#1e40af;
+    padding:6px 9px;
+    border-radius:18px;
+    font-size:11px;
+    text-transform:capitalize
+}
+.ns-event-list b{
+    margin-left:4px
+}
+.ns-events>p,.ns-conflicts>p{
+    font-size:12px;
+    color:#64748b;
+    line-height:1.5
+}
+.ns-conflict{
+    margin-top:10px;
+    padding:10px;
+    background:#fff7ed;
+    border:1px solid #fed7aa;
+    border-radius:8px;
+    font-size:12px
+}
+.ns-conflict p{
+    color:#64748b
+}
+.ns-conflict a{
+    color:#1d4ed8
+}
+.ns-all-news{
+    margin-top:16px
+}
+.ns-all-news-heading{
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    align-items:center
+}
+.ns-all-news-heading p{
+    margin:5px 0 0;
+    font-size:11px;
+    color:#8390a1
+}
+.ns-all-news-heading button{
+    background:#edf4ff;
+    border:1px solid #d6e5ff;
+    color:#1756b2;
+    border-radius:7px;
+    padding:9px 12px;
+    font-weight:700;
+    cursor:pointer;
+    white-space:nowrap
+}
+.ns-news-list{
+    display:grid;
+    gap:11px;
+    margin-top:15px
+}
+.ns-news-item{
+    border:1px solid #e8edf3;
+    border-radius:9px;
+    padding:13px
+}
+.ns-news-heading{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:10px;
+    color:#7b8493
+}
+.ns-badge{
+    font-size:10px;
+    text-transform:uppercase;
+    font-weight:800;
+    padding:5px 9px;
+    border-radius:20px
+}
+.ns-badge.ns-positive{
+    background:#dcfce7;
+    color:#166534
+}
+.ns-badge.ns-negative{
+    background:#ffe4e6;
+    color:#9f1239
+}
+.ns-badge.ns-neutral{
+    background:#e2e8f0;
+    color:#334155
+}
+.ns-news-item h3{
+    font-size:13px;
+    margin:9px 0 6px
+}
+.ns-news-item p{
+    font-size:12px;
+    color:#5c687b;
+    line-height:1.5
+}
+.ns-news-item small{
+    display:block;
+    color:#8993a2;
+    font-size:10px;
+    margin-top:7px
+}
+.ns-disclaimer{
+    margin:14px 0 4px;
+    padding:12px 14px;
+    background:#fff8e7;
+    border:1px solid #f8e7b8;
+    border-radius:9px;
+    color:#8a6413;
+    font-size:11px;
+    line-height:1.5
+}
+.ns-error{
+    margin-top:13px;
+    padding:12px;
+    background:#fff1f2;
+    color:#be123c;
+    border-radius:8px;
+    font-size:13px
+}
+.ns-loading,.ns-empty-state{
+    margin-top:16px;
+    padding:20px;
+    background:#fff;
+    border:1px solid #e7ebf1;
+    border-radius:10px;
+    color:#64748b;
+    font-size:13px
+}
+.ns-empty-state{
+    text-align:center
+}
+.ns-news-item .ns-tags{
+    margin-top:8px
+}
+@media(max-width:900px){
+    .ns-overview-grid{
+        grid-template-columns:1fr 1fr
+    }
+    .ns-classification{
+        grid-column:1/-1
+    }
+    .ns-stockbar{
+        flex-wrap:wrap
+    }
+    .ns-stock-actions{
+        margin-left:0;
+        width:100%;
+        flex-wrap:wrap
+    }
+}
+@media(max-width:620px){
+    .ns-page{
+        padding:10px
+    }
+    .ns-topbar{
+        align-items:stretch;
+        flex-direction:column
+    }
+    .ns-search input{
+        flex:1;
+        width:100%;
+        min-width:0
+    }
+    .ns-overview-grid,.ns-highlights-grid,.ns-lower-grid{
+        grid-template-columns:1fr
+    }
+    .ns-classification{
+        grid-column:auto
+    }
+    .ns-stockbar{
+        align-items:flex-start
+    }
+    .ns-market-info{
+        flex-direction:column;
+        align-items:flex-start;
+        gap:4px
+    }
+    .ns-stock-actions{
+        gap:7px
+    }
+    .ns-all-news-heading{
+        align-items:flex-start;
+        flex-direction:column
+    }
+    .ns-chart-layout{
+        gap:12px
+    }
+}
+

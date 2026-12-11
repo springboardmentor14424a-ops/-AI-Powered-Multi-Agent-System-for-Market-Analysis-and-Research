@@ -779,3 +779,182 @@ select {
     font-size: 19px;
   }
 }
+
+
+/* ==================================
+   THEME TOGGLE BUTTON
+================================== */
+
+.theme-toggle {
+  padding: 9px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.theme-toggle:hover {
+  background: #e2e8f0;
+}
+
+/* ==================================
+   DARK MODE
+================================== */
+
+.dashboard-container.dark-mode {
+  background: #111827;
+  color: #f1f5f9;
+}
+
+.dark-mode .main-content {
+  background: #111827;
+  color: #f1f5f9;
+}
+
+.dark-mode .sidebar {
+  background: #172033;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+.dark-mode .main-content,
+.dark-mode .page-content {
+  color: #f1f5f9;
+}
+
+.dark-mode .top-header {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+.dark-mode .page-heading h2,
+.dark-mode .page-heading h3,
+.dark-mode h2,
+.dark-mode h3 {
+  color: #f1f5f9;
+}
+
+.dark-mode p,
+.dark-mode label,
+.dark-mode small {
+  color: #cbd5e1;
+}
+
+.dark-mode .form-card,
+.dark-mode .information-card,
+.dark-mode .profile-card,
+.dark-mode .search-card,
+.dark-mode .report-card,
+.dark-mode .table-wrapper {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+.dark-mode input,
+.dark-mode select,
+.dark-mode textarea {
+  background: #334155;
+  color: #f8fafc;
+  border-color: #475569;
+}
+
+.dark-mode input::placeholder {
+  color: #94a3b8;
+}
+
+.dark-mode .stock-table {
+  background: #1e293b;
+  color: #f1f5f9;
+}
+
+.dark-mode .stock-table th {
+  background: #334155;
+  color: #f8fafc;
+}
+
+.dark-mode .stock-table td {
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+.dark-mode .sidebar-link {
+  color: #cbd5e1;
+}
+
+.dark-mode .sidebar-link:hover,
+.dark-mode .sidebar-link.active {
+  background: #334155;
+  color: #ffffff;
+}
+
+.dark-mode .global-search {
+  background: #334155;
+}
+
+.dark-mode .global-search input {
+  background: transparent;
+  color: white;
+}
+
+.dark-mode .content-tabs {
+  border-color: #475569;
+}
+
+.dark-mode .content-tab {
+  color: #cbd5e1;
+}
+
+.dark-mode .alert-message {
+  background: #334155;
+  color: #f8fafc;
+}
+
+/* ==================================
+   BRIGHT MODE
+================================== */
+
+.dashboard-container.light-mode {
+  background: #f5f7fb;
+  color: #1e293b;
+}
+
+.light-mode .main-content {
+  background: #f5f7fb;
+  color: #1e293b;
+}
+
+/* ==================================
+   THEME TRANSITION
+================================== */
+
+.dashboard-container,
+.dashboard-container * {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+/* Keep button interaction smooth */
+.theme-toggle {
+  transition: background-color 0.25s ease;
+}
+
+/* ==================================
+   RESPONSIVE THEME BUTTON
+================================== */
+
+@media (max-width: 600px) {
+  .theme-toggle {
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+}
+
+

@@ -3,6 +3,7 @@ import pandas as pd
 import numpy as np
 
 from app.fundamental_analysis_agent import run_fundamental_analysis
+from app.news_sentiment_agent import run_news_sentiment_analysis
 from app.technical_analysis_agent import TechnicalAnalysisAgent
 import traceback
 from unittest import result
@@ -974,3 +975,30 @@ def get_technical_analysis(
             status_code=500,
             detail=f"Technical analysis failed: {str(e)}"
         )
+
+
+# MODULE 5: NEWS AND SENTIMENT ANALYSIS
+@app.get("/stocks/{ticker}/news-sentiment")
+def get_news_sentiment(
+    ticker: str,
+    limit: int = Query(default=20, ge=1, le=50),
+    include_official_filings: bool = Query(default=True),
+    current_user: User = Depends(get_authenticated_user)
+):
+    """Retrieve recent financial news and official SEC filings, then classify sentiment/events."""
+    try:
+        return run_news_sentiment_analysis(
+            ticker=ticker,
+            limit=limit,
+            include_official_filings=include_official_filings
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        print("NEWS SENTIMENT ERROR:", repr(error), flush=True)
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=502,
+            detail=f"News and sentiment analysis failed for {ticker}: {str(error)}"
+        )
+
