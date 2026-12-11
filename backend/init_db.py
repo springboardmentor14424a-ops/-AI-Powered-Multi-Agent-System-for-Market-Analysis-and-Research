@@ -1,7 +1,28 @@
+import os
 import sys
 import logging
+
+# Ensure backend/ is on sys.path even when executed directly as `python backend/init_db.py`
+BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+os.environ.setdefault("DISABLE_SQLALCHEMY_CEXT", "1")
+
 from app.database import engine, Base
-from app.models import User, SavedStock, ResearchTask, UserPreference
+from app.models import (
+    User,
+    SavedStock,
+    ResearchTask,
+    ResearchReport,
+    AgentResult,
+    SourceDocument,
+    UserPreference,
+    MarketDataRecord,
+    CompanyProfile,
+    CompanyFinancial,
+    DataValidationLog,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("init_db")

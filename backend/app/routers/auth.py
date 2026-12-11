@@ -33,18 +33,22 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
         email=clean_email,
         password_hash=hashed_pwd
     )
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+    try:
+        db.add(new_user)
+        db.flush()  # Assigns new_user.user_id without committing partial user state
 
-    # Initialize default user preferences
-    default_prefs = UserPreference(
-        user_id=new_user.user_id,
-        preferred_market="NSE",
-        preferred_analysis_period="6 Months"
-    )
-    db.add(default_prefs)
-    db.commit()
+        # Initialize default user preferences in the same atomic transaction
+        default_prefs = UserPreference(
+            user_id=new_user.user_id,
+            preferred_market="NSE",
+            preferred_analysis_period="6 Months"
+        )
+        db.add(default_prefs)
+        db.commit()
+        db.refresh(new_user)
+    except Exception:
+        db.rollback()
+        raise
 
     return new_user
 

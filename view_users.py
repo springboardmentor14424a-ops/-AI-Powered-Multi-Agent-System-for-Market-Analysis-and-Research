@@ -1,7 +1,10 @@
 import sqlite3
 import os
 
-db_path = r'backend\stock_research.db' if os.path.exists(r'backend\stock_research.db') else 'stock_research.db'
+base_dir = os.path.dirname(os.path.abspath(__file__))
+backend_db = os.path.join(base_dir, "backend", "stock_research.db")
+root_db = os.path.join(base_dir, "stock_research.db")
+db_path = backend_db if os.path.exists(backend_db) else root_db
 conn = sqlite3.connect(db_path)
 cur = conn.cursor()
 cur.execute('SELECT user_id, full_name, email, password_hash, created_at FROM users')
