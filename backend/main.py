@@ -1,8 +1,12 @@
+import secrets
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -15,6 +19,10 @@ import schemas
 import technical_analysis
 from database import Base, engine, get_db
 from security import create_token, get_current_user, hash_password, verify_password
+
+
+# Your Google Web Client ID (ends in .apps.googleusercontent.com). Not the Client Secret.
+GOOGLE_CLIENT_ID = "PASTE_YOUR_CLIENT_ID_HERE"
 
 
 @asynccontextmanager
@@ -63,6 +71,41 @@ def login(body: schemas.LoginIn, db: Session = Depends(get_db)):
     user = db.scalar(select(models.User).where(models.User.email == body.email.lower()))
     if user is None or not verify_password(body.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password.")
+    return schemas.TokenOut(access_token=create_token(user.user_id))
+
+
+# ---------- Continue with Google ----------
+class GoogleLoginIn(BaseModel):
+    credential: str
+
+
+@app.post("/api/auth/google", response_model=schemas.TokenOut)
+def google_login(body: GoogleLoginIn, db: Session = Depends(get_db)):
+    try:
+        info = google_id_token.verify_oauth2_token(
+            body.credential,
+            google_requests.Request(),
+            GOOGLE_CLIENT_ID,
+            clock_skew_in_seconds=10,
+        )
+    except ValueError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google sign-in failed.")
+
+    if not info.get("email_verified"):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google email is not verified.")
+
+    email = info["email"].lower()
+    user = db.scalar(select(models.User).where(models.User.email == email))
+    if user is None:  # first Google sign-in, so create the account
+        user = models.User(
+            full_name=info.get("name") or email.split("@")[0],
+            email=email,
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
     return schemas.TokenOut(access_token=create_token(user.user_id))
 
 

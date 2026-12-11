@@ -8,3 +8,6 @@ email-validator
 python-dotenv
 yfinance
 pandas
+
+google-auth
+requests
