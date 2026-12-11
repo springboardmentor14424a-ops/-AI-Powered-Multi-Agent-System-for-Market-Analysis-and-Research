@@ -22,10 +22,12 @@ import {
   Plus,
   Compass,
   ChevronDown,
-  Activity
+  Activity,
+  Newspaper
 } from 'lucide-react';
 import { marketApi, watchlistApi } from '../services/api';
 import TechnicalAnalysisPanel from './TechnicalAnalysisPanel';
+import NewsSentimentPanel from './NewsSentimentPanel';
 
 const POPULAR_EQUITIES = {
   NSE: [
@@ -94,6 +96,7 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
   const [financials, setFinancials] = useState(null);
   const [fundamentalAnalysis, setFundamentalAnalysis] = useState(null);
   const [technicalAnalysis, setTechnicalAnalysis] = useState(null);
+  const [newsSentiment, setNewsSentiment] = useState(null);
   const [financialPeriod, setFinancialPeriod] = useState('annual'); // annual | quarterly
   const [financialTab, setFinancialTab] = useState('income'); // income | balance | cashflow | ratios
   const [chartPeriod, setChartPeriod] = useState('6 Months');
@@ -135,6 +138,10 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
       // 5. Load Technical Analysis Agent Report
       const tech = await marketApi.getTechnicalAnalysis(ticker, market, chartPeriod);
       setTechnicalAnalysis(tech);
+
+      // 6. Load Module 5: News & Sentiment Analysis Agent Report
+      const newsSent = await marketApi.getNewsSentiment(ticker, market);
+      setNewsSentiment(newsSent);
     } catch (err) {
       setErrorMsg(err.message || 'Error retrieving market data.');
     } finally {
@@ -736,6 +743,29 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
           </button>
 
           <button
+            onClick={() => setActiveSubTab('news_sentiment')}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
+              activeSubTab === 'news_sentiment'
+                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Newspaper className="w-3.5 h-3.5 text-[#be6543]" />
+            <span>News & Sentiment Agent</span>
+            {newsSentiment?.overall_sentiment && (
+              <span className={`ml-1 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full ${
+                newsSentiment.overall_sentiment === 'Positive'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : newsSentiment.overall_sentiment === 'Negative'
+                  ? 'bg-rose-100 text-rose-800'
+                  : 'bg-slate-100 text-slate-700'
+              }`}>
+                {newsSentiment.overall_sentiment}
+              </span>
+            )}
+          </button>
+
+          <button
             onClick={() => setActiveSubTab('profile')}
             className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
               activeSubTab === 'profile'
@@ -836,6 +866,11 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
           {/* TAB 1A: MODULE 4 - TECHNICAL ANALYSIS AGENT */}
           {activeSubTab === 'technical' && (
             <TechnicalAnalysisPanel data={technicalAnalysis} isLoading={isLoading} />
+          )}
+
+          {/* TAB 1C: MODULE 5 - NEWS & SENTIMENT ANALYSIS AGENT */}
+          {activeSubTab === 'news_sentiment' && (
+            <NewsSentimentPanel data={newsSentiment} isLoading={isLoading} />
           )}
 
           {/* TAB 1B: MODULE 3 - FUNDAMENTAL ANALYSIS AGENT */}

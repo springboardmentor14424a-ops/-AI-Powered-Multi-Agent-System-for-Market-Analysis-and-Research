@@ -14,11 +14,13 @@ from app.schemas import (
     ProviderKeyUpdate,
     FundamentalAuditRequest,
     TechnicalAuditRequest,
+    NewsSentimentAuditRequest,
 )
 from app.services.market_data_service import market_service
 from app.services.data_validator import MarketDataValidator
 from app.services.fundamental_analyzer import FundamentalAnalysisEngine
 from app.services.technical_analyzer import TechnicalAnalysisEngine
+from app.services.news_sentiment_analyzer import NewsSentimentAnalysisEngine
 
 logger = logging.getLogger("stock_research.market_router")
 
@@ -290,5 +292,43 @@ def analyze_custom_technical_data(payload: TechnicalAuditRequest):
         period=payload.period,
         interval=payload.interval,
         custom_ohlcv=custom_ohlcv
+    )
+
+
+@router.get("/news-sentiment/{ticker}")
+def get_news_and_sentiment(
+    ticker: str,
+    market: str = Query("NSE", description="Exchange: NSE, BSE, NASDAQ, or NYSE"),
+    company_name: Optional[str] = Query(None, description="Optional company name override"),
+    db: Session = Depends(get_db)
+):
+    """
+    Module 5: News and Sentiment Analysis Agent.
+    Retrieves recent financial news from permitted sources and official company announcements,
+    identifies earnings/acquisitions/regulatory developments, classifies sentiment (Positive/Negative/Neutral),
+    attaches source links & publication dates, and flags conflicting reports or uncertain information.
+    """
+    clean_ticker = ticker.strip().upper()
+    clean_market = market.strip().upper()
+    return NewsSentimentAnalysisEngine.analyze(
+        ticker=clean_ticker,
+        market=clean_market,
+        company_name=company_name,
+        db=db
+    )
+
+
+@router.post("/news-sentiment/audit")
+def audit_custom_news_and_sentiment(payload: NewsSentimentAuditRequest):
+    """
+    Analyze custom or incoming financial news items and corporate announcements
+    for event extraction (earnings, acquisitions, regulatory), sentiment classification,
+    investor relevance, and conflicting/uncertain information detection.
+    """
+    return NewsSentimentAnalysisEngine.analyze(
+        ticker=payload.ticker,
+        market=payload.market,
+        company_name=payload.company_name,
+        custom_items=payload.items
     )
 

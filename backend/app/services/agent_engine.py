@@ -64,25 +64,49 @@ class TechnicalAgent:
         }
 
 class SentimentAgent:
-    """Tracks news, institutional liquidity (FII/DII), and analyst consensus."""
+    """Tracks news, official company announcements, corporate events, and sentiment consensus."""
 
     @staticmethod
     def analyze(ticker: str, market: str) -> Dict[str, Any]:
-        score = 75 if market in ["NSE", "BSE"] else 82
-        flow = "Net Institutional Accumulation (+₹1,420 Cr FII / DII net buy)" if market in ["NSE", "BSE"] else "Institutional Overweight Accumulation"
-        news = "Quarterly guidance revisions positive; strong order-book execution highlighted by management."
+        from app.services.news_sentiment_analyzer import NewsSentimentAnalysisEngine
+
+        report = NewsSentimentAnalysisEngine.analyze(ticker=ticker, market=market)
+        score = report.get("sentiment_score", 70)
+        overall = report.get("overall_sentiment", "Neutral")
+        mood = (
+            "Optimistic & Constructive"
+            if overall == "Positive"
+            else ("Cautious / Risk-Off" if overall == "Negative" else "Balanced / Mixed")
+        )
+        flow = (
+            "Net Institutional Accumulation (+₹1,420 Cr FII / DII net buy)"
+            if market in ["NSE", "BSE"]
+            else "Institutional Overweight Accumulation"
+        )
+        key_events = report.get("key_events", [])
+        top_event = key_events[0]["headline"] if key_events else "No major corporate event flagged."
 
         return {
             "agent_name": "Sentiment Agent",
             "sentiment_score": f"{score}/100",
-            "mood": "Optimistic & Constructive",
+            "overall_sentiment": overall,
+            "mood": mood,
             "institutional_flow": flow,
-            "news_catalyst": news,
-            "social_buzz": "Bullish discussions across Bloomberg, MoneyControl, and economic wires.",
-            "summary": (
-                f"Sentiment composite registers {score}/100 with continuous institutional support. "
-                f"Corporate filings reflect steady forward visibility without significant negative overhangs."
-            )
+            "news_catalyst": top_event,
+            "social_buzz": (
+                f"Analyzed {report.get('total_items_analyzed', 0)} permitted financial news & official filing items "
+                f"({report['sentiment_breakdown']['positive']} Positive, "
+                f"{report['sentiment_breakdown']['negative']} Negative, "
+                f"{report['sentiment_breakdown']['neutral']} Neutral)."
+            ),
+            "sentiment_breakdown": report.get("sentiment_breakdown", {}),
+            "event_counts": report.get("event_counts", {}),
+            "key_events": key_events,
+            "official_announcements": report.get("official_announcements", []),
+            "news_articles": report.get("news_articles", []),
+            "conflicts_and_uncertainties": report.get("conflicts_and_uncertainties", []),
+            "sources": report.get("sources", []),
+            "summary": report.get("summary", ""),
         }
 
 class RiskAgent:

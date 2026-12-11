@@ -147,6 +147,9 @@ def create_research_task(
             f"https://finance.yahoo.com/quote/{ticker_clean}"
         )
     ]
+    for src in sentiment_report.get("sources", [])[:3]:
+        if src.get("url") and src.get("title"):
+            sources.append((f"[{src.get('source_name', 'Source')}] {src['title'][:180]}", src["url"][:490]))
     for title, url in sources:
         doc = SourceDocument(
             task_id=new_task.task_id,

@@ -108,7 +108,7 @@ export default function TaskReportModal({ task, onClose }) {
                 <span className="text-slate-800 font-bold">{agents?.FundamentalAgent?.revenue_growth || '+16.4% YoY'}</span>
               </div>
               <p className="text-[11px] text-slate-600 mt-2 leading-relaxed font-sans">
-                {agents?.FundamentalAgent?.notes}
+                {agents?.FundamentalAgent?.notes || agents?.FundamentalAgent?.summary}
               </p>
             </div>
           </div>
@@ -166,10 +166,10 @@ export default function TaskReportModal({ task, onClose }) {
                 <span className="text-[#be6543] font-bold">{agents?.SentimentAgent?.sentiment_score || '78/100'}</span>
               </div>
               <p className="text-[11px] text-slate-600 mt-2 leading-relaxed font-sans">
-                {agents?.SentimentAgent?.institutional_activity}
+                {agents?.SentimentAgent?.institutional_flow || agents?.SentimentAgent?.institutional_activity}
               </p>
               <p className="text-[11px] text-slate-500 font-sans">
-                {agents?.SentimentAgent?.news_sentiment}
+                {agents?.SentimentAgent?.news_catalyst || agents?.SentimentAgent?.news_sentiment || agents?.SentimentAgent?.summary}
               </p>
             </div>
           </div>
@@ -190,7 +190,7 @@ export default function TaskReportModal({ task, onClose }) {
                 <span className="text-slate-800 font-bold">{agents?.RiskAgent?.beta || '1.08'}</span>
               </div>
               <p className="text-[11px] text-slate-600 mt-2 leading-relaxed font-sans">
-                {agents?.RiskAgent?.drawdown_risk}
+                {agents?.RiskAgent?.drawdown_risk || agents?.RiskAgent?.summary}
               </p>
             </div>
           </div>

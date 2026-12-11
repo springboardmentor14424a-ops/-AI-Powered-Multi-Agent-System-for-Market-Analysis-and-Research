@@ -263,3 +263,14 @@ class TechnicalAuditRequest(BaseModel):
     points: List[dict] = Field(default_factory=list)
 
 
+# =========================================================
+# MODULE 5: NEWS & SENTIMENT ANALYSIS AGENT SCHEMAS
+# =========================================================
+
+class NewsSentimentAuditRequest(BaseModel):
+    ticker: str
+    market: str = "NSE"
+    company_name: Optional[str] = None
+    items: List[dict] = Field(default_factory=list)
+
+
