@@ -4,6 +4,7 @@ import { api, clearToken } from "../api.js";
 import StockSearch from "../components/StockSearch.jsx";
 import PricePanel from "../components/PricePanel.jsx";
 import WatchlistForecast from "../components/WatchlistForecast.jsx";
+import { RiskPage } from "../components/RiskPanel.jsx";
 
 const MARKETS = [
   ["NSE", "NSE – National Stock Exchange of India"],
@@ -20,6 +21,7 @@ const PAGES = [
   ["home", "Home", "🏠"],
   ["search", "Stock search", "🔎"],
   ["watchlist", "Watchlist", "⭐"],
+  ["risk", "Risk analysis", "⚠️"],
   ["history", "Research history", "🕘"],
   ["preferences", "Preferences", "⚙️"],
 ];
@@ -183,6 +185,10 @@ export default function Dashboard() {
                 <strong>⭐ Watchlist</strong>
                 <span>Your saved stocks, with quick links to view prices or start research.</span>
               </a>
+              <a className="card quick" href="#risk">
+                <strong>⚠️ Risk analysis</strong>
+                <span>Compare the risks of one company or your whole watchlist.</span>
+              </a>
               <a className="card quick" href="#history">
                 <strong>🕘 Research history</strong>
                 <span>Every research task you have started.</span>
@@ -243,6 +249,16 @@ export default function Dashboard() {
             {watchlist.length > 0 && (
               <WatchlistForecast tickers={watchlist.map((s) => s.ticker)} onError={handle} />
             )}
+          </>
+        )}
+
+        {page === "risk" && (
+          <>
+            <h1>Risk analysis</h1>
+            <p className="muted">All agents’ findings and risks in one place.</p>
+            {alertBox}
+
+            <RiskPage watchlist={watchlist} market={prefs.preferred_market} />
           </>
         )}
 

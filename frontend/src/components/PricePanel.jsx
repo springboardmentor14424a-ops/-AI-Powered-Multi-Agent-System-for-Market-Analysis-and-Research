@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import NewsPanel from "./NewsPanel";
+import JumpButtons from "./JumpButtons";
 
 // ---------------------------------------------------------------------------
 // Hover helpers (new): they make every chart show the date and values when you
@@ -379,6 +380,8 @@ export default function PricePanel({ ticker, period, market, onClose, onError, o
           <button className="btn btn-ghost" onClick={onClose}>Close</button>
         </span>
       </div>
+
+      <JumpButtons />
 
       {!history && !error && <p className="muted">Fetching data from Yahoo Finance...</p>}
       {error && <div className="alert alert-error">{error}</div>}

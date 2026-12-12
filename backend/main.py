@@ -22,7 +22,7 @@ from security import create_token, get_current_user, hash_password, verify_passw
 
 
 # Your Google Web Client ID (ends in .apps.googleusercontent.com). Not the Client Secret.
-GOOGLE_CLIENT_ID = "PASTE_YOUR_CLIENT_ID_HERE"
+GOOGLE_CLIENT_ID = "976269515974-hs9c7r1c4sfuicu48qb9l2cm9bkefeev.apps.googleusercontent.com"
 
 
 @asynccontextmanager
@@ -375,4 +375,21 @@ def stock_news_analysis(
         return news_analysis.run_news_agent(symbol)
     except Exception as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"News analysis failed: {exc}")
+
+
+# ---------- Module 6: Risk Analysis Agent ----------
+import risk_analysis
+
+
+@app.get("/api/stocks/{ticker}/risk-analysis")
+def stock_risk_analysis(
+    ticker: str,
+    market: schemas.Market | None = None,
+    user: models.User = Depends(get_current_user),
+):
+    symbol = marketdata.normalize_ticker(ticker, market or "")
+    try:
+        return risk_analysis.run_risk_agent(symbol)
+    except Exception as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Risk analysis failed: {exc}")
     
