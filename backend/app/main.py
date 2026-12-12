@@ -1,3 +1,6 @@
+import math
+import numpy as np
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -26,6 +29,16 @@ app = FastAPI(
     title="Multi-Agent Stock Research Analyst",
     description="Backend API for stock research and user management",
     version="1.0.0"
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 from app.risk_agent import analyze_risk
 from app.supervisor_agent import run_full_research
@@ -256,7 +269,30 @@ def risk_analysis(symbol: str):
 
     return result
 # MODULE 4: SUPERVISOR AGENT
+def clean_non_finite_values(data):
+    if isinstance(data, dict):
+        return {
+            key: clean_non_finite_values(value)
+            for key, value in data.items()
+        }
 
+    elif isinstance(data, (list, tuple)):
+        return [
+            clean_non_finite_values(value)
+            for value in data
+        ]
+
+    elif isinstance(data, np.ndarray):
+        return clean_non_finite_values(data.tolist())
+
+    elif isinstance(data, np.generic):
+        return clean_non_finite_values(data.item())
+
+    elif isinstance(data, float):
+        if not math.isfinite(data):
+            return None
+
+    return data
 @app.get("/agents/research/{symbol}")
 def full_research(symbol: str):
 
@@ -268,17 +304,6 @@ def full_research(symbol: str):
             detail="Research could not be completed"
         )
 
-    return result# MODULE 4: SUPERVISOR AGENT
+    cleaned_result = clean_non_finite_values(result)
 
-@app.get("/agents/research/{symbol}")
-def full_research(symbol: str):
-
-    result = run_full_research(symbol)
-
-    if not result:
-        raise HTTPException(
-            status_code=404,
-            detail="Research could not be completed"
-        )
-
-    return result
+    return cleaned_result
