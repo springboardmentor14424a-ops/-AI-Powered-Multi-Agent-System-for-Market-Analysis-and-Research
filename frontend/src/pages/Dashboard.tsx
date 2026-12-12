@@ -19,6 +19,8 @@ import {
 import { InteractiveChart } from "../components/InteractiveChart";
 import { KeyRatiosGrid } from "../components/KeyRatiosGrid";
 import { MarketDataDetails } from "../components/MarketDataDetails";
+import { NewsSentimentPanel } from "../components/NewsSentimentPanel";
+import { RiskAnalysisPanel } from "../components/RiskAnalysisPanel";
 import { Sidebar } from "../components/Sidebar";
 import { StockHeader } from "../components/StockHeader";
 import { StockSearch } from "../components/StockSearch";
@@ -29,12 +31,15 @@ import { WatchlistSidebar } from "../components/WatchlistSidebar";
 import { buildDashboardReportMarkdown, safeFileStem, triggerBlobDownload } from "../utils/reportExport";
 import type {
   ActiveNavTab,
+  AgentWorkspaceTab,
   CompanyProfile,
   DataRetrievalLogItem,
   FinancialsResponse,
   FundamentalAnalysis,
+  NewsSentimentAnalysis,
   PriceHistoryResponse,
   ResearchTask,
+  RiskAnalysis,
   SearchHistoryEntry,
   StockSearchResult,
   TechnicalAnalysisResponse,
@@ -44,12 +49,22 @@ import type {
 
 const SEARCH_HISTORY_KEY = "stock_analyst_search_history_v1";
 
+const AGENT_WORKSPACE_LABELS: Record<AgentWorkspaceTab, string> = {
+  overview: "Overview",
+  fundamentals: "Fundamental Agent",
+  technical: "Technical Agent",
+  risk: "Risk Agent",
+  sentiment: "Sentiment Agent",
+  data: "Market Data & Logs",
+};
+
 export default function Dashboard() {
   const { user, logout } = useAuth();
 
   // Navigation & drawer state
   const [activeTab, setActiveTab] = useState<ActiveNavTab>("research");
-  const [watchlistOpen, setWatchlistOpen] = useState<boolean>(true);
+  const [activeAgentView, setActiveAgentView] = useState<AgentWorkspaceTab>("overview");
+  const [watchlistOpen, setWatchlistOpen] = useState<boolean>(false);
 
   // Selected stock starts empty until the user searches and selects a company
   const [selectedStock, setSelectedStock] = useState<StockSearchResult | null>(null);
@@ -64,6 +79,10 @@ export default function Dashboard() {
   const [technicalError, setTechnicalError] = useState<string | null>(null);
   const [financials, setFinancials] = useState<FinancialsResponse | null>(null);
   const [fundamentals, setFundamentals] = useState<FundamentalAnalysis | null>(null);
+  const [riskAnalysis, setRiskAnalysis] = useState<RiskAnalysis | null>(null);
+  const [riskError, setRiskError] = useState<string | null>(null);
+  const [newsSentiment, setNewsSentiment] = useState<NewsSentimentAnalysis | null>(null);
+  const [newsError, setNewsError] = useState<string | null>(null);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [tasks, setTasks] = useState<ResearchTask[]>([]);
   const [retrievals, setRetrievals] = useState<DataRetrievalLogItem[]>([]);
@@ -74,6 +93,8 @@ export default function Dashboard() {
   const [loadingPrices, setLoadingPrices] = useState(false);
   const [pricesError, setPricesError] = useState<string | null>(null);
   const [loadingTechnical, setLoadingTechnical] = useState(false);
+  const [loadingRisk, setLoadingRisk] = useState(false);
+  const [loadingNews, setLoadingNews] = useState(false);
   const [watchlistUpdating, setWatchlistUpdating] = useState(false);
 
   // Dedicated Search History state (persisted per browser, starts empty without hardcoded stocks)
@@ -168,15 +189,21 @@ export default function Dashboard() {
     };
   }, [selectedStock?.ticker, selectedStock?.market, loadRetrievals]);
 
-  // Load price chart & technical analysis data when a company is selected or period changes
+  // Load price chart, technical analysis, risk analysis & news sentiment when a company is selected or period changes
   useEffect(() => {
     if (!selectedStock) {
       setPricesData(null);
       setPricesError(null);
       setTechnicalData(null);
       setTechnicalError(null);
+      setRiskAnalysis(null);
+      setRiskError(null);
+      setNewsSentiment(null);
+      setNewsError(null);
       setLoadingPrices(false);
       setLoadingTechnical(false);
+      setLoadingRisk(false);
+      setLoadingNews(false);
       return;
     }
 
@@ -185,11 +212,17 @@ export default function Dashboard() {
     setPricesError(null);
     setLoadingTechnical(true);
     setTechnicalError(null);
+    setLoadingRisk(true);
+    setRiskError(null);
+    setLoadingNews(true);
+    setNewsError(null);
 
     Promise.allSettled([
       marketApi.getPrices(selectedStock.market, selectedStock.ticker, period),
       marketApi.getTechnical(selectedStock.market, selectedStock.ticker, period),
-    ]).then(([pricesRes, techRes]) => {
+      marketApi.getRisk(selectedStock.market, selectedStock.ticker, period),
+      marketApi.getNews(selectedStock.market, selectedStock.ticker, period),
+    ]).then(([pricesRes, techRes, riskRes, newsRes]) => {
       if (!isSubscribed) return;
       if (pricesRes.status === "fulfilled") {
         setPricesData(pricesRes.value);
@@ -208,6 +241,25 @@ export default function Dashboard() {
         setTechnicalError(techRes.reason?.message || "Technical indicator analysis unavailable.");
       }
       setLoadingTechnical(false);
+
+      if (riskRes.status === "fulfilled") {
+        setRiskAnalysis(riskRes.value.analysis);
+        setRiskError(null);
+      } else {
+        setRiskAnalysis(null);
+        setRiskError(riskRes.reason?.message || "Risk and volatility analysis unavailable.");
+      }
+      setLoadingRisk(false);
+
+      if (newsRes.status === "fulfilled") {
+        setNewsSentiment(newsRes.value.analysis);
+        setNewsError(null);
+      } else {
+        setNewsSentiment(null);
+        setNewsError(newsRes.reason?.message || "News and sentiment analysis unavailable.");
+      }
+      setLoadingNews(false);
+
       loadRetrievals();
     });
 
@@ -215,6 +267,11 @@ export default function Dashboard() {
       isSubscribed = false;
     };
   }, [selectedStock?.ticker, selectedStock?.market, period, loadRetrievals]);
+
+  const handleSelectAgent = (agent: AgentWorkspaceTab) => {
+    setActiveAgentView(agent);
+    setActiveTab("research");
+  };
 
   // Stock selection handler
   const handleSelectStock = (stock: StockSearchResult) => {
@@ -305,6 +362,8 @@ export default function Dashboard() {
       <Sidebar
         activeTab={activeTab}
         onTabChange={(t) => setActiveTab(t)}
+        activeAgentView={activeAgentView}
+        onSelectAgent={handleSelectAgent}
         watchlistCount={watchlist.length}
         searchHistoryCount={searchHistory.length}
       />
@@ -354,6 +413,21 @@ export default function Dashboard() {
             <div className="research-tab-view">
               <div className="web-discovery-hero">
                 <span className="discovery-eyebrow">Web Equity Intelligence Workspace</span>
+                {activeAgentView !== "overview" && (
+                  <div className="discovery-target-agent-pill">
+                    <span>
+                      Direct Agent Mode: <strong>{AGENT_WORKSPACE_LABELS[activeAgentView]}</strong> —
+                      select a stock below to open this agent directly
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-link-inline"
+                      onClick={() => setActiveAgentView("overview")}
+                    >
+                      Reset to Overview
+                    </button>
+                  </div>
+                )}
                 <h2 className="discovery-title">Search Any Listed Company to Begin Research</h2>
                 <p className="discovery-subtitle">
                   Connects to live Yahoo Finance &amp; SEC EDGAR feeds across{" "}
@@ -457,7 +531,7 @@ export default function Dashboard() {
                   <button
                     type="button"
                     className="btn-download-report"
-                    disabled={loadingStockData && loadingTechnical && loadingPrices}
+                    disabled={loadingStockData && loadingTechnical && loadingPrices && loadingRisk && loadingNews}
                     onClick={() => {
                       const md = buildDashboardReportMarkdown({
                         stock: selectedStock,
@@ -466,22 +540,24 @@ export default function Dashboard() {
                         pricesData,
                         technical: technicalData?.analysis || null,
                         fundamentals,
+                        risk: riskAnalysis,
+                        newsSentiment,
                       });
                       const dateTag = new Date().toISOString().slice(0, 10);
                       triggerBlobDownload(
-                        `${safeFileStem(selectedStock.ticker)}_analysis_report_${dateTag}.md`,
+                        `${safeFileStem(selectedStock.ticker)}_full_multi_agent_report_${dateTag}.md`,
                         md,
                         "text/markdown;charset=utf-8"
                       );
                     }}
                   >
                     <IconDownload size={15} />
-                    <span>Download Report (.MD)</span>
+                    <span>Download Full Report (.MD)</span>
                   </button>
                   <button
                     type="button"
                     className="btn-download-report"
-                    disabled={loadingStockData && loadingTechnical && loadingPrices}
+                    disabled={loadingStockData && loadingTechnical && loadingPrices && loadingRisk && loadingNews}
                     onClick={() => {
                       const txt = buildDashboardReportMarkdown({
                         stock: selectedStock,
@@ -490,10 +566,12 @@ export default function Dashboard() {
                         pricesData,
                         technical: technicalData?.analysis || null,
                         fundamentals,
+                        risk: riskAnalysis,
+                        newsSentiment,
                       });
                       const dateTag = new Date().toISOString().slice(0, 10);
                       triggerBlobDownload(
-                        `${safeFileStem(selectedStock.ticker)}_analysis_report_${dateTag}.txt`,
+                        `${safeFileStem(selectedStock.ticker)}_full_multi_agent_report_${dateTag}.txt`,
                         txt,
                         "text/plain;charset=utf-8"
                       );
@@ -508,7 +586,7 @@ export default function Dashboard() {
                     onClick={() => window.print()}
                   >
                     <IconPrinter size={15} />
-                    <span>Print / PDF</span>
+                    <span>Print Full PDF</span>
                   </button>
                 </div>
               </div>
@@ -535,52 +613,295 @@ export default function Dashboard() {
                 </span>
               </div>
 
-              {/* Interactive Price History & Technical Indicator Charts */}
-              <InteractiveChart
-                rows={pricesData?.rows || []}
-                technicalRows={technicalData?.rows}
-                mlTrajectory={technicalData?.analysis?.ml_trajectory || null}
-                market={selectedStock.market}
-                period={period}
-                onPeriodChange={(p) => setPeriod(p)}
-                loading={loadingPrices || loadingTechnical}
-                error={pricesError}
-              />
+              {/* Separate Agent Workspace Switcher (uncluttered focused view) */}
+              <div className="agent-workspace-bar" role="tablist" aria-label="Agent Workspaces">
+                <div className="agent-workspace-tabs">
+                  {(
+                    [
+                      { id: "overview", label: "Overview" },
+                      { id: "fundamentals", label: "Fundamental Agent" },
+                      { id: "technical", label: "Technical Agent" },
+                      { id: "risk", label: "Risk Agent" },
+                      { id: "sentiment", label: "Sentiment Agent" },
+                      { id: "data", label: "Market Data & Logs" },
+                    ] as Array<{ id: AgentWorkspaceTab; label: string }>
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeAgentView === tab.id}
+                      className={`agent-workspace-tab ${activeAgentView === tab.id ? "active" : ""}`}
+                      onClick={() => setActiveAgentView(tab.id)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="agent-workspace-note">
+                  Viewing one workspace at a time · Full download &amp; PDF include all 4 agents
+                </span>
+              </div>
 
-              {/* Technical Trend, Volatility & Predefined Conditions Analysis */}
-              <TechnicalAnalysisPanel
-                analysis={technicalData?.analysis || null}
-                market={selectedStock.market}
-                loading={loadingTechnical}
-                error={technicalError}
-              />
+              {/* Screen-only Focused Agent Workspace */}
+              <div className="screen-only-workspace">
+                {activeAgentView === "overview" && (
+                  <div className="agent-overview-stack">
+                    <div className="agent-summary-hub">
+                      <div className="agent-hub-card">
+                        <div className="agent-hub-top">
+                          <span className="agent-hub-eyebrow">Fundamental Agent</span>
+                          <span className="agent-hub-badge">
+                            {loadingStockData
+                              ? "Loading…"
+                              : fundamentals
+                              ? `${fundamentals.stance} (${fundamentals.score >= 0 ? "+" : ""}${fundamentals.score.toFixed(2)})`
+                              : "Unavailable"}
+                          </span>
+                        </div>
+                        <p className="agent-hub-desc">
+                          {fundamentals?.summary_points?.[0] ||
+                            "Financial ratios, revenue & margin trends, peer comparison, and balance-sheet checks."}
+                        </p>
+                        <button
+                          type="button"
+                          className="agent-hub-open-btn"
+                          onClick={() => setActiveAgentView("fundamentals")}
+                        >
+                          Open Fundamental Agent →
+                        </button>
+                      </div>
 
-              {/* Key Financial Ratios Card Grid */}
-              <KeyRatiosGrid
-                ratios={fundamentals?.ratios || []}
-                market={selectedStock.market}
-                stance={fundamentals?.stance}
-                score={fundamentals?.score}
-                asOf={fundamentals?.as_of}
-                loading={loadingStockData}
-              />
+                      <div className="agent-hub-card">
+                        <div className="agent-hub-top">
+                          <span className="agent-hub-eyebrow">Technical Agent</span>
+                          <span className="agent-hub-badge">
+                            {loadingTechnical
+                              ? "Loading…"
+                              : technicalData?.analysis
+                              ? `${technicalData.analysis.trend_signal} (${technicalData.analysis.score >= 0 ? "+" : ""}${technicalData.analysis.score.toFixed(2)})`
+                              : technicalError
+                              ? "Unavailable"
+                              : "—"}
+                          </span>
+                        </div>
+                        <p className="agent-hub-desc">
+                          {technicalData?.analysis?.explanation ||
+                            "SMA/EMA moving averages, RSI(14), MACD momentum, ML trajectory, and technical conditions."}
+                        </p>
+                        <button
+                          type="button"
+                          className="agent-hub-open-btn"
+                          onClick={() => setActiveAgentView("technical")}
+                        >
+                          Open Technical Agent →
+                        </button>
+                      </div>
 
-              {/* Detailed Fundamental Statements, Trends & Peer Benchmark */}
-              <FundamentalTrends
-                analysis={fundamentals}
-                market={selectedStock.market}
-                loading={loadingStockData}
-              />
+                      <div className="agent-hub-card">
+                        <div className="agent-hub-top">
+                          <span className="agent-hub-eyebrow">Risk Agent</span>
+                          <span className="agent-hub-badge">
+                            {loadingRisk
+                              ? "Loading…"
+                              : riskAnalysis
+                              ? `${riskAnalysis.label}${
+                                  riskAnalysis.score != null
+                                    ? ` (${riskAnalysis.score >= 0 ? "+" : ""}${riskAnalysis.score.toFixed(2)})`
+                                    : ""
+                                }`
+                              : riskError
+                              ? "Unavailable"
+                              : "—"}
+                          </span>
+                        </div>
+                        <p className="agent-hub-desc">
+                          {riskAnalysis?.summary_points?.[0] ||
+                            "Annualised volatility, max drawdown, 1-day 95% VaR, market beta, and VIX / India VIX context."}
+                        </p>
+                        <button
+                          type="button"
+                          className="agent-hub-open-btn"
+                          onClick={() => setActiveAgentView("risk")}
+                        >
+                          Open Risk Agent →
+                        </button>
+                      </div>
 
-              {/* Market Data Quality Validation, Financial Statements & Retrieval Audit Log */}
-              <MarketDataDetails
-                profile={profile}
-                pricesData={pricesData}
-                financials={financials}
-                retrievals={retrievals}
-                onRefreshRetrievals={loadRetrievals}
-                loading={loadingStockData || loadingPrices}
-              />
+                      <div className="agent-hub-card">
+                        <div className="agent-hub-top">
+                          <span className="agent-hub-eyebrow">Sentiment Agent</span>
+                          <span className="agent-hub-badge">
+                            {loadingNews
+                              ? "Loading…"
+                              : newsSentiment
+                              ? `${newsSentiment.label} (${newsSentiment.score >= 0 ? "+" : ""}${newsSentiment.score.toFixed(2)})`
+                              : newsError
+                              ? "Unavailable"
+                              : "—"}
+                          </span>
+                        </div>
+                        <p className="agent-hub-desc">
+                          {newsSentiment
+                            ? `${newsSentiment.counts.total} articles analysed · ${newsSentiment.corporate_events.length} corporate events · ${newsSentiment.conflicts_and_uncertainties.length} conflict checks.`
+                            : "Financial news headlines, official SEC/company announcements, event summaries, and conflict flags."}
+                        </p>
+                        <button
+                          type="button"
+                          className="agent-hub-open-btn"
+                          onClick={() => setActiveAgentView("sentiment")}
+                        >
+                          Open Sentiment Agent →
+                        </button>
+                      </div>
+                    </div>
+
+                    <InteractiveChart
+                      rows={pricesData?.rows || []}
+                      technicalRows={technicalData?.rows}
+                      mlTrajectory={technicalData?.analysis?.ml_trajectory || null}
+                      market={selectedStock.market}
+                      period={period}
+                      onPeriodChange={(p) => setPeriod(p)}
+                      loading={loadingPrices || loadingTechnical}
+                      error={pricesError}
+                    />
+                  </div>
+                )}
+
+                {activeAgentView === "technical" && (
+                  <div className="agent-single-stack">
+                    <InteractiveChart
+                      rows={pricesData?.rows || []}
+                      technicalRows={technicalData?.rows}
+                      mlTrajectory={technicalData?.analysis?.ml_trajectory || null}
+                      market={selectedStock.market}
+                      period={period}
+                      onPeriodChange={(p) => setPeriod(p)}
+                      loading={loadingPrices || loadingTechnical}
+                      error={pricesError}
+                    />
+                    <TechnicalAnalysisPanel
+                      analysis={technicalData?.analysis || null}
+                      market={selectedStock.market}
+                      loading={loadingTechnical}
+                      error={technicalError}
+                    />
+                  </div>
+                )}
+
+                {activeAgentView === "fundamentals" && (
+                  <div className="agent-single-stack">
+                    <KeyRatiosGrid
+                      ratios={fundamentals?.ratios || []}
+                      market={selectedStock.market}
+                      stance={fundamentals?.stance}
+                      score={fundamentals?.score}
+                      asOf={fundamentals?.as_of}
+                      loading={loadingStockData}
+                    />
+                    <FundamentalTrends
+                      analysis={fundamentals}
+                      market={selectedStock.market}
+                      loading={loadingStockData}
+                    />
+                  </div>
+                )}
+
+                {activeAgentView === "risk" && (
+                  <div className="agent-single-stack">
+                    <div className="agent-period-strip">
+                      <span className="agent-period-label">Analysis Window:</span>
+                      {["3 months", "6 months", "1 year", "3 years"].map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`period-pill-btn ${period === p ? "active" : ""}`}
+                          onClick={() => setPeriod(p)}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                    <RiskAnalysisPanel
+                      analysis={riskAnalysis}
+                      period={period}
+                      loading={loadingRisk}
+                      error={riskError}
+                    />
+                  </div>
+                )}
+
+                {activeAgentView === "sentiment" && (
+                  <div className="agent-single-stack">
+                    <div className="agent-period-strip">
+                      <span className="agent-period-label">Coverage Window:</span>
+                      {["3 months", "6 months", "1 year", "3 years"].map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`period-pill-btn ${period === p ? "active" : ""}`}
+                          onClick={() => setPeriod(p)}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                    <NewsSentimentPanel
+                      analysis={newsSentiment}
+                      loading={loadingNews}
+                      error={newsError}
+                    />
+                  </div>
+                )}
+
+                {activeAgentView === "data" && (
+                  <div className="agent-single-stack">
+                    <MarketDataDetails
+                      profile={profile}
+                      pricesData={pricesData}
+                      financials={financials}
+                      retrievals={retrievals}
+                      onRefreshRetrievals={loadRetrievals}
+                      loading={loadingStockData || loadingPrices}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Print-only Full Multi-Agent Report (ensures Print / PDF always includes every agent) */}
+              <div className="print-only-full-report">
+                <TechnicalAnalysisPanel
+                  analysis={technicalData?.analysis || null}
+                  market={selectedStock.market}
+                  loading={loadingTechnical}
+                  error={technicalError}
+                />
+                <KeyRatiosGrid
+                  ratios={fundamentals?.ratios || []}
+                  market={selectedStock.market}
+                  stance={fundamentals?.stance}
+                  score={fundamentals?.score}
+                  asOf={fundamentals?.as_of}
+                  loading={loadingStockData}
+                />
+                <FundamentalTrends
+                  analysis={fundamentals}
+                  market={selectedStock.market}
+                  loading={loadingStockData}
+                />
+                <RiskAnalysisPanel
+                  analysis={riskAnalysis}
+                  period={period}
+                  loading={loadingRisk}
+                  error={riskError}
+                />
+                <NewsSentimentPanel
+                  analysis={newsSentiment}
+                  loading={loadingNews}
+                  error={newsError}
+                />
+              </div>
             </div>
           )}
 

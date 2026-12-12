@@ -247,6 +247,8 @@ export interface ResearchChartResponse {
 
 export type ActiveNavTab = "research" | "watchlist" | "history" | "agents" | "settings";
 
+export type AgentWorkspaceTab = "overview" | "technical" | "fundamentals" | "risk" | "sentiment" | "data";
+
 export type TechnicalIndicator =
   | "SMA 20"
   | "SMA 50"
@@ -381,4 +383,110 @@ export interface TechnicalAnalysisResponse {
   rows: TechnicalChartPoint[];
   provenance: Provenance;
   quality: QualityReport;
+}
+
+export interface NewsArticleItem {
+  title: string;
+  date: string;
+  publisher: string;
+  url: string;
+  sentiment: "positive" | "negative" | "neutral";
+  score: number;
+  category: "earnings" | "acquisition" | "regulatory" | "leadership_ops" | "market_commentary" | string;
+  category_label: string;
+  is_official: boolean;
+  uncertain: boolean;
+  summary: string;
+}
+
+export interface CorporateEventItem {
+  category: string;
+  category_label: string;
+  title: string;
+  date: string;
+  publisher: string;
+  url: string;
+  is_official: boolean;
+  sentiment: "positive" | "negative" | "neutral";
+  score: number;
+  summary: string;
+  investor_impact: string;
+}
+
+export interface NewsConflictItem {
+  type: string;
+  severity: "warning" | "info" | "error";
+  title: string;
+  detail: string;
+  examples: string[];
+}
+
+export interface NewsSentimentAnalysis {
+  market: string;
+  ticker: string;
+  company_name: string;
+  period: string;
+  date_range: { start: string; end: string };
+  score: number;
+  label: "Positive" | "Negative" | "Mixed" | string;
+  scoring_method: string;
+  counts: { total: number; positive: number; neutral: number; negative: number };
+  event_counts: {
+    earnings: number;
+    acquisition: number;
+    regulatory: number;
+    leadership_ops: number;
+    official_announcements: number;
+  };
+  articles: NewsArticleItem[];
+  corporate_events: CorporateEventItem[];
+  conflicts_and_uncertainties: NewsConflictItem[];
+  summary_points: string[];
+  sources: string[];
+  warnings: string[];
+  disclaimer: string;
+}
+
+export interface NewsSentimentResponse {
+  market: Market;
+  ticker: string;
+  company_name: string;
+  period: string;
+  analysis: NewsSentimentAnalysis;
+  provenance: { source: string; symbol: string; date_range: { start: string; end: string } };
+  notes: string[];
+}
+
+export interface RiskMetrics {
+  annual_volatility?: number;
+  max_drawdown?: number;
+  var95_1d?: number;
+  level?: string;
+  beta?: number;
+  benchmark_symbol?: string;
+  vol_index?: number;
+  vol_index_name?: string;
+  vol_index_as_of?: string;
+  vol_index_percentile?: number;
+}
+
+export interface RiskAnalysis {
+  score: number | null;
+  label: string;
+  available: boolean;
+  summary_points: string[];
+  sources: string[];
+  warnings: string[];
+  metrics: RiskMetrics;
+  disclaimer: string;
+}
+
+export interface RiskAnalysisResponse {
+  market: Market;
+  ticker: string;
+  company_name: string;
+  period: string;
+  analysis: RiskAnalysis;
+  provenance: Provenance;
+  notes: string[];
 }

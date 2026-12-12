@@ -117,15 +117,21 @@ def _sec_get(url: str):
     return r.json()
 
 
+def get_edgar_cik(ticker: str) -> int:
+    """Resolve a US ticker symbol to its SEC CIK number."""
+    tickers = _cached_json("company_tickers.json", lambda: _sec_get("https://www.sec.gov/files/company_tickers.json"))
+    cik = next((v["cik_str"] for v in tickers.values() if v["ticker"].upper() == ticker.upper()), None)
+    if cik is None:
+        raise DataUnavailable(f"{ticker} not found in the SEC company list")
+    return int(cik)
+
+
 def get_edgar_facts(ticker: str) -> dict:
     """The raw SEC 'companyfacts' document for a US ticker."""
     try:
-        tickers = _cached_json("company_tickers.json", lambda: _sec_get("https://www.sec.gov/files/company_tickers.json"))
-        cik = next((v["cik_str"] for v in tickers.values() if v["ticker"].upper() == ticker.upper()), None)
-        if cik is None:
-            raise DataUnavailable(f"{ticker} not found in the SEC company list")
-        url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cik):010d}.json"
-        return _cached_json(f"facts_{int(cik):010d}.json", lambda: _sec_get(url))
+        cik = get_edgar_cik(ticker)
+        url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
+        return _cached_json(f"facts_{cik:010d}.json", lambda: _sec_get(url))
     except DataUnavailable:
         raise
     except Exception as e:

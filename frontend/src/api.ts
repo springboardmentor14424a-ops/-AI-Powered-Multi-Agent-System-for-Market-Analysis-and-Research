@@ -5,9 +5,11 @@ import type {
   FinancialsResponse,
   FundamentalAnalysis,
   Market,
+  NewsSentimentResponse,
   PriceHistoryResponse,
   ResearchChartResponse,
   ResearchTask,
+  RiskAnalysisResponse,
   StockSearchResult,
   TechnicalAnalysisResponse,
   UserPreferences,
@@ -146,6 +148,16 @@ export const marketApi = {
   getTechnical: (market: Market, ticker: string, period = "1 year"): Promise<TechnicalAnalysisResponse> => {
     const params = new URLSearchParams({ period });
     return api<TechnicalAnalysisResponse>(`/market/${market}/${encodeURIComponent(ticker)}/technical?${params.toString()}`);
+  },
+
+  getNews: (market: Market, ticker: string, period = "6 months"): Promise<NewsSentimentResponse> => {
+    const params = new URLSearchParams({ period });
+    return api<NewsSentimentResponse>(`/market/${market}/${encodeURIComponent(ticker)}/news?${params.toString()}`);
+  },
+
+  getRisk: (market: Market, ticker: string, period = "1 year"): Promise<RiskAnalysisResponse> => {
+    const params = new URLSearchParams({ period });
+    return api<RiskAnalysisResponse>(`/market/${market}/${encodeURIComponent(ticker)}/risk?${params.toString()}`);
   },
 
   getRetrievals: (limit = 50): Promise<DataRetrievalLogItem[]> => {

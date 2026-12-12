@@ -13,7 +13,8 @@ from ..deps import get_current_user
 from ..models import DataRetrieval, User
 from ..schemas import AnalysisPeriod, Market, normalise_ticker
 from ..stocks import PERIOD_DAYS, find_stock, provider_symbol, search_stocks
-from ..data import DataUnavailable, company, prices, validation
+from ..agents import risk as risk_agent
+from ..data import DataUnavailable, company, macro as macro_data, prices, validation
 from ..data.search import live_search
 
 log = logging.getLogger(__name__)
@@ -242,6 +243,157 @@ def fundamentals(market: Market, ticker: str, user: User = Depends(get_current_u
         "analysis": analysis.to_dict(),
         "provenance": {"source": f.source, "as_of": f.as_of, "symbol": provider_symbol(market, ticker)},
         "notes": analysis.notes,
+    }
+
+
+@router.get("/{market}/{ticker}/news")
+def news_sentiment(
+    market: Market,
+    ticker: str,
+    period: AnalysisPeriod = "6 months",
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Retrieve recent financial news and official announcements, classify sentiment,
+    summarize corporate events (earnings, acquisitions, regulatory), and flag conflicts."""
+    from ..analysis.news_sentiment import analyze_news_sentiment
+    from ..data import news as news_data
+
+    ticker = _ticker(market, ticker)
+    days = PERIOD_DAYS[period]
+    stock = find_stock(market, ticker)
+    company_name = stock["company_name"] if stock else ticker
+    if not stock:
+        try:
+            prof = company.get_profile(market, ticker)
+            company_name = prof.payload.get("name") or company_name
+        except Exception:
+            pass
+
+    try:
+        nd = news_data.get_news(market, ticker, company_name)
+    except DataUnavailable as e:
+        raise _unavailable(e)
+
+    try:
+        analysis = analyze_news_sentiment(
+            nd,
+            days,
+            market=market,
+            ticker=ticker,
+            company_name=company_name,
+            period_label=period,
+        )
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+    source_summary = "; ".join(nd.sources) if nd.sources else "News feeds"
+    _record(
+        db,
+        user,
+        market,
+        ticker,
+        "news",
+        source_summary,
+        analysis.date_range.get("end"),
+        False,
+        rows=analysis.counts["total"],
+        quality="warnings" if analysis.conflicts_and_uncertainties else "ok",
+    )
+    return {
+        "market": market,
+        "ticker": ticker,
+        "company_name": company_name,
+        "period": period,
+        "analysis": analysis.to_dict(),
+        "provenance": {
+            "source": source_summary,
+            "symbol": provider_symbol(market, ticker),
+            "date_range": analysis.date_range,
+        },
+        "notes": analysis.warnings,
+    }
+
+
+@router.get("/{market}/{ticker}/risk")
+def risk_analysis(
+    market: Market,
+    ticker: str,
+    period: AnalysisPeriod = "1 year",
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Volatility, max drawdown, 1-day 95% Value-at-Risk, beta vs benchmark,
+    and market-wide volatility context (FRED VIX / India VIX)."""
+    ticker = _ticker(market, ticker)
+    days = PERIOD_DAYS[period]
+    try:
+        data = prices.get_prices(market, ticker, days)
+    except DataUnavailable as e:
+        raise _unavailable(e)
+
+    notes: list[str] = []
+    try:
+        benchmark = prices.get_benchmark(market, days)
+    except DataUnavailable as e:
+        benchmark = None
+        notes.append(f"Market index unavailable, so beta was skipped ({e}).")
+
+    try:
+        vol_index = macro_data.get_volatility_index(market)
+    except DataUnavailable as e:
+        vol_index = None
+        notes.append(f"Volatility index unavailable ({e}).")
+
+    res = risk_agent.analyze(data, days, benchmark, vol_index, notes)
+    stock = find_stock(market, ticker)
+    company_name = stock["company_name"] if stock else ticker
+    if not stock:
+        try:
+            prof = company.get_profile(market, ticker)
+            company_name = prof.payload.get("name") or company_name
+        except Exception:
+            pass
+
+    metrics = dict(res.metrics)
+    if benchmark is not None:
+        metrics["benchmark_symbol"] = benchmark.symbol
+    if vol_index is not None:
+        metrics["vol_index_name"] = vol_index.name
+        metrics["vol_index_as_of"] = vol_index.as_of
+        metrics["vol_index_percentile"] = vol_index.percentile
+
+    _record(
+        db,
+        user,
+        market,
+        ticker,
+        "risk",
+        data.source,
+        data.retrieved_at,
+        data.from_cache,
+        quality="warnings" if res.warnings else "ok",
+    )
+    return {
+        "market": market,
+        "ticker": ticker,
+        "company_name": company_name,
+        "period": period,
+        "analysis": {
+            "score": res.score,
+            "label": res.label,
+            "available": res.available,
+            "summary_points": res.points,
+            "sources": res.sources,
+            "warnings": res.warnings,
+            "metrics": metrics,
+            "disclaimer": (
+                "Risk metrics (annualised volatility, drawdown, 1-day 95% Value-at-Risk, and market beta) "
+                "are calculated from historical price returns and external market indices and cannot guarantee future risk levels."
+            ),
+        },
+        "provenance": _prov(data),
+        "notes": res.warnings,
     }
 
 

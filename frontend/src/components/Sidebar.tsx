@@ -1,25 +1,43 @@
 import React from "react";
 import { IconActivity, IconCpu, IconSearch, IconSettings, IconStar } from "./Icons";
-import type { ActiveNavTab } from "../types";
+import { CandlestickLogoMark } from "./Logo";
+import type { ActiveNavTab, AgentWorkspaceTab } from "../types";
 
 interface SidebarProps {
   activeTab: ActiveNavTab;
   onTabChange: (tab: ActiveNavTab) => void;
+  activeAgentView: AgentWorkspaceTab;
+  onSelectAgent: (agent: AgentWorkspaceTab) => void;
   watchlistCount: number;
   searchHistoryCount: number;
 }
 
-export function Sidebar({ activeTab, onTabChange, watchlistCount, searchHistoryCount }: SidebarProps) {
+const SIDEBAR_AGENTS: Array<{
+  id: AgentWorkspaceTab;
+  name: string;
+  desc: string;
+}> = [
+  { id: "fundamentals", name: "Fundamental Agent", desc: "Ratios & Balance Sheets" },
+  { id: "technical", name: "Technical Agent", desc: "Momentum & Moving Averages" },
+  { id: "risk", name: "Risk Agent", desc: "Volatility & Solvency" },
+  { id: "sentiment", name: "Sentiment Agent", desc: "Filings & Earnings Calls" },
+];
+
+export function Sidebar({
+  activeTab,
+  onTabChange,
+  activeAgentView,
+  onSelectAgent,
+  watchlistCount,
+  searchHistoryCount,
+}: SidebarProps) {
   return (
     <aside className="app-sidebar">
       {/* Brand & Platform Badge */}
       <div className="sidebar-brand-section">
         <div className="brand-header">
           <div className="brand-logo-mark">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M3 17L9 11L13 15L21 7" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-              <circle cx="21" cy="7" r="2.5" fill="#10b981" />
-            </svg>
+            <CandlestickLogoMark />
           </div>
           <div className="brand-meta">
             <h1 className="brand-title">Stock Analyst</h1>
@@ -98,57 +116,36 @@ export function Sidebar({ activeTab, onTabChange, watchlistCount, searchHistoryC
         </button>
       </nav>
 
-      {/* Active AI Agents System Status */}
+      {/* Active AI Agents Direct Workspace Access */}
       <div className="sidebar-agent-status-card">
         <div className="agent-status-header">
           <span className="agent-status-title">Active AI Agents</span>
-          <span className="agent-status-count">All Operational</span>
+          <span className="agent-status-count">Direct View</span>
         </div>
 
         <ul className="agent-status-list">
-          <li className="agent-status-item">
-            <div className="agent-info">
-              <span className="agent-name">Fundamental Agent</span>
-              <span className="agent-desc">Ratios & Balance Sheets</span>
-            </div>
-            <div className="agent-badge online">
-              <span className="dot" />
-              <span>Online</span>
-            </div>
-          </li>
-
-          <li className="agent-status-item">
-            <div className="agent-info">
-              <span className="agent-name">Technical Agent</span>
-              <span className="agent-desc">Momentum & Moving Averages</span>
-            </div>
-            <div className="agent-badge online">
-              <span className="dot" />
-              <span>Online</span>
-            </div>
-          </li>
-
-          <li className="agent-status-item">
-            <div className="agent-info">
-              <span className="agent-name">Risk Agent</span>
-              <span className="agent-desc">Volatility & Solvency</span>
-            </div>
-            <div className="agent-badge online">
-              <span className="dot" />
-              <span>Online</span>
-            </div>
-          </li>
-
-          <li className="agent-status-item">
-            <div className="agent-info">
-              <span className="agent-name">Sentiment Agent</span>
-              <span className="agent-desc">Filings & Earnings Calls</span>
-            </div>
-            <div className="agent-badge online">
-              <span className="dot" />
-              <span>Online</span>
-            </div>
-          </li>
+          {SIDEBAR_AGENTS.map((agent) => {
+            const isSelected = activeTab === "research" && activeAgentView === agent.id;
+            return (
+              <li key={agent.id} className="agent-status-item">
+                <button
+                  type="button"
+                  className={`agent-status-btn ${isSelected ? "active" : ""}`}
+                  onClick={() => onSelectAgent(agent.id)}
+                  title={`Open ${agent.name} workspace`}
+                >
+                  <div className="agent-info">
+                    <span className="agent-name">{agent.name}</span>
+                    <span className="agent-desc">{agent.desc}</span>
+                  </div>
+                  <div className="agent-badge online">
+                    <span className="dot" />
+                    <span>{isSelected ? "Open" : "Online"}</span>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </aside>

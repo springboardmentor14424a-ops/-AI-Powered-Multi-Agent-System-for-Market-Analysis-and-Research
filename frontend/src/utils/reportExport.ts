@@ -1,7 +1,9 @@
 import type {
   CompanyProfile,
   FundamentalAnalysis,
+  NewsSentimentAnalysis,
   PriceHistoryResponse,
+  RiskAnalysis,
   StockSearchResult,
   TechnicalAnalysis,
 } from "../types";
@@ -29,6 +31,8 @@ interface DashboardReportInput {
   pricesData: PriceHistoryResponse | null;
   technical: TechnicalAnalysis | null;
   fundamentals: FundamentalAnalysis | null;
+  risk?: RiskAnalysis | null;
+  newsSentiment?: NewsSentimentAnalysis | null;
 }
 
 export function buildDashboardReportMarkdown({
@@ -38,13 +42,15 @@ export function buildDashboardReportMarkdown({
   pricesData,
   technical,
   fundamentals,
+  risk = null,
+  newsSentiment = null,
 }: DashboardReportInput): string {
   const lines: string[] = [];
   const companyName = profile?.company_name || stock.company_name || stock.ticker;
   const generated = new Date().toISOString().slice(0, 10);
   const sym = stock.market === "US" || stock.market === "NASDAQ" || stock.market === "NYSE" ? "$" : "₹";
 
-  lines.push(`# Equity Research Report: ${companyName} (${stock.ticker})`);
+  lines.push(`# Multi-Agent Equity Research Report: ${companyName} (${stock.ticker})`);
   lines.push("");
   lines.push(`- **Market:** ${stock.market}`);
   lines.push(`- **Analysis Period:** ${period}`);
@@ -52,6 +58,30 @@ export function buildDashboardReportMarkdown({
   if (profile?.sector || profile?.industry) {
     lines.push(`- **Sector / Industry:** ${profile.sector || "—"} / ${profile.industry || "—"}`);
   }
+  lines.push("");
+  lines.push("## All-Agent Executive Summary");
+  lines.push(
+    `- **Technical Analysis Agent:** ${
+      technical ? `${technical.trend_signal} (${technical.stance}, Score: ${technical.score >= 0 ? "+" : ""}${technical.score.toFixed(2)})` : "Unavailable / Not Loaded"
+    }`
+  );
+  lines.push(
+    `- **Fundamental Analysis Agent:** ${
+      fundamentals ? `${fundamentals.stance} (Score: ${fundamentals.score >= 0 ? "+" : ""}${fundamentals.score.toFixed(2)})` : "Unavailable / Not Loaded"
+    }`
+  );
+  lines.push(
+    `- **Risk Analysis Agent:** ${
+      risk
+        ? `${risk.label}${risk.score != null ? ` (Score: ${risk.score >= 0 ? "+" : ""}${risk.score.toFixed(2)})` : ""}`
+        : "Unavailable / Not Loaded"
+    }`
+  );
+  lines.push(
+    `- **News & Sentiment Analysis Agent:** ${
+      newsSentiment ? `${newsSentiment.label} (Score: ${newsSentiment.score >= 0 ? "+" : ""}${newsSentiment.score.toFixed(2)}, ${newsSentiment.counts.total} articles)` : "Unavailable / Not Loaded"
+    }`
+  );
   lines.push("");
 
   // Price & Provenance
@@ -148,6 +178,73 @@ export function buildDashboardReportMarkdown({
       lines.push("### Fundamental Data Quality Flags");
       for (const dq of fundamentals.data_quality) {
         lines.push(`- [${dq.severity.toUpperCase()}] ${dq.message}`);
+      }
+    }
+    lines.push("");
+  }
+
+  // Risk Analysis
+  if (risk) {
+    const rm = risk.metrics || {};
+    lines.push("## Risk Analysis Agent");
+    lines.push(
+      `- **Risk Assessment:** ${risk.label}${
+        risk.score != null ? ` (Score: ${risk.score >= 0 ? "+" : ""}${risk.score.toFixed(2)})` : ""
+      }`
+    );
+    lines.push(
+      `- **Annualised Volatility:** ${rm.annual_volatility != null ? `${(rm.annual_volatility * 100).toFixed(1)}%` : "—"} | **Max Drawdown:** ${rm.max_drawdown != null ? `${(rm.max_drawdown * 100).toFixed(1)}%` : "—"} | **1-Day 95% VaR:** ${rm.var95_1d != null ? `${(rm.var95_1d * 100).toFixed(2)}%` : "—"}`
+    );
+    if (rm.beta != null) {
+      lines.push(`- **Market Beta${rm.benchmark_symbol ? ` vs ${rm.benchmark_symbol}` : ""}:** ${rm.beta.toFixed(2)}`);
+    }
+    if (rm.vol_index != null) {
+      lines.push(
+        `- **${rm.vol_index_name || "Volatility Index"}:** ${rm.vol_index.toFixed(1)}${rm.vol_index_as_of ? ` (as of ${rm.vol_index_as_of})` : ""}`
+      );
+    }
+    if (risk.summary_points.length > 0) {
+      lines.push("");
+      lines.push("### Findings");
+      for (const pt of risk.summary_points) {
+        lines.push(`- ${pt}`);
+      }
+    }
+    if (risk.warnings.length > 0) {
+      lines.push("");
+      lines.push("### Risk Warnings");
+      for (const w of risk.warnings) {
+        lines.push(`- ${w}`);
+      }
+    }
+    lines.push("");
+    lines.push(`> *${risk.disclaimer}*`);
+    lines.push("");
+  }
+
+  // News & Sentiment Analysis
+  if (newsSentiment) {
+    lines.push("## News & Sentiment Analysis Agent");
+    lines.push(
+      `- **Overall Sentiment:** ${newsSentiment.label} (Score: ${newsSentiment.score >= 0 ? "+" : ""}${newsSentiment.score.toFixed(2)})`
+    );
+    lines.push(
+      `- **Coverage (${newsSentiment.date_range.start} to ${newsSentiment.date_range.end}):** ${newsSentiment.counts.total} articles (${newsSentiment.counts.positive} positive, ${newsSentiment.counts.neutral} neutral, ${newsSentiment.counts.negative} negative)`
+    );
+    if (newsSentiment.corporate_events.length > 0) {
+      lines.push("");
+      lines.push("### Key Corporate Events & Announcements");
+      for (const ev of newsSentiment.corporate_events.slice(0, 6)) {
+        const link = ev.url ? ` — ${ev.url}` : "";
+        lines.push(`- **[${ev.category_label}] ${ev.title}** (${ev.publisher}, ${ev.date}, ${ev.sentiment})${link}`);
+        lines.push(`  - *Investor impact:* ${ev.investor_impact}`);
+      }
+    }
+    if (newsSentiment.conflicts_and_uncertainties.length > 0) {
+      lines.push("");
+      lines.push("### Conflicting Reports & Uncertain Information");
+      for (const c of newsSentiment.conflicts_and_uncertainties) {
+        lines.push(`- **${c.title}:** ${c.detail}`);
       }
     }
     lines.push("");

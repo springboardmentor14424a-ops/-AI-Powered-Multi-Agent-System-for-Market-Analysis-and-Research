@@ -207,3 +207,28 @@ def test_no_price_data_fails_with_a_clear_message(monkeypatch):
     with pytest.raises(AnalysisError) as e:
         run_analysis(Task())
     assert "No price data could be retrieved for AAPL" in str(e.value)
+
+
+def test_risk_analysis_endpoint_direct():
+    from app.database import SessionLocal, init_db
+    from app.models import DataRetrieval, User
+    from app.routers.market_data import risk_analysis
+
+    init_db()
+    with SessionLocal() as db:
+        user = User(full_name="Risk User", email="risk_direct@example.com", password_hash=None)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        res = risk_analysis(market="US", ticker="AAPL", period="1 year", user=user, db=db)
+        assert res["market"] == "US" and res["ticker"] == "AAPL"
+        analysis = res["analysis"]
+        assert analysis["available"] is True
+        assert "annual_volatility" in analysis["metrics"]
+        assert "max_drawdown" in analysis["metrics"]
+        assert "var95_1d" in analysis["metrics"]
+        assert len(analysis["summary_points"]) >= 3
+
+        logged = db.query(DataRetrieval).filter_by(user_id=user.id, dataset="risk").one()
+        assert logged.ticker == "AAPL"
