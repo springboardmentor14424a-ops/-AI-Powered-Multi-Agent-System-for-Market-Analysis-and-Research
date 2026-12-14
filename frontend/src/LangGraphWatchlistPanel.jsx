@@ -50,6 +50,17 @@ const getNewsBadgeStyle = (signal = '') => {
   return { backgroundColor: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' };
 };
 
+const getRiskBadgeStyle = (level = '') => {
+  const lower = level.toLowerCase();
+  if (lower === 'high') {
+    return { backgroundColor: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5' };
+  }
+  if (lower === 'moderate') {
+    return { backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' };
+  }
+  return { backgroundColor: '#dcfce7', color: '#166534', border: '1px solid #86efac' };
+};
+
 const getAlertPalette = (alertType) => {
   if (alertType === 'BULLISH_GROWTH') {
     return { bg: '#f0fdf4', border: '#86efac', text: '#166534', badge: '#dcfce7', label: 'GROWTH ALERT' };
@@ -772,6 +783,35 @@ export default function LangGraphWatchlistPanel({ defaultMarket = 'NSE' }) {
                         Conflicting News
                       </span>
                     )}
+                    {comp.risk_analysis?.risk_score !== undefined && (
+                      <span
+                        style={{
+                          ...getRiskBadgeStyle(comp.risk_analysis.overall_risk_level || comp.risk_level),
+                          padding: '4px 10px',
+                          borderRadius: '999px',
+                          fontSize: '12px',
+                          fontWeight: '600',
+                        }}
+                      >
+                        Risk: {comp.risk_analysis.overall_risk_level || comp.risk_level} ({comp.risk_analysis.risk_score}/100)
+                      </span>
+                    )}
+                    {comp.risk_analysis?.volatility_and_drawdown?.max_drawdown_pct !== null &&
+                      comp.risk_analysis?.volatility_and_drawdown?.max_drawdown_pct !== undefined && (
+                        <span
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: '999px',
+                            fontSize: '12px',
+                            fontWeight: '600',
+                            backgroundColor: '#fef2f2',
+                            color: '#b91c1c',
+                            border: '1px solid #fecaca',
+                          }}
+                        >
+                          Max DD: {comp.risk_analysis.volatility_and_drawdown.max_drawdown_pct}%
+                        </span>
+                      )}
                   </div>
                 </div>
 
@@ -779,6 +819,30 @@ export default function LangGraphWatchlistPanel({ defaultMarket = 'NSE' }) {
                 <p style={{ margin: 0, fontSize: '13px', color: '#334155', lineHeight: '1.55', backgroundColor: '#f8fafc', padding: '10px 12px', borderRadius: '8px' }}>
                   {comp.agent_summary}
                 </p>
+
+                {/* Cross-Agent Conflict Alerts from Risk Agent */}
+                {comp.risk_analysis?.agent_conflicts?.length > 0 && (
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      backgroundColor: '#fffbeb',
+                      border: '1px solid #fcd34d',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
+                    }}
+                  >
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#92400e' }}>
+                      Cross-Agent Disagreements Detected ({comp.risk_analysis.agent_conflicts.length})
+                    </div>
+                    {comp.risk_analysis.agent_conflicts.map((conflict, idx) => (
+                      <div key={idx} style={{ fontSize: '12px', color: '#78350f', lineHeight: '1.4' }}>
+                        <strong>[{conflict.severity}] {conflict.pair}:</strong> {conflict.detail}
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {/* Forecast KPI Strip */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
