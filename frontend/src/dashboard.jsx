@@ -6,6 +6,7 @@ import Module2Data from "./module2data";
 import FundamentalAnalysis from "./fundamentalanalysis";
 import TechnicalAnalysis from "./technicalanalysis";
 import NewsSentiment from "./newssentiment";
+import RiskAnalysis from "./RiskAnalysis";
 const API_URL = "http://127.0.0.1:8000";
 
 function Dashboard({ user, token, onLogout }) {
@@ -368,9 +369,14 @@ function Dashboard({ user, token, onLogout }) {
     section: "RESEARCH"
   },
   {
-  name: "News & Sentiment Analysis",
-  icon: "📰",
-  section: "RESEARCH"
+    name: "News & Sentiment Analysis",
+    icon: "📰",
+    section: "RESEARCH"
+  },
+  {
+    name: "Risk Analysis",
+    icon: "🛡️",
+    section: "RESEARCH"
   },
   {
     name: "Research History",
@@ -936,6 +942,9 @@ function Dashboard({ user, token, onLogout }) {
           )}
           {activePage === "News & Sentiment Analysis" && (
             <NewsSentiment token={token} />
+          )}
+          {activePage === "Risk Analysis" && (
+            <RiskAnalysis token={token} />
           )}
 
           {activePage === "Research History" && renderResearchHistory()}

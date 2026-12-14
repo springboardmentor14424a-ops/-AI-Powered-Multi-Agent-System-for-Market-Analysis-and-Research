@@ -1,10 +1,12 @@
 import yfinance as yf
 import pandas as pd
 import numpy as np
+from typing import Optional, List, Dict, Any
 
 from app.fundamental_analysis_agent import run_fundamental_analysis
 from app.news_sentiment_agent import run_news_sentiment_analysis
 from app.technical_analysis_agent import TechnicalAnalysisAgent
+from app.risk_analysis_agent import run_risk_analysis
 import traceback
 from unittest import result
 from fastapi import HTTPException, Query, Depends
@@ -1002,3 +1004,165 @@ def get_news_sentiment(
             detail=f"News and sentiment analysis failed for {ticker}: {str(error)}"
         )
 
+# ==========================================
+# MODULE 6: RISK ANALYSIS AGENT
+# ==========================================
+
+@app.post("/stocks/{ticker}/risk-analysis")
+def risk_analysis_endpoint(
+    ticker: str,
+    analysis_period: str = Query(default="1 Year"),
+    current_user: User = Depends(get_authenticated_user)
+):
+    """
+    Run Module 6 using the existing historical-data, fundamental,
+    technical and news agents. Individual agent failures are reported
+    as data-quality gaps rather than silently replaced with fake values.
+    """
+    symbol = ticker.strip().upper()
+    if not symbol:
+        raise HTTPException(status_code=400, detail="Ticker symbol is required.")
+
+    allowed_periods = ["1 Month", "3 Months", "6 Months", "1 Year", "5 Years"]
+    if analysis_period not in allowed_periods:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid analysis period. Choose one of: {', '.join(allowed_periods)}"
+        )
+
+    agent_errors = {}
+    historical = {}
+    fundamental = {}
+    technical = {}
+    news = {}
+    benchmark = None
+
+    # Historical prices: use the project's existing local Yahoo dataset service.
+    try:
+        historical = get_stock_data(symbol, analysis_period)
+    except Exception as error:
+        agent_errors["historical_data"] = str(error)
+
+    # Fundamental Analysis Agent.
+    try:
+        fundamental = run_fundamental_analysis(ticker=symbol)
+    except Exception as error:
+        agent_errors["fundamental_analysis"] = str(error)
+
+    # Technical Analysis Agent uses Yahoo Finance history.
+    period_map = {
+        "1 Month": "1mo",
+        "3 Months": "3mo",
+        "6 Months": "6mo",
+        "1 Year": "1y",
+        "5 Years": "5y"
+    }
+    try:
+        technical = technical_agent.analyze_stock(
+            ticker=symbol,
+            period=period_map[analysis_period],
+            interval="1d"
+        )
+    except Exception as error:
+        agent_errors["technical_analysis"] = str(error)
+
+    # News and Sentiment Agent.
+    try:
+        news = run_news_sentiment_analysis(
+            ticker=symbol,
+            limit=20,
+            include_official_filings=True
+        )
+    except Exception as error:
+        agent_errors["news_analysis"] = str(error)
+
+    # Attempt to retrieve SPY benchmark data over the same date range.
+    try:
+        rows = historical.get("historical_data", []) if isinstance(historical, dict) else []
+        if rows:
+            import pandas as pd
+            frame = pd.DataFrame(rows)
+            date_col = next((c for c in frame.columns if str(c).lower() in ("date", "datetime")), None)
+            if date_col:
+                dates = pd.to_datetime(frame[date_col], errors="coerce").dropna()
+                if not dates.empty:
+                    benchmark_frame = yf.download(
+                        "SPY",
+                        start=dates.min().strftime("%Y-%m-%d"),
+                        end=(dates.max() + pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+                        auto_adjust=True,
+                        progress=False,
+                        threads=False
+                    )
+                    if not benchmark_frame.empty:
+                        close = benchmark_frame["Close"]
+                        if isinstance(close, pd.DataFrame):
+                            close = close.iloc[:, 0]
+                        benchmark = [
+                            {"date": str(index.date()), "close": float(value)}
+                            for index, value in close.dropna().items()
+                        ]
+    except Exception as error:
+        agent_errors["benchmark_data"] = str(error)
+
+    # Sector monitoring prompts are contextual, not claims of live sector research.
+    sector = ""
+    try:
+        sector = str(fundamental.get("company", {}).get("sector") or "").lower()
+    except Exception:
+        pass
+
+    sector_risks = []
+    if "technology" in sector or "communication" in sector:
+        sector_risks = [
+            "Technology competition and product-cycle sensitivity",
+            "Cybersecurity, privacy and data-protection exposure",
+            "Regulatory and antitrust scrutiny"
+        ]
+    elif "consumer" in sector or "retail" in sector or "cyclical" in sector:
+        sector_risks = [
+            "Consumer-demand and discretionary-spending sensitivity",
+            "Competitive pricing and operating-margin pressure",
+            "Supply-chain and inventory exposure"
+        ]
+    elif "financial" in sector:
+        sector_risks = [
+            "Credit quality and default-cycle sensitivity",
+            "Interest-rate and liquidity exposure",
+            "Regulatory and capital-requirement changes"
+        ]
+    elif "health" in sector:
+        sector_risks = [
+            "Regulatory approval and reimbursement uncertainty",
+            "Product liability and litigation exposure",
+            "Research, development and patent-cycle risk"
+        ]
+
+    try:
+        result = run_risk_analysis(
+            ticker=symbol,
+            historical_data=historical,
+            fundamental_analysis=fundamental,
+            technical_analysis=technical,
+            news_analysis=news,
+            sector_risks=sector_risks,
+            benchmark_data=benchmark,
+            source_metadata={
+                "analysis_period": analysis_period,
+                "data_start_date": historical.get("data_start_date") if isinstance(historical, dict) else None,
+                "data_end_date": historical.get("data_end_date") if isinstance(historical, dict) else None,
+                "market": historical.get("market") if isinstance(historical, dict) else None,
+                "agent_errors": agent_errors
+            }
+        )
+        result["agent_errors"] = agent_errors
+        return result
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        print("RISK ANALYSIS ERROR:", repr(error), flush=True)
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Risk analysis failed for {symbol}: {str(error)}"
+        )
