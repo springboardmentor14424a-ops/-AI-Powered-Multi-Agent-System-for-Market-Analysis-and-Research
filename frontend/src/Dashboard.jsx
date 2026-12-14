@@ -1,3 +1,4 @@
+import RiskAnalysisPanel from './RiskAnalysisPanel';
 import NewsSentimentPanel from './NewsSentimentPanel';
 import FundamentalPanel from './FundamentalPanel';
 import TechnicalPanel from './TechnicalPanel';
@@ -707,6 +708,10 @@ function Dashboard() {
           {/* MODULE 5: News & Sentiment Analysis Agent */}
           <div style={{ width: '100%' }}>
             <NewsSentimentPanel defaultMarket={preferredMarket} />
+          </div>
+          {/* MODULE 6: Risk Analysis Agent */}
+          <div style={{ width: '100%' }}>
+            <RiskAnalysisPanel defaultMarket={preferredMarket} />
           </div>
 
 

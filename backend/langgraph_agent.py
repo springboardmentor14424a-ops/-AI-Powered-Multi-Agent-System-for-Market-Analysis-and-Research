@@ -6,6 +6,8 @@ import yfinance as yf
 from langgraph.graph import StateGraph, START, END
 
 from forecast_agent import run_price_forecast, resolve_symbol
+from news_sentiment_agent import run_news_sentiment_analysis
+from risk_analysis_agent import run_risk_analysis
 
 
 class CompanyResearchState(TypedDict, total=False):
@@ -32,7 +34,14 @@ class CompanyResearchState(TypedDict, total=False):
     # Node 3: Future Price Forecast (1W / 1M)
     forecast_data: Dict[str, Any]
 
-    # Node 4: Per-Company Label & Growth Alert
+    # Node 4: News & Sentiment Analysis
+    news_sentiment_data: Dict[str, Any]
+    news_sentiment_signal: str
+
+    # Node 5: Risk Analysis & Cross-Agent Conflict Check
+    risk_analysis_data: Dict[str, Any]
+
+    # Node 6: Per-Company Label & Growth Alert
     company_tag: str
     risk_level: str
     alert_payload: Dict[str, Any]
@@ -200,8 +209,102 @@ def forecast_node(state: CompanyResearchState) -> Dict[str, Any]:
     }
 
 
+def news_sentiment_node(state: CompanyResearchState) -> Dict[str, Any]:
+    """Node 4: Analyze recent financial news, corporate events, and sentiment conflicts."""
+    symbol = state["symbol"]
+    market = state.get("market", "NSE")
+    trace = list(state.get("execution_trace", []))
+
+    try:
+        res = run_news_sentiment_analysis(symbol=symbol, market=market, max_articles=8)
+        news_data = {
+            "overall_sentiment": res["overall_sentiment"],
+            "sentiment_score": res["sentiment_score"],
+            "sentiment_counts": res["sentiment_counts"],
+            "total_articles": res["total_articles"],
+            "has_conflict": res["conflicting_reports"]["has_conflict"],
+            "conflict_note": res["conflicting_reports"]["note"],
+            "uncertain_reports_count": res["uncertain_reports_count"],
+            "event_breakdown": res["event_breakdown"],
+            "top_events": [
+                {
+                    "title": e["title"],
+                    "event_type": e["event_type"],
+                    "sentiment": e["sentiment"],
+                    "source": e["source"],
+                    "url": e["url"],
+                    "published_at": e["published_at"],
+                }
+                for e in res["key_corporate_events"][:3]
+            ],
+        }
+        news_signal = res["overall_sentiment"]
+    except Exception as exc:
+        news_data = {
+            "overall_sentiment": "Neutral / Mixed",
+            "sentiment_score": 0.0,
+            "sentiment_counts": {"positive": 0, "negative": 0, "neutral": 0},
+            "total_articles": 0,
+            "has_conflict": False,
+            "conflict_note": f"News unavailable: {str(exc)}",
+            "uncertain_reports_count": 0,
+            "event_breakdown": {},
+            "top_events": [],
+        }
+        news_signal = "Neutral / Mixed"
+
+    trace.append("news_sentiment_node")
+    return {
+        "news_sentiment_data": news_data,
+        "news_sentiment_signal": news_signal,
+        "execution_trace": trace,
+    }
+
+
+def risk_analysis_node(state: CompanyResearchState) -> Dict[str, Any]:
+    """Node 5: Evaluate volatility, max drawdown, data gaps, and cross-agent conflicts."""
+    symbol = state["symbol"]
+    market = state.get("market", "NSE")
+    trace = list(state.get("execution_trace", []))
+
+    forecast_growth = (
+        state.get("forecast_data", {})
+        .get("forecast_summary", {})
+        .get("expected_growth_pct")
+    )
+    news_data = state.get("news_sentiment_data", {})
+
+    try:
+        risk_res = run_risk_analysis(
+            symbol=symbol,
+            market=market,
+            fundamental_signal=state.get("fundamental_signal"),
+            technical_signal=state.get("technical_signal"),
+            news_sentiment_signal=state.get("news_sentiment_signal"),
+            forecast_growth_pct=forecast_growth,
+            news_has_conflict=news_data.get("has_conflict", False),
+            news_article_count=news_data.get("total_articles"),
+        )
+    except Exception as exc:
+        risk_res = {
+            "overall_risk_level": "Moderate",
+            "risk_score": 50,
+            "reliability_score": 50,
+            "reliability_label": "Moderate Reliability",
+            "volatility_and_drawdown": {"max_drawdown_pct": None},
+            "agent_conflicts": [],
+            "missing_or_outdated_data": [f"Risk analysis fallback: {str(exc)}"],
+        }
+
+    trace.append("risk_analysis_node")
+    return {
+        "risk_analysis_data": risk_res,
+        "execution_trace": trace,
+    }
+
+
 def label_and_alert_node(state: CompanyResearchState) -> Dict[str, Any]:
-    """Node 4: Assign company-specific LangGraph label and generate growth/risk alert."""
+    """Node 6: Assign company-specific LangGraph label and generate growth/risk alert."""
     trace = list(state.get("execution_trace", []))
     forecast_data = state["forecast_data"]
     summary = forecast_data["forecast_summary"]
@@ -220,6 +323,13 @@ def label_and_alert_node(state: CompanyResearchState) -> Dict[str, Any]:
 
     fund_sig = state.get("fundamental_signal", "Moderate")
     tech_sig = state.get("technical_signal", "Mixed Signals")
+    news_sig = state.get("news_sentiment_signal", "Neutral / Mixed")
+    news_data = state.get("news_sentiment_data", {})
+    news_score = news_data.get("sentiment_score", 0.0)
+    has_conflict = news_data.get("has_conflict", False)
+
+    risk_data = state.get("risk_analysis_data", {})
+    agent_conflicts = risk_data.get("agent_conflicts", [])
 
     # Determine company-specific classification label
     if growth_pct >= threshold and tech_sig == "Upward Trend":
@@ -235,8 +345,18 @@ def label_and_alert_node(state: CompanyResearchState) -> Dict[str, Any]:
     else:
         company_tag = "Hold / Neutral"
 
-    # Risk classification based on volatility
-    if vol_pct >= 35:
+    # Enrich label with News Sentiment context
+    if has_conflict:
+        company_tag = f"{company_tag} (Conflicting News)"
+    elif news_score >= 0.2:
+        company_tag = f"{company_tag} • Bullish News"
+    elif news_score <= -0.2:
+        company_tag = f"{company_tag} • Bearish News"
+
+    # Prefer Risk Analysis Agent rating if available; fallback to volatility
+    if risk_data.get("overall_risk_level"):
+        risk_level = risk_data["overall_risk_level"]
+    elif vol_pct >= 35:
         risk_level = "High"
     elif vol_pct >= 20:
         risk_level = "Moderate"
@@ -250,7 +370,7 @@ def label_and_alert_node(state: CompanyResearchState) -> Dict[str, Any]:
         message = (
             f"[{watchlist_name}] {company_name} ({meta['symbol']}) is projected to grow "
             f"+{growth_pct}% in {horizon_label} ({currency_sign}{current_price} -> "
-            f"{currency_sign}{predicted_price}). Label: {company_tag}."
+            f"{currency_sign}{predicted_price}). News: {news_sig}. Risk: {risk_level}. Label: {company_tag}."
         )
     elif growth_pct <= -threshold:
         alert_type = "DOWNSIDE_RISK"
@@ -258,7 +378,7 @@ def label_and_alert_node(state: CompanyResearchState) -> Dict[str, Any]:
         message = (
             f"[{watchlist_name}] {company_name} ({meta['symbol']}) is projected to dip "
             f"{growth_pct}% in {horizon_label} ({currency_sign}{current_price} -> "
-            f"{currency_sign}{predicted_price}). Label: {company_tag}."
+            f"{currency_sign}{predicted_price}). News: {news_sig}. Risk: {risk_level}. Label: {company_tag}."
         )
     else:
         alert_type = "NEUTRAL_WATCH"
@@ -266,15 +386,23 @@ def label_and_alert_node(state: CompanyResearchState) -> Dict[str, Any]:
         sign = "+" if growth_pct >= 0 else ""
         message = (
             f"[{watchlist_name}] {company_name} ({meta['symbol']}) shows a mild "
-            f"{sign}{growth_pct}% projected move in {horizon_label}, within the ±{threshold}% alert band."
+            f"{sign}{growth_pct}% projected move in {horizon_label}, within the ±{threshold}% alert band. "
+            f"News sentiment: {news_sig}. Risk: {risk_level}."
         )
 
     sign_str = "+" if growth_pct >= 0 else ""
+    conflict_suffix = ""
+    if agent_conflicts:
+        conflict_suffix = f" Risk Agent flagged {len(agent_conflicts)} cross-agent conflict(s)."
+    elif has_conflict:
+        conflict_suffix = " Conflicting news reports detected."
+
     agent_summary = (
         f"{company_name} ({state.get('sector', 'General')}) is labelled '{company_tag}' "
         f"under watchlist '{watchlist_name}'. Fundamentals are {fund_sig}, technicals show "
-        f"{tech_sig}, and the {horizon_label} forecast projects {sign_str}{growth_pct}% "
-        f"to {currency_sign}{predicted_price} (Annualized Volatility: {vol_pct}%)."
+        f"{tech_sig}, news sentiment is {news_sig} (score: {news_score}), overall risk is {risk_level}, "
+        f"and the {horizon_label} forecast projects {sign_str}{growth_pct}% to "
+        f"{currency_sign}{predicted_price} (Annualized Volatility: {vol_pct}%).{conflict_suffix}"
     )
 
     trace.append("label_and_alert_node")
@@ -302,12 +430,16 @@ def _build_company_graph():
     builder.add_node("fundamental_node", fundamental_node)
     builder.add_node("technical_node", technical_node)
     builder.add_node("forecast_node", forecast_node)
+    builder.add_node("news_sentiment_node", news_sentiment_node)
+    builder.add_node("risk_analysis_node", risk_analysis_node)
     builder.add_node("label_and_alert_node", label_and_alert_node)
 
     builder.add_edge(START, "fundamental_node")
     builder.add_edge("fundamental_node", "technical_node")
     builder.add_edge("technical_node", "forecast_node")
-    builder.add_edge("forecast_node", "label_and_alert_node")
+    builder.add_edge("forecast_node", "news_sentiment_node")
+    builder.add_edge("news_sentiment_node", "risk_analysis_node")
+    builder.add_edge("risk_analysis_node", "label_and_alert_node")
     builder.add_edge("label_and_alert_node", END)
 
     return builder.compile()
@@ -378,6 +510,9 @@ def run_langgraph_for_watchlist(
                 "fundamental_data": state_out["fundamental_data"],
                 "technical_signal": state_out["technical_signal"],
                 "technical_data": state_out["technical_data"],
+                "news_sentiment_signal": state_out["news_sentiment_signal"],
+                "news_sentiment_data": state_out["news_sentiment_data"],
+                "risk_analysis": state_out.get("risk_analysis_data", {}),
                 "forecast": state_out["forecast_data"],
                 "alert": state_out["alert_payload"],
                 "agent_summary": state_out["agent_summary"],

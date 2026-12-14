@@ -1,3 +1,4 @@
+from risk_analysis_agent import run_risk_analysis
 from news_sentiment_agent import run_news_sentiment_analysis
 from datetime import datetime
 from typing import Optional
@@ -794,3 +795,24 @@ def get_news_sentiment(
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"News sentiment analysis failed: {str(e)}")
+# --- MODULE 6: RISK ANALYSIS AGENT ENDPOINT ---
+
+@app.get("/agents/risk-analysis/{symbol}")
+def get_risk_analysis(
+    symbol: str,
+    market: Optional[str] = None,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    user = db.query(models.User).filter(models.User.user_id == user_id).first()
+    selected_market = market or (user.preferred_market if user else "NSE") or "NSE"
+
+    try:
+        return run_risk_analysis(
+            symbol=symbol,
+            market=selected_market
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Risk analysis failed: {str(e)}")    
