@@ -1,5 +1,3 @@
-from risk_analysis_agent import run_risk_analysis
-from news_sentiment_agent import run_news_sentiment_analysis
 from datetime import datetime
 from typing import Optional
 
@@ -13,6 +11,9 @@ from ml_predictor import predict_stock_trend
 from fundamental_agent import run_fundamental_analysis
 from technical_agent import run_technical_analysis
 from forecast_agent import run_price_forecast
+from news_sentiment_agent import run_news_sentiment_analysis
+from risk_analysis_agent import run_risk_analysis
+from supervisor_agent import run_supervisor_research
 from langgraph_agent import run_langgraph_for_watchlist, run_langgraph_for_company
 from database import get_db
 import models
@@ -772,6 +773,8 @@ def delete_growth_alert(
     db.delete(alert)
     db.commit()
     return {"message": "Alert deleted"}
+
+
 # --- MODULE 5: NEWS & SENTIMENT ANALYSIS AGENT ENDPOINT ---
 
 @app.get("/agents/news-sentiment/{symbol}")
@@ -795,6 +798,8 @@ def get_news_sentiment(
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"News sentiment analysis failed: {str(e)}")
+
+
 # --- MODULE 6: RISK ANALYSIS AGENT ENDPOINT ---
 
 @app.get("/agents/risk-analysis/{symbol}")
@@ -815,4 +820,37 @@ def get_risk_analysis(
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Risk analysis failed: {str(e)}")    
+        raise HTTPException(status_code=500, detail=f"Risk analysis failed: {str(e)}")
+
+
+# --- MODULE 7: SUPERVISOR AGENT ORCHESTRATION ENDPOINT ---
+
+class SupervisorResearchRequest(BaseModel):
+    symbol: str
+    market: Optional[str] = None
+    user_query: Optional[str] = ""
+    horizon: str = "1w"
+    max_retries: int = 2
+
+
+@app.post("/agents/supervisor/research")
+def run_supervisor_endpoint(
+    req: SupervisorResearchRequest,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    user = db.query(models.User).filter(models.User.user_id == user_id).first()
+    selected_market = req.market or (user.preferred_market if user else "NSE") or "NSE"
+
+    try:
+        return run_supervisor_research(
+            symbol=req.symbol,
+            market=selected_market,
+            user_query=req.user_query or "",
+            horizon=req.horizon,
+            max_retries=max(0, min(req.max_retries, 3))
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Supervisor orchestration failed: {str(e)}")

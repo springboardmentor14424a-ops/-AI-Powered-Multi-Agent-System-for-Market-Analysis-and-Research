@@ -1,3 +1,4 @@
+import SupervisorResearchPanel from './SupervisorResearchPanel';
 import RiskAnalysisPanel from './RiskAnalysisPanel';
 import NewsSentimentPanel from './NewsSentimentPanel';
 import FundamentalPanel from './FundamentalPanel';
@@ -712,6 +713,10 @@ function Dashboard() {
           {/* MODULE 6: Risk Analysis Agent */}
           <div style={{ width: '100%' }}>
             <RiskAnalysisPanel defaultMarket={preferredMarket} />
+          </div>
+          {/* MODULE 7: Supervisor Agent & Multi-Agent Orchestration */}
+          <div style={{ width: '100%' }}>
+            <SupervisorResearchPanel defaultMarket={preferredMarket} />
           </div>
 
 
