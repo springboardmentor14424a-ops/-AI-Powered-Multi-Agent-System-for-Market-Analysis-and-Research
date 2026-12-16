@@ -77,9 +77,16 @@ export default function TaskReportModal({ task, onClose }) {
 
         {/* Executive Summary */}
         <div className="mt-6 p-4 rounded-2xl bg-gradient-to-r from-[#f7f6fd] to-[#f0f6fd] border border-[#E9E8F8]">
-          <div className="flex items-center space-x-2 text-xs font-bold text-slate-900 mb-2">
-            <Sparkles className="w-4 h-4 text-[#ea9e80]" />
-            <span>Executive Synthesis & Desk Verdict</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-900 mb-2">
+            <div className="flex items-center space-x-2">
+              <Sparkles className="w-4 h-4 text-[#ea9e80]" />
+              <span>Executive Synthesis & Desk Verdict</span>
+            </div>
+            {reportData?.orchestration?.engine && (
+              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#E9E8F8] text-[#524398]">
+                {reportData.orchestration.engine} · {reportData.orchestration.completed_agents_count ?? 4}/{reportData.orchestration.total_planned_agents ?? 4} Agents · {reportData.orchestration.total_retries_performed ?? 0} Retries
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-700 leading-relaxed font-sans">
             {task.summary || reportData?.verdict}
@@ -189,6 +196,20 @@ export default function TaskReportModal({ task, onClose }) {
                 <span className="text-slate-600 font-medium">Portfolio Beta:</span>
                 <span className="text-slate-800 font-bold">{agents?.RiskAgent?.beta || '1.08'}</span>
               </div>
+              {agents?.RiskAgent?.max_expected_drawdown && (
+                <div className="flex justify-between py-1 border-b border-[#c5dcf7]/60 font-mono">
+                  <span className="text-slate-600 font-medium">Max Drawdown:</span>
+                  <span className="text-rose-700 font-bold">{agents.RiskAgent.max_expected_drawdown}</span>
+                </div>
+              )}
+              {agents?.RiskAgent?.reliability_assessment?.reliability_score_pct != null && (
+                <div className="flex justify-between py-1 border-b border-[#c5dcf7]/60 font-mono">
+                  <span className="text-slate-600 font-medium">Reliability:</span>
+                  <span className="text-[#3575cb] font-bold">
+                    {agents.RiskAgent.reliability_assessment.reliability_score_pct}% ({agents.RiskAgent.conflicting_findings?.length || 0} conflict(s))
+                  </span>
+                </div>
+              )}
               <p className="text-[11px] text-slate-600 mt-2 leading-relaxed font-sans">
                 {agents?.RiskAgent?.drawdown_risk || agents?.RiskAgent?.summary}
               </p>

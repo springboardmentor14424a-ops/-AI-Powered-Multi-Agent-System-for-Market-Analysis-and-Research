@@ -1,6 +1,6 @@
 import math
 import random
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 
 class FundamentalAgent:
     """Evaluates corporate financials, valuation multiples, and intrinsic value."""
@@ -110,30 +110,29 @@ class SentimentAgent:
         }
 
 class RiskAgent:
-    """Calculates Beta, Value at Risk (VaR), drawdown bounds, and risk-reward."""
+    """Calculates volatility, max drawdown, financial/sector risks, cross-agent conflicts, and reliability."""
 
     @staticmethod
-    def analyze(ticker: str, current_price: float, market: str) -> Dict[str, Any]:
-        is_us = market in ["NASDAQ", "NYSE"]
-        benchmark = "S&P 500" if is_us else "NIFTY 50"
-        beta = 1.08 if ticker in ["TATAMOTORS", "NVDA", "TSLA"] else (0.85 if ticker in ["TCS", "ITC", "HDFCBANK"] else 0.98)
-        var_95 = round(current_price * 0.042, 2)
-        stop_loss = round(current_price * 0.935, 2)
-        risk_rating = "Low" if beta < 0.9 else ("Moderate" if beta <= 1.15 else "Elevated")
+    def analyze(
+        ticker: str,
+        current_price: float,
+        market: str,
+        period: str = "6 Months",
+        fundamental: Optional[Dict[str, Any]] = None,
+        technical: Optional[Dict[str, Any]] = None,
+        sentiment: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        from app.services.risk_analyzer import RiskAnalysisEngine
 
-        return {
-            "agent_name": "Risk Management Agent",
-            "risk_rating": risk_rating,
-            "beta": f"{beta} (vs {benchmark})",
-            "var_95_1day": f"{var_95}",
-            "recommended_stop_loss": f"{stop_loss}",
-            "max_expected_drawdown": "-6.5%",
-            "sharpe_ratio_estimate": "1.84",
-            "summary": (
-                f"Asset volatility profile is {risk_rating.lower()} with a beta of {beta} against {benchmark}. "
-                f"Defined risk protocol sets trailing stop-loss at {stop_loss}."
-            )
-        }
+        return RiskAnalysisEngine.analyze(
+            ticker=ticker,
+            market=market,
+            period=period,
+            current_price=current_price,
+            custom_fundamental=fundamental,
+            custom_technical=technical,
+            custom_sentiment=sentiment,
+        )
 
 class LeadAnalystSynthesizer:
     """Synthesizes all 4 agent reports into unified verdict & confidence score."""
@@ -152,9 +151,9 @@ class LeadAnalystSynthesizer:
         
         # Calculate algorithmic confidence score
         confidence = 86
-        if "Undervalued" in fundamental["valuation_status"]:
+        if "Undervalued" in str(fundamental.get("valuation_status", "")):
             confidence += 4
-        if "Bullish" in technical["trend"]:
+        if "Bullish" in str(technical.get("trend", "")):
             confidence += 3
         confidence = min(confidence, 96)
 
@@ -175,7 +174,8 @@ class LeadAnalystSynthesizer:
             "time_horizon": period,
             "executive_summary": (
                 f"Multi-Agent consensus issues a {recommendation} on {ticker} ({market}) for a {period} horizon. "
-                f"Underpinned by {fundamental['health'].lower()} fundamentals, {technical['trend'].lower()} momentum, "
+                f"Underpinned by {str(fundamental.get('health', 'unavailable')).lower()} fundamentals, "
+                f"{str(technical.get('trend', 'unavailable')).lower()} momentum, "
                 f"and institutional accumulation with a 12-month target of {target_price_val} (+{upside_pct}% upside)."
             ),
             "agents": {

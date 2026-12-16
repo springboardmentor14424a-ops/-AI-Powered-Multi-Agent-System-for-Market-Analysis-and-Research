@@ -23,11 +23,15 @@ import {
   Compass,
   ChevronDown,
   Activity,
-  Newspaper
+  Newspaper,
+  ShieldAlert,
+  GitBranch
 } from 'lucide-react';
 import { marketApi, watchlistApi } from '../services/api';
 import TechnicalAnalysisPanel from './TechnicalAnalysisPanel';
 import NewsSentimentPanel from './NewsSentimentPanel';
+import RiskAnalysisPanel from './RiskAnalysisPanel';
+import SupervisorOrchestrationPanel from './SupervisorOrchestrationPanel';
 
 const POPULAR_EQUITIES = {
   NSE: [
@@ -97,6 +101,8 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
   const [fundamentalAnalysis, setFundamentalAnalysis] = useState(null);
   const [technicalAnalysis, setTechnicalAnalysis] = useState(null);
   const [newsSentiment, setNewsSentiment] = useState(null);
+  const [riskAnalysis, setRiskAnalysis] = useState(null);
+  const [supervisorReport, setSupervisorReport] = useState(null);
   const [financialPeriod, setFinancialPeriod] = useState('annual'); // annual | quarterly
   const [financialTab, setFinancialTab] = useState('income'); // income | balance | cashflow | ratios
   const [chartPeriod, setChartPeriod] = useState('6 Months');
@@ -142,6 +148,14 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
       // 6. Load Module 5: News & Sentiment Analysis Agent Report
       const newsSent = await marketApi.getNewsSentiment(ticker, market);
       setNewsSentiment(newsSent);
+
+      // 7. Load Module 6: Risk Analysis & Reliability Agent Report
+      const risk = await marketApi.getRiskAnalysis(ticker, market, chartPeriod);
+      setRiskAnalysis(risk);
+
+      // 8. Load Module 7: LangGraph Supervisor Orchestration
+      const sup = await marketApi.getSupervisorOrchestration(ticker, market, chartPeriod);
+      setSupervisorReport(sup);
     } catch (err) {
       setErrorMsg(err.message || 'Error retrieving market data.');
     } finally {
@@ -766,6 +780,46 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
           </button>
 
           <button
+            onClick={() => setActiveSubTab('risk')}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
+              activeSubTab === 'risk'
+                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
+            <span>Risk Agent</span>
+            {riskAnalysis?.risk_rating && (
+              <span className={`ml-1 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full ${
+                riskAnalysis.risk_rating === 'Low'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : riskAnalysis.risk_rating === 'Elevated'
+                  ? 'bg-rose-100 text-rose-800'
+                  : 'bg-amber-100 text-amber-800'
+              }`}>
+                {riskAnalysis.risk_rating}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveSubTab('supervisor')}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
+              activeSubTab === 'supervisor'
+                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <GitBranch className="w-3.5 h-3.5 text-[#524398]" />
+            <span>Supervisor (LangGraph)</span>
+            {supervisorReport?.recommendation && (
+              <span className="ml-1 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-[#E9E8F8] text-[#524398]">
+                {supervisorReport.recommendation}
+              </span>
+            )}
+          </button>
+
+          <button
             onClick={() => setActiveSubTab('profile')}
             className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
               activeSubTab === 'profile'
@@ -807,8 +861,8 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
           </button>
         </div>
 
-        {/* Timeframe selector when Chart or Technical Agent is active */}
-        {(activeSubTab === 'chart' || activeSubTab === 'technical') && (
+        {/* Timeframe selector when Chart, Technical, Risk, or Supervisor is active */}
+        {(activeSubTab === 'chart' || activeSubTab === 'technical' || activeSubTab === 'risk' || activeSubTab === 'supervisor') && (
           <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl">
             {['1 Month', '3 Months', '6 Months', '1 Year', '5 Years'].map((p) => (
               <button
@@ -871,6 +925,22 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
           {/* TAB 1C: MODULE 5 - NEWS & SENTIMENT ANALYSIS AGENT */}
           {activeSubTab === 'news_sentiment' && (
             <NewsSentimentPanel data={newsSentiment} isLoading={isLoading} />
+          )}
+
+          {/* TAB 1D: MODULE 6 - RISK ANALYSIS AGENT */}
+          {activeSubTab === 'risk' && (
+            <RiskAnalysisPanel data={riskAnalysis} isLoading={isLoading} />
+          )}
+
+          {/* TAB 1E: MODULE 7 - LANGGRAPH SUPERVISOR ORCHESTRATION */}
+          {activeSubTab === 'supervisor' && (
+            <SupervisorOrchestrationPanel
+              ticker={selectedStock}
+              market={selectedMarket}
+              period={chartPeriod}
+              initialData={supervisorReport}
+              isLoading={isLoading}
+            />
           )}
 
           {/* TAB 1B: MODULE 3 - FUNDAMENTAL ANALYSIS AGENT */}

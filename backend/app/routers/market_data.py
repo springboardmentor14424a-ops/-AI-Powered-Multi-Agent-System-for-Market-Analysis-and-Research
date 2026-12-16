@@ -15,12 +15,16 @@ from app.schemas import (
     FundamentalAuditRequest,
     TechnicalAuditRequest,
     NewsSentimentAuditRequest,
+    RiskAuditRequest,
+    SupervisorOrchestrateRequest,
 )
 from app.services.market_data_service import market_service
 from app.services.data_validator import MarketDataValidator
 from app.services.fundamental_analyzer import FundamentalAnalysisEngine
 from app.services.technical_analyzer import TechnicalAnalysisEngine
 from app.services.news_sentiment_analyzer import NewsSentimentAnalysisEngine
+from app.services.risk_analyzer import RiskAnalysisEngine
+from app.services.supervisor_orchestrator import SupervisorOrchestrator
 
 logger = logging.getLogger("stock_research.market_router")
 
@@ -330,5 +334,127 @@ def audit_custom_news_and_sentiment(payload: NewsSentimentAuditRequest):
         market=payload.market,
         company_name=payload.company_name,
         custom_items=payload.items
+    )
+
+
+@router.get("/risk-analysis/{ticker}")
+def get_risk_analysis(
+    ticker: str,
+    market: str = Query("NSE", description="Exchange: NSE, BSE, NASDAQ, or NYSE"),
+    period: str = Query("6 Months", description="Lookback: 1 Month, 3 Months, 6 Months, 1 Year, 5 Years"),
+    interval: str = Query("1d", description="Candle interval: 1d, 1wk"),
+    db: Session = Depends(get_db)
+):
+    """
+    Module 6: Risk Analysis Agent.
+    Examines potential risks and evaluates the reliability of combined research findings:
+    - Historical volatility analysis (annualized, 20D rolling, downside deviation, VaR, Sharpe)
+    - Maximum drawdown calculation (peak-to-trough, dates, recovery status, chart series)
+    - Identification of financial and sector-related risks
+    - Detection of conflicting findings across Fundamental, Technical, and News/Sentiment agents
+    - Identification of missing or outdated information
+    - Analysis of alternative scenarios (Bull, Base, Bear / Stress)
+    - Explanation of uncertainty, limitations, and overall reliability score
+    """
+    clean_ticker = ticker.strip().upper()
+    clean_market = market.strip().upper()
+    return RiskAnalysisEngine.analyze(
+        ticker=clean_ticker,
+        market=clean_market,
+        period=period,
+        interval=interval,
+        db=db
+    )
+
+
+@router.post("/risk-analysis/audit")
+def audit_custom_risk_analysis(payload: RiskAuditRequest):
+    """
+    Audit custom or conflicting agent payloads (OHLCV, Fundamental, Technical, Sentiment)
+    to verify cross-agent conflict detection, missing/outdated data flagging, drawdown, and reliability scoring.
+    """
+    return RiskAnalysisEngine.analyze(
+        ticker=payload.ticker,
+        market=payload.market,
+        period=payload.period,
+        interval=payload.interval,
+        current_price=payload.current_price,
+        custom_ohlcv=payload.ohlcv,
+        custom_profile=payload.profile,
+        custom_fundamental=payload.fundamental,
+        custom_technical=payload.technical,
+        custom_sentiment=payload.sentiment,
+    )
+
+
+@router.get("/supervisor/orchestrate/{ticker}")
+def get_supervisor_orchestration(
+    ticker: str,
+    market: str = Query("NSE", description="Exchange: NSE, BSE, NASDAQ, or NYSE"),
+    period: str = Query("6 Months", description="Lookback: 1 Month, 3 Months, 6 Months, 1 Year, 5 Years"),
+    research_goal: Optional[str] = Query(None, description="Optional natural-language research objective"),
+    max_retries: int = Query(2, ge=0, le=5, description="Maximum retries per failed agent"),
+):
+    """
+    Module 7: Supervisor Agent & Multi-Agent Orchestration (LangGraph).
+    Plans, dispatches, tracks, validates, retries failed agents within limits,
+    detects conflicting findings, and triggers final report synthesis.
+    """
+    return SupervisorOrchestrator.run(
+        ticker=ticker.strip().upper(),
+        market=market.strip().upper(),
+        period=period,
+        research_goal=research_goal,
+        max_retries=max_retries,
+    )
+
+
+@router.post("/supervisor/orchestrate")
+def run_supervisor_orchestration(payload: SupervisorOrchestrateRequest):
+    """
+    Run LangGraph Supervisor orchestration with custom goal, retry limit,
+    and optional simulated agent failure attempts to verify retry & Unavailable handling.
+    """
+    from app.services.agent_engine import (
+        FundamentalAgent,
+        TechnicalAgent,
+        SentimentAgent,
+        RiskAgent,
+    )
+
+    runners = {}
+    fail_key = (payload.simulate_failure_agent or "").strip().lower()
+    fail_limit = payload.simulate_failure_attempts
+
+    if fail_key in ("fundamental", "technical", "sentiment", "risk") and fail_limit > 0:
+        counter = {"n": 0}
+
+        def _make_flaky_runner(key: str):
+            def _runner(*args, **kwargs):
+                counter["n"] += 1
+                if counter["n"] <= fail_limit:
+                    raise RuntimeError(
+                        f"Simulated retrieval timeout for {key} agent (attempt {counter['n']})"
+                    )
+                if key == "fundamental":
+                    return FundamentalAgent.analyze(*args, **kwargs)
+                if key == "technical":
+                    return TechnicalAgent.analyze(*args, **kwargs)
+                if key == "sentiment":
+                    return SentimentAgent.analyze(*args, **kwargs)
+                return RiskAgent.analyze(*args, **kwargs)
+
+            return _runner
+
+        runners[fail_key] = _make_flaky_runner(fail_key)
+
+    return SupervisorOrchestrator.run(
+        ticker=payload.ticker.strip().upper(),
+        market=payload.market.strip().upper(),
+        period=payload.period,
+        research_goal=payload.research_goal,
+        max_retries=payload.max_retries,
+        requested_agents=payload.requested_agents,
+        agent_runners=runners,
     )
 

@@ -14,13 +14,7 @@ from app.schemas import (
 )
 from app.dependencies import get_current_user
 from app.routers.stocks import STOCK_CATALOG
-from app.services.agent_engine import (
-    FundamentalAgent, 
-    TechnicalAgent, 
-    SentimentAgent, 
-    RiskAgent, 
-    LeadAnalystSynthesizer
-)
+from app.services.supervisor_orchestrator import SupervisorOrchestrator
 
 router = APIRouter(tags=["Research Tasks & History"])
 
@@ -59,28 +53,29 @@ def create_research_task(
     base_price = matched["base_price"] if matched else 1500.00
     company_name = matched["name"] if matched else f"{ticker_clean} Corporation"
 
-    # 1. Fundamental Agent
-    fundamental_report = FundamentalAgent.analyze(ticker_clean, task_in.market, base_price)
-
-    # 2. Technical Agent
-    technical_report = TechnicalAgent.analyze(ticker_clean, base_price, task_in.requested_period, market=task_in.market)
-
-    # 3. Sentiment Agent
-    sentiment_report = SentimentAgent.analyze(ticker_clean, task_in.market)
-
-    # 4. Risk Management Agent
-    risk_report = RiskAgent.analyze(ticker_clean, base_price, task_in.market)
-
-    # 5. Lead Analyst Synthesizer
-    synthesis = LeadAnalystSynthesizer.synthesize(
+    # Execute end-to-end LangGraph Supervisor orchestration across all agents
+    synthesis = SupervisorOrchestrator.run(
         ticker=ticker_clean,
         market=task_in.market,
         period=task_in.requested_period,
+        research_goal=task_in.research_goal,
+        max_retries=task_in.max_retries,
         current_price=base_price,
-        fundamental=fundamental_report,
-        technical=technical_report,
-        sentiment=sentiment_report,
-        risk=risk_report
+        company_name=company_name,
+    )
+
+    agents_map = synthesis.get("agents", {})
+    fundamental_report = agents_map.get("FundamentalAgent", {})
+    technical_report = agents_map.get("TechnicalAgent", {})
+    sentiment_report = agents_map.get("SentimentAgent", {})
+    risk_report = agents_map.get("RiskAgent", {})
+    orch = synthesis.get("orchestration", {})
+    agent_statuses = orch.get("agent_statuses", {})
+    limitations_list = synthesis.get("limitations") or []
+    limitations_text = (
+        " | ".join(limitations_list)
+        if limitations_list
+        else "Past performance and algorithmic estimates are not indicative of future returns. Verify with a certified financial advisor before trading."
     )
 
     now = datetime.utcnow()
@@ -108,26 +103,26 @@ def create_research_task(
         task_id=new_task.task_id,
         consolidated_report=json.dumps(synthesis),
         summary=synthesis["executive_summary"],
-        limitations="Past performance and algorithmic estimates are not indicative of future returns. Verify with a certified financial advisor before trading.",
+        limitations=limitations_text,
         created_at=now
     )
     db.add(research_report)
 
-    # Create AgentResult records for each autonomous agent
+    # Create AgentResult records for each autonomous agent & LangGraph Supervisor
     agent_entries = [
-        ("Fundamental Agent", fundamental_report),
-        ("Technical Agent", technical_report),
-        ("Sentiment Agent", sentiment_report),
-        ("Risk Management Agent", risk_report),
-        ("Lead Analyst Synthesizer", synthesis)
+        ("Fundamental Agent", fundamental_report, agent_statuses.get("fundamental", "Completed")),
+        ("Technical Agent", technical_report, agent_statuses.get("technical", "Completed")),
+        ("Sentiment Agent", sentiment_report, agent_statuses.get("sentiment", "Completed")),
+        ("Risk Management Agent", risk_report, agent_statuses.get("risk", "Completed")),
+        ("Lead Analyst Synthesizer", synthesis, "Completed"),
     ]
-    for agent_name, out_data in agent_entries:
+    for agent_name, out_data, ag_status in agent_entries:
         agent_res = AgentResult(
             task_id=new_task.task_id,
             agent_name=agent_name,
-            status="Completed",
+            status=ag_status,
             structured_output=json.dumps(out_data),
-            error_message=None,
+            error_message=out_data.get("error_reason") if ag_status == "Unavailable" else None,
             created_at=now
         )
         db.add(agent_res)
@@ -147,9 +142,10 @@ def create_research_task(
             f"https://finance.yahoo.com/quote/{ticker_clean}"
         )
     ]
-    for src in sentiment_report.get("sources", [])[:3]:
-        if src.get("url") and src.get("title"):
-            sources.append((f"[{src.get('source_name', 'Source')}] {src['title'][:180]}", src["url"][:490]))
+    if agent_statuses.get("sentiment") == "Completed":
+        for src in sentiment_report.get("sources", [])[:3]:
+            if src.get("url") and src.get("title"):
+                sources.append((f"[{src.get('source_name', 'Source')}] {src['title'][:180]}", src["url"][:490]))
     for title, url in sources:
         doc = SourceDocument(
             task_id=new_task.task_id,

@@ -68,6 +68,8 @@ class ResearchTaskCreate(BaseModel):
     ticker: str = Field(..., min_length=1, max_length=20)
     market: str = Field("NSE", pattern="^(NSE|BSE|NASDAQ|NYSE)$")
     requested_period: str = Field("6 Months", pattern="^(1 Month|3 Months|6 Months|1 Year|5 Years)$")
+    research_goal: Optional[str] = None
+    max_retries: int = Field(2, ge=0, le=5)
 
 class ResearchTaskResponse(BaseModel):
     task_id: int
@@ -272,5 +274,38 @@ class NewsSentimentAuditRequest(BaseModel):
     market: str = "NSE"
     company_name: Optional[str] = None
     items: List[dict] = Field(default_factory=list)
+
+
+# =========================================================
+# MODULE 6: RISK ANALYSIS AGENT SCHEMAS
+# =========================================================
+
+class RiskAuditRequest(BaseModel):
+    ticker: str
+    market: str = "NSE"
+    period: str = "6 Months"
+    interval: str = "1d"
+    current_price: Optional[float] = None
+    ohlcv: Optional[dict] = None
+    profile: Optional[dict] = None
+    fundamental: Optional[dict] = None
+    technical: Optional[dict] = None
+    sentiment: Optional[dict] = None
+
+
+# =========================================================
+# MODULE 7: SUPERVISOR & MULTI-AGENT ORCHESTRATION SCHEMAS
+# =========================================================
+
+class SupervisorOrchestrateRequest(BaseModel):
+    ticker: str = Field(..., min_length=1, max_length=20)
+    market: str = Field("NSE", pattern="^(NSE|BSE|NASDAQ|NYSE)$")
+    period: str = Field("6 Months", pattern="^(1 Month|3 Months|6 Months|1 Year|5 Years)$")
+    research_goal: Optional[str] = None
+    max_retries: int = Field(2, ge=0, le=5)
+    requested_agents: Optional[List[str]] = None
+    simulate_failure_agent: Optional[str] = None
+    simulate_failure_attempts: int = Field(0, ge=0, le=10)
+
 
 

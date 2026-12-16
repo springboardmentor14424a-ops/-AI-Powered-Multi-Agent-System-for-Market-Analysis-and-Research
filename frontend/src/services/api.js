@@ -135,6 +135,25 @@ export const marketApi = {
       method: 'POST',
       body: JSON.stringify({ ticker, market: market || 'NSE', company_name: companyName, items }),
     }),
+  getRiskAnalysis: (ticker, market, period = '6 Months', interval = '1d') =>
+    request(`/market/risk-analysis/${encodeURIComponent(ticker)}?market=${encodeURIComponent(market || 'NSE')}&period=${encodeURIComponent(period)}&interval=${encodeURIComponent(interval)}`),
+  auditRiskAnalysis: (payload) =>
+    request('/market/risk-analysis/audit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getSupervisorOrchestration: (ticker, market, period = '6 Months', researchGoal = '', maxRetries = 2) => {
+    let url = `/market/supervisor/orchestrate/${encodeURIComponent(ticker)}?market=${encodeURIComponent(market || 'NSE')}&period=${encodeURIComponent(period)}&max_retries=${encodeURIComponent(maxRetries)}`;
+    if (researchGoal && researchGoal.trim()) {
+      url += `&research_goal=${encodeURIComponent(researchGoal.trim())}`;
+    }
+    return request(url);
+  },
+  runSupervisorOrchestration: (payload) =>
+    request('/market/supervisor/orchestrate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   validateData: (ticker, market, records) =>
     request('/market/validate', {
       method: 'POST',
