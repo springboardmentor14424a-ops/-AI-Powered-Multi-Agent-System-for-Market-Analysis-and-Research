@@ -15,6 +15,8 @@ import Navbar from "../components/Navbar";
 import Watchlist from "../components/Watchlist";
 import TechnicalAnalysis from "../components/TechnicalAnalysis";
 import NewsSentiment from "../components/NewsSentiment";
+import RiskAnalysis from "../components/RiskAnalysis";
+import SupervisorPanel from "../components/SupervisorPanel";
 const PERIOD_OPTIONS = [
     ["1mo", "1 Month"],
     ["3mo", "3 Months"],
@@ -996,6 +998,18 @@ function Dashboard({ token, onLogout, onCompanySelected }) {
 {activeView === "news" && (
     <div className="view-pane" key="news">
         <NewsSentiment token={token} />
+    </div>
+)}
+{/* ================= RISK AGENT VIEW ================= */}
+{activeView === "risk" && (
+    <div className="view-pane" key="risk">
+        <RiskAnalysis token={token} />
+    </div>
+)}
+{/* ================= SUPERVISOR VIEW ================= */}
+{activeView === "supervisor" && (
+    <div className="view-pane" key="supervisor">
+        <SupervisorPanel token={token} />
     </div>
 )}
             </main>

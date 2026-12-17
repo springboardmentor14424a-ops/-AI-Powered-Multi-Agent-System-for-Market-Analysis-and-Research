@@ -233,8 +233,8 @@ class NewsSentimentAgent:
             items = stock.get_news(count=count, tab=tab)
             if items:
                 return items
-        except Exception as e:
-            print(f"get_new({tab}) error:",str(e))
+        except Exception:
+            pass
 
         if tab == "news":
             try:
@@ -604,6 +604,8 @@ class NewsSentimentAgent:
                 "company press releases available through Yahoo Finance."
             ),
         }
+
+        # Only cache real results, so a failed retrieval can be retried
         if articles:
             _CACHE[cache_key] = (time.time(), result)
 

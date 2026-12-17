@@ -8,12 +8,16 @@ from app.watchlist import router as watchlist_router
 from app.fundamental import router as fundamental_router
 from app.agents.technical_analysis_agent import router as technical_router
 from app.agents.news_sentiment_analysis import router as news_router
+from app.agents.risk_analysis_agent import router as risk_router
+from app.agents.supervisor_agent import router as supervisor_router
 app = FastAPI(
     title="Multi-Agent Stock Analyst API"
 )
 app.include_router(fundamental_router)
 app.include_router(technical_router)
 app.include_router(news_router)
+app.include_router(risk_router)
+app.include_router(supervisor_router)
 # Create database tables
 Base.metadata.create_all(bind=engine)
 # Allow React frontend to communicate with FastAPI
