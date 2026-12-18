@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   ResponsiveContainer, AreaChart, Area, LineChart, Line,
-  XAxis, YAxis, CartesianGrid, Tooltip,
+  XAxis, YAxis, CartesianGrid, Tooltip,Legend
 } from 'recharts';
 import {
   ShieldAlert, Activity, TrendingDown, AlertTriangle,
@@ -70,6 +70,7 @@ export default function RiskAnalysis({ data, loading, error, onSearch }) {
   const audit = data.cross_agent_audit || {};
   const scenarios = data.scenarios || [];
   const series = data.chart_series || [];
+  const scenarioSeries = data.scenario_chart_series || [];
   const cur = data.currency || '₹';
   const classProbs = Object.entries(ml.class_probabilities || {});
 
@@ -207,6 +208,7 @@ export default function RiskAnalysis({ data, loading, error, onSearch }) {
           const isBear = sc.return_pct < 0;
           const badgeBg = isBull ? colors.greenSoft : isBear ? colors.redSoft : colors.amberSoft;
           const badgeCol = isBull ? '#15803D' : isBear ? colors.red : colors.amber;
+          
           return el('div', { key: idx, style: { padding: '12px 14px', background: colors.subPanel, border: '1px solid #E3EAF3', borderRadius: '10px' } },
             el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' } },
               el('span', { style: { fontSize: '13px', fontWeight: 800, color: colors.text } }, sc.scenario),
@@ -215,9 +217,24 @@ export default function RiskAnalysis({ data, loading, error, onSearch }) {
             el('div', { style: { fontSize: '11.5px', color: colors.muted } }, sc.assumption)
           );
         })
-      )
+      ),
+      scenarioSeries.length > 0 ? el('div', { style: { width: '100%', height: 220, marginTop: '14px' } },
+        el(ResponsiveContainer, null,
+          el(LineChart, { data: scenarioSeries },
+            el(CartesianGrid, { strokeDasharray: '3 3', stroke: '#E5ECF6' }),
+            el(XAxis, { dataKey: 'date', tick: { fontSize: 10, fill: colors.muted }, minTickGap: 20 }),
+            el(YAxis, { domain: Array('auto', 'auto'), tick: { fontSize: 11, fill: colors.muted } }),
+            el(Tooltip, null),
+            el(Legend, { wrapperStyle: { fontSize: '11.5px' } }),
+            el(Line, { type: 'monotone', dataKey: 'upturn', name: 'Upturn (Bull)', stroke: '#16845B', strokeWidth: 2.2, dot: false }),
+            el(Line, { type: 'monotone', dataKey: 'oscillating', name: 'Oscillating (Sideways)', stroke: '#D97706', strokeWidth: 2, strokeDasharray: '5 4', dot: false }),
+            el(Line, { type: 'monotone', dataKey: 'downturn', name: 'Downturn (Bear)', stroke: '#DC4C55', strokeWidth: 2.2, dot: false })
+          )
+        )
+      ) : null
     )
   );
+   
 
   const explanationsSection = el('section', { style: cardStyle },
     el('h3', { style: sectionTitleStyle }, el(ShieldAlert, { size: 17, color: colors.primary }), ' RISK ASSESSMENT, UNCERTAINTY & LIMITATIONS'),

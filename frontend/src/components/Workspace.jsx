@@ -5,7 +5,7 @@ import ComparisonChart from './ComparisonChart';
 import FinancialCharts from './FinancialCharts';
 import { GoogleLogin } from '@react-oauth/google';
 import {
-  Search, Plus, Trash2, History, Settings, TrendingUp, ShieldAlert,
+  Search, Plus, Trash2, History, Settings, TrendingUp, ShieldAlert,FileText,
   LogOut, Loader2, Sparkles, BarChart3, Globe, Clock,
   Shield, User, Mail, Lock, Activity, ArrowUpRight,
   RefreshCw, Eye, EyeOff, X, Database, Wallet,
@@ -15,6 +15,8 @@ import FundamentalAnalysis from './FundamentalAnalysis';
 import TechnicalAnalysis from './TechnicalAnalysis';
 import SentimentAnalysis from './SentimentAnalysis';
 import RiskAnalysis from './RiskAnalysis';
+import SupervisorReport from './SupervisorReport';
+
 
 
 
@@ -246,6 +248,10 @@ export default function Workspace() {
   const [riskResult, setRiskResult] = useState(null);
   const [riskLoading, setRiskLoading] = useState(false);
   const [riskError, setRiskError] = useState('');
+  const [reportResult, setReportResult] = useState(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState('');
+
 
 
   const [selectedStatement, setSelectedStatement] = useState('annual_income_statement');
@@ -921,6 +927,22 @@ async function handleRiskSearch() {
     setRiskLoading(false);
   }
 }
+async function handleSupervisorReport() {
+  if (!searchResult?.ticker) return;
+  setReportLoading(true);
+  setReportError('');
+  setReportResult(null);
+  try {
+    const data = await apiRequest(`/report/${encodeURIComponent(searchResult.ticker)}`, {}, token);
+    setReportResult(data);
+    await fetchHistory();
+  } catch (err) {
+    setReportError(err.message || 'Unable to generate multi-agent research report.');
+  } finally {
+    setReportLoading(false);
+  }
+}
+
 
 
 
@@ -1389,6 +1411,8 @@ async function handleRiskSearch() {
       label: 'Preferences',
       icon: Settings,
     },
+    { id: 'report', label: 'AI Research Report', icon: FileText },
+
   ];
   const historicalData = searchResult?.chart_data || searchResult?.historical_data || [];
   const financialStatements = searchResult?.financial_statements || {};
@@ -1471,6 +1495,8 @@ const currentRecords = sortedHistoricalData.slice(
   if (tab.id === 'technical') { handleTechnicalSearch(); }
   if (tab.id === 'sentiment') { handleSentimentSearch(); }
   if (tab.id === 'risk') { handleRiskSearch(); }
+  if (tab.id === 'report') { handleSupervisorReport(); }
+
 
   
 
@@ -1548,6 +1574,9 @@ const currentRecords = sortedHistoricalData.slice(
   ? 'News & Sentiment Analysis'
                     : activeTab === 'risk'
   ? 'Risk & Reliability Analysis'
+  : activeTab === 'report'
+  ? 'Multi-Agent Research Report'
+
 
 
                     : activeTab === 'compare'
@@ -2682,6 +2711,15 @@ const currentRecords = sortedHistoricalData.slice(
     loading={riskLoading}
     error={riskError}
     onSearch={handleRiskSearch}
+  />
+)}
+{activeTab === 'report' && (
+  <SupervisorReport
+    data={reportResult}
+    loading={reportLoading}
+    error={reportError}
+    onRefresh={handleSupervisorReport}
+    token={token}
   />
 )}
 

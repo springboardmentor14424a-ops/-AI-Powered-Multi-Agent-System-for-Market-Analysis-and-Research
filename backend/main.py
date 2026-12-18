@@ -2100,3 +2100,75 @@ def post_watchlist_technical_overlay(payload: WatchlistOverlayRequest):
         return run_watchlist_technical_overlay(payload.tickers, payload.watchlist_name)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+import json
+from fastapi.responses import Response
+from ml.supervisor.graph import run_langgraph_supervisor, answer_stock_question, generate_report_pdf_bytes
+
+class SupervisorQuestionRequest(BaseModel):
+    question: str
+    report: dict
+
+@app.get("/api/report/{ticker}")
+def get_supervisor_report(
+    ticker: str,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    report = run_langgraph_supervisor(ticker)
+    try:
+        task = models.ResearchTask(
+            user_id=current_user.user_id,
+            ticker=report["ticker"],
+            market=report["market"],
+            requested_period="all-agents",
+            status="COMPLETED",
+            completed_at=models.utc_now(),
+        )
+        db.add(task)
+        db.flush()
+
+        for card in report.get("agent_cards", []):
+            db.add(models.AgentResult(
+                task_id=task.task_id,
+                agent_type=card["agent"],
+                status="COMPLETED",
+                summary=card["summary"],
+                result_data=json.loads(json.dumps(card, default=str)),
+                completed_at=models.utc_now(),
+            ))
+
+        saved_rep = models.ResearchReport(
+            task_id=task.task_id,
+            title=f"{report['company_name']} ({report['ticker']}) Multi-Agent Research Report",
+            executive_summary=report["executive_summary"],
+            report_data=json.loads(json.dumps({k: v for k, v in report.items() if k != "raw_agents"}, default=str)),
+        )
+        db.add(saved_rep)
+        db.commit()
+        db.refresh(saved_rep)
+        report["report_id"] = saved_rep.report_id
+        report["task_id"] = task.task_id
+    except Exception as db_err:
+        print("PostgreSQL Report Save Error:", db_err)
+        db.rollback()
+
+    return report
+
+@app.post("/api/report/ask")
+def post_supervisor_question(payload: SupervisorQuestionRequest):
+    if not payload.question.strip():
+        raise HTTPException(status_code=400, detail="Please enter a question about the stock.")
+    return answer_stock_question(payload.question, payload.report)
+
+@app.post("/api/report/pdf")
+def post_supervisor_pdf(report: dict):
+    pdf_bytes = generate_report_pdf_bytes(report)
+    tk = str(report.get("ticker", "STOCK")).upper()
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{tk}_Research_Report.pdf"'},
+    )
+

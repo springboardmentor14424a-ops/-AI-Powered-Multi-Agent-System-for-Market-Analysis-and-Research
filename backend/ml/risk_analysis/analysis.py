@@ -87,6 +87,27 @@ def run_risk_analysis(ticker: str) -> dict:
         {"scenario": "Base Case (Expected Drift)", "horizon": "90 Days", "projected_price": round(latest_price * (1 + drift_90d), 2), "return_pct": round(drift_90d * 100, 2), "assumption": "Continuation of trailing 1-year annualized return trajectory."},
         {"scenario": "Bear Case (-1σ Stress Shock)", "horizon": "90 Days", "projected_price": round(latest_price * max(0.2, 1 + drift_90d - sigma_90d), 2), "return_pct": round((drift_90d - sigma_90d) * 100, 2), "assumption": "Macro pullback, sector multiple compression, or 1-sigma drawdown."},
     ]
+    daily_vol = ann_vol / np.sqrt(252.0)
+    daily_drift = ann_ret / 252.0
+    future_dates = pd.bdate_range(start=win_price.index[-1] + pd.Timedelta(days=1), periods=60)
+    scenario_chart_series = [{
+        "date": str(win_price.index[-1])[:10] + " (Now)",
+        "upturn": round(latest_price, 2),
+        "oscillating": round(latest_price, 2),
+        "downturn": round(latest_price, 2),
+    }]
+    for step_idx, f_dt in enumerate(future_dates, start=1):
+        up_p = latest_price * (1.0 + max(0.0006, abs(daily_drift)) * step_idx + 0.65 * daily_vol * np.sqrt(step_idx))
+        down_p = latest_price * max(0.25, 1.0 - max(0.0006, abs(daily_drift)) * step_idx - 0.65 * daily_vol * np.sqrt(step_idx))
+        osc_wave = np.sin(step_idx * (2.0 * np.pi / 15.0)) * (latest_price * daily_vol * 1.8)
+        osc_p = latest_price + osc_wave
+        scenario_chart_series.append({
+            "date": f_dt.strftime("%Y-%m-%d"),
+            "upturn": round(up_p, 2),
+            "oscillating": round(osc_p, 2),
+            "downturn": round(down_p, 2),
+        })
+
     # Cross-Agent Reliability & Conflict Audit (Fundamental vs Technical vs Sentiment)
     agent_stances = []
     missing_warnings = []
@@ -170,4 +191,8 @@ def run_risk_analysis(ticker: str) -> dict:
         "scenarios": scenarios,
         "chart_series": chart_df.to_dict(orient="records"),
         "detailed_explanations": bullet_explanations,
+        "scenarios": scenarios,
+        "scenario_chart_series": scenario_chart_series,
+        "chart_series": chart_df.to_dict(orient="records"),
+
     }
