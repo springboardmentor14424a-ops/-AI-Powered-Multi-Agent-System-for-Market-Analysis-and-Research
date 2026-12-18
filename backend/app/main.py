@@ -20,6 +20,16 @@ from app.security import (
     SECRET_KEY,
     ALGORITHM
 )
+from fastapi.responses import FileResponse
+
+from app.supervisor_agent import run_supervisor_research
+
+from app.report_download_service import (
+    create_pdf_report,
+    register_report,
+    get_owned_report
+)
+
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -1166,3 +1176,51 @@ def risk_analysis_endpoint(
             status_code=500,
             detail=f"Risk analysis failed for {symbol}: {str(error)}"
         )
+
+
+# ==========================================
+# MODULE 7: SUPERVISOR AGENT + REPORT DOWNLOAD
+# Add these imports near the top of main.py:
+# from fastapi.responses import FileResponse
+# from app.supervisor_agent import run_supervisor_research
+# from app.report_download_service import create_pdf_report, register_report, get_owned_report
+# ==========================================
+
+@app.post("/supervisor/research")
+def supervisor_research(
+    payload: Dict[str, Any],
+    current_user: User = Depends(get_authenticated_user)
+):
+    try:
+        # LangGraph runs the plan, agent nodes, retries, validation and report assembly.
+        report = run_supervisor_research(payload)
+        report_id, filename = create_pdf_report(report)
+        register_report(report_id, current_user.id, filename)
+        return {
+            "report_id": report_id,
+            "filename": filename,
+            "download_url": f"/supervisor/reports/{report_id}/download",
+            "status": report["status"],
+            "report": report
+        }
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        print("SUPERVISOR ERROR:", repr(error), flush=True)
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Supervisor research failed: {str(error)}")
+
+
+@app.get("/supervisor/reports/{report_id}/download")
+def download_supervisor_report(
+    report_id: str,
+    current_user: User = Depends(get_authenticated_user)
+):
+    path = get_owned_report(report_id, current_user.id)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Report not found or access denied.")
+    return FileResponse(
+        path=str(path),
+        media_type="application/pdf",
+        filename=path.name
+    )

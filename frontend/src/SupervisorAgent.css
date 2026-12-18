@@ -1,0 +1,655 @@
+
+/* MAIN PAGE */
+.supervisor-page {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 10px 16px 20px;
+  color: #17213a;
+  box-sizing: border-box;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.supervisor-page * {
+  box-sizing: border-box;
+}
+
+/* HEADER */
+.supervisor-header {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 17px;
+}
+
+.supervisor-heading-icon {
+  color: #6419d9;
+  font-size: 36px;
+  font-weight: bold;
+}
+
+.supervisor-heading-text {
+  flex: 1;
+}
+
+.supervisor-heading-text h1 {
+  margin: 0 0 5px;
+  font-size: 23px;
+  font-weight: 750;
+}
+
+.supervisor-heading-text p {
+  margin: 0;
+  color: #59647a;
+  font-size: 12px;
+}
+
+.supervisor-module-badge {
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #f0e7ff;
+  color: #6419c9;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+/* COMMON CARD */
+.supervisor-card {
+  background: #fff;
+  border: 1px solid #e1e5ef;
+  border-radius: 11px;
+  padding: 13px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 5px rgba(25, 38, 70, 0.04);
+  min-width: 0;
+}
+
+.supervisor-card h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 750;
+  color: #18213b;
+}
+
+.supervisor-card h3 > span {
+  color: #671bd5;
+  margin-right: 6px;
+}
+
+/* RESEARCH REQUEST */
+.supervisor-request form {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr 1fr auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.supervisor-request label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #27324a;
+  min-width: 0;
+}
+
+.supervisor-request label b {
+  display: inline;
+  color: #dc3545;
+}
+
+.supervisor-request input,
+.supervisor-request select {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #d9dfeb;
+  border-radius: 7px;
+  outline: none;
+  background: #fff;
+  color: #202b42;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.supervisor-request input:focus,
+.supervisor-request select:focus {
+  border-color: #6b24db;
+  box-shadow: 0 0 0 2px rgba(107, 36, 219, 0.1);
+}
+
+.supervisor-start-button {
+  height: 36px;
+  padding: 0 15px;
+  border: none;
+  border-radius: 7px;
+  background: #5915d0;
+  color: white;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.supervisor-start-button:hover,
+.supervisor-download-button:hover {
+  background: #4310a7;
+}
+
+.supervisor-start-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* WORKFLOW */
+.supervisor-workflow-steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.workflow-step {
+  flex: 1;
+  min-width: 0;
+  height: 69px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  border-radius: 9px;
+  text-align: center;
+  font-size: 10px;
+  color: #19243e;
+}
+
+.workflow-step strong {
+  font-size: 10px;
+}
+
+.workflow-icon {
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.workflow-step.blue {
+  background: #e1efff;
+  color: #1856a7;
+}
+
+.workflow-step.green {
+  background: #e2f8e9;
+  color: #168548;
+}
+
+.workflow-step.purple {
+  background: #eee5ff;
+  color: #7029c7;
+}
+
+.workflow-step.yellow {
+  background: #fff5d9;
+  color: #987000;
+}
+
+.workflow-step.pink {
+  background: #ffe7ee;
+  color: #c82d57;
+}
+
+.workflow-arrow {
+  color: #24385e;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+/* TWO COLUMN AREA */
+.supervisor-two-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.supervisor-two-columns .supervisor-card {
+  min-height: 205px;
+}
+
+/* TASK PROGRESS */
+.supervisor-progress-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.supervisor-progress-item {
+  min-height: 29px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #edf0f5;
+  padding: 5px 0;
+}
+
+.progress-dot {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.progress-dot.completed {
+  color: white;
+  background: #16a34a;
+}
+
+.progress-dot.failed {
+  color: white;
+  background: #dc3545;
+}
+
+.progress-dot.running {
+  color: white;
+  background: #2563eb;
+}
+
+.progress-dot.pending {
+  color: #68748b;
+  background: #e5e9f1;
+}
+
+.progress-task {
+  flex: 1;
+  min-width: 0;
+}
+
+.progress-task strong {
+  display: block;
+  font-size: 11px;
+}
+
+.progress-task small {
+  display: block;
+  color: #758097;
+  font-size: 9px;
+  margin-top: 2px;
+}
+
+.progress-badge {
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 9px;
+  font-weight: bold;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.progress-badge.completed {
+  background: #d9f8df;
+  color: #12843b;
+}
+
+.progress-badge.failed {
+  background: #ffe0e0;
+  color: #bd2525;
+}
+
+.progress-badge.running {
+  background: #dceaff;
+  color: #1e58b4;
+}
+
+.progress-badge.pending {
+  background: #edf0f5;
+  color: #657086;
+}
+
+/* SUMMARY */
+.supervisor-summary-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-row {
+  min-height: 34px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid #edf0f5;
+  padding: 5px 0;
+  font-size: 11px;
+}
+
+.summary-row strong {
+  font-weight: 600;
+}
+
+.summary-row span {
+  font-weight: bold;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.supervisor-summary-note {
+  color: #8790a1;
+  font-size: 10px;
+}
+
+/* RESULTS TABS */
+.supervisor-results {
+  padding: 0;
+  overflow: hidden;
+}
+
+.supervisor-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid #e4e8f0;
+}
+
+.supervisor-tabs button {
+  min-height: 43px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: white;
+  color: #37445d;
+  font-size: 11px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.supervisor-tabs button span {
+  color: #68728c;
+  margin-right: 6px;
+}
+
+.supervisor-tabs button.active {
+  background: #f5efff;
+  color: #5c18cb;
+  border-bottom-color: #641bd7;
+}
+
+.supervisor-tab-content {
+  padding: 12px;
+}
+
+/* AGENT CARDS */
+.supervisor-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.agent-result-card {
+  min-width: 0;
+  min-height: 130px;
+  padding: 12px;
+  border: 1px solid;
+  border-radius: 10px;
+}
+
+.agent-result-card h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 11px;
+}
+
+.agent-result-card h4 span {
+  font-size: 18px;
+}
+
+.agent-result-card p {
+  margin: 8px 0;
+  color: #27324a;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.agent-result-status {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 4px 9px;
+  background: rgba(255,255,255,0.75);
+  font-size: 9px;
+  font-weight: bold;
+}
+
+.agent-result-card small {
+  font-size: 9px;
+}
+
+.agent-result-card.green {
+  background: #effcf2;
+  border-color: #c9efd2;
+}
+
+.agent-result-card.purple {
+  background: #f4efff;
+  border-color: #ddd0ff;
+}
+
+.agent-result-card.yellow {
+  background: #fffae9;
+  border-color: #f7e8b4;
+}
+
+.agent-result-card.pink {
+  background: #fff0f3;
+  border-color: #f6d3dc;
+}
+
+/* TAB PANELS */
+.supervisor-tab-panel {
+  padding: 8px;
+  min-height: 115px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.supervisor-tab-panel h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.supervisor-tab-panel details {
+  border: 1px solid #e4e8f0;
+  border-radius: 7px;
+  padding: 9px;
+  margin: 7px 0;
+}
+
+.supervisor-tab-panel summary {
+  cursor: pointer;
+  font-weight: bold;
+  text-transform: capitalize;
+}
+
+.supervisor-tab-panel pre,
+.supervisor-page details pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 350px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 7px;
+  background: #f4f6fa;
+  font-size: 10px;
+}
+
+/* FINAL REPORT */
+.supervisor-final-report {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 17px;
+  margin-top: 12px;
+  border-radius: 10px;
+  border: 1px solid #e4d6ff;
+  background: linear-gradient(100deg, #f2eaff, #f9f5ff);
+}
+
+.final-report-icon {
+  color: #641bd7;
+  font-size: 32px;
+}
+
+.final-report-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.final-report-text h3 {
+  margin: 0 0 5px;
+  font-size: 15px;
+}
+
+.final-report-text p {
+  margin: 0;
+  color: #46516a;
+  font-size: 11px;
+}
+
+.supervisor-download-button {
+  min-width: 165px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 7px;
+  background: #5915d0;
+  color: white;
+  font-size: 11px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.supervisor-download-button small {
+  display: block;
+  margin-top: 4px;
+  font-size: 9px;
+  font-weight: normal;
+}
+
+.supervisor-download-button:disabled {
+  background: #aaa1bd;
+  cursor: not-allowed;
+}
+
+/* ALERTS */
+.supervisor-error {
+  padding: 11px;
+  margin-bottom: 12px;
+  border-radius: 7px;
+  background: #fff0f0;
+  border: 1px solid #ffcaca;
+  color: #b42318;
+  font-size: 12px;
+}
+
+.supervisor-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: #f0eaff;
+  color: #5715bd;
+  font-size: 12px;
+}
+
+.supervisor-spinner {
+  width: 17px;
+  height: 17px;
+  border: 3px solid #d8c7fa;
+  border-top-color: #641bd7;
+  border-radius: 50%;
+  animation: supervisor-spin 0.8s linear infinite;
+}
+
+@keyframes supervisor-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.supervisor-empty {
+  padding: 25px 8px;
+  color: #8992a3;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* RESPONSIVE */
+@media (max-width: 1050px) {
+  .supervisor-request form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .supervisor-start-button {
+    width: 100%;
+  }
+
+  .supervisor-agent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .supervisor-page {
+    padding: 10px;
+  }
+
+  .supervisor-two-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .supervisor-workflow-steps {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .workflow-arrow {
+    display: none;
+  }
+
+  .supervisor-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .supervisor-agent-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .supervisor-final-report {
+    flex-wrap: wrap;
+  }
+
+  .supervisor-download-button {
+    width: 100%;
+  }
+}
+
+.risk-level-value {
+  color: #e99a16;
+  background: #fff2d9;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-weight: 800;
+}
+
+.reliability-value {
+  color: #13833b;
+  background: #dcf8e4;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-weight: 800;
+}
