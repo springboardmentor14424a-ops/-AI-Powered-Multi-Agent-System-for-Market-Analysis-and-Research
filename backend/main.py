@@ -238,7 +238,7 @@ def start_research(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Creates a research task for the logged-in user (the agents that run it come later)."""
+    """Creates a research task for the logged-in user."""
     task = models.ResearchTask(
         user_id=user.user_id,  # taken from the verified token, never from the browser
         ticker=marketdata.normalize_ticker(body.ticker, body.market),
@@ -392,4 +392,76 @@ def stock_risk_analysis(
         return risk_analysis.run_risk_agent(symbol)
     except Exception as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Risk analysis failed: {exc}")
-    
+
+
+# ---------- Module 7: Supervisor Agent ----------
+import supervisor
+from datetime import datetime, timezone
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy import JSON, Column, DateTime, Integer, String, delete
+
+
+class SupervisorResult(Base):
+    __tablename__ = "supervisor_results"
+    id = Column(Integer, primary_key=True)
+    task_id = Column(Integer, index=True)
+    agent = Column(String(30))
+    status = Column(String(20))
+    details = Column(JSON)
+    saved_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+PROGRESS = {}  # task id -> what each agent is doing right now
+
+
+@app.get("/api/research-tasks/{task_id}/progress")
+def research_progress(
+    task_id: int,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    task = db.get(models.ResearchTask, task_id)
+    if task is None or task.user_id != user.user_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Research task not found.")
+    return {"agents": PROGRESS.get(task_id, [])}
+
+
+@app.post("/api/research-tasks/{task_id}/run")
+def run_research_task(
+    task_id: int,
+    question: str = "",
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    task = db.get(models.ResearchTask, task_id)
+    # Only the owner may run it: the owner comes from the token, not from the browser.
+    if task is None or task.user_id != user.user_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Research task not found.")
+
+    task.status = "Running"
+    db.commit()
+    PROGRESS[task_id] = []
+    try:
+        output = supervisor.run_supervisor(
+            task.ticker, task.market, question,
+            on_progress=lambda rows: PROGRESS.update({task_id: rows}),
+        )
+    except Exception as exc:
+        task.status = "Failed"
+        db.commit()
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Supervisor failed: {exc}")
+
+    # Save one row per agent (replacing any rows from an earlier run of this task)
+    db.execute(delete(SupervisorResult).where(SupervisorResult.task_id == task_id))
+    for name, section in output["report"]["sections"].items():
+        db.add(SupervisorResult(
+            task_id=task_id,
+            agent=name,
+            status=section["status"],
+            details=jsonable_encoder(section),
+        ))
+
+    overall = output["report"]["overall_status"]
+    task.status = "Incomplete" if overall == "Completed with gaps" else overall
+    db.commit()
+    return output

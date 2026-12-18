@@ -19,23 +19,53 @@ function List({ items }) {
 
 // One scenario graph: past prices (solid line) followed by the scenario (dotted line)
 function ScenarioChart({ title, history, future, color, min, max }) {
+  const [hover, setHover] = useState(null); // which point the mouse is on
   const w = 300, h = 150, pad = 8;
-  const total = history.length + future.length;
+  const all = [...history, ...future];
+  const total = all.length;
   const x = (i) => pad + (i / Math.max(total - 1, 1)) * (w - 2 * pad);
   const y = (v) => h - pad - ((v - min) / (max - min || 1)) * (h - 2 * pad);
   const line = (values, start) => values.map((v, i) => `${x(start + i)},${y(v)}`).join(" ");
   const last = history[history.length - 1];
 
+  // Turn the mouse position into the nearest point on the line
+  function onMove(e) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * w;
+    const i = Math.round(((px - pad) / (w - 2 * pad)) * (total - 1));
+    setHover(Math.min(Math.max(i, 0), total - 1));
+  }
+
+  const i = hover !== null && hover < total ? hover : null;
+  let label = "Point at the graph to see the price";
+  if (i !== null) {
+    const daysAgo = history.length - 1 - i;
+    const when =
+      daysAgo > 0 ? `Past, ${daysAgo} trading days ago`
+      : daysAgo === 0 ? "Latest price"
+      : `Estimate, day ${-daysAgo} ahead`;
+    label = `${when}: ₹${Number(all[i]).toFixed(2)}`;
+  }
+
   return (
     <div style={{ flex: "1 1 260px" }}>
       <strong style={{ color }}>{title}</strong>
-      <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", background: "#ffffff", borderRadius: 8 }}>
+      <svg viewBox={`0 0 ${w} ${h}`} onPointerMove={onMove} onPointerDown={onMove}
+           onPointerLeave={() => setHover(null)}
+           style={{ width: "100%", background: "#ffffff", borderRadius: 8, cursor: "crosshair" }}>
         <polyline points={line(history, 0)} fill="none" stroke="#1f6feb" strokeWidth="2" />
         <polyline
           points={line([last, ...future], history.length - 1)}
           fill="none" stroke={color} strokeWidth="2" strokeDasharray="5 4"
         />
+        {i !== null && (
+          <>
+            <line x1={x(i)} x2={x(i)} y1={pad} y2={h - pad} stroke="#999" strokeDasharray="3 3" />
+            <circle cx={x(i)} cy={y(all[i])} r="4" fill={color} />
+          </>
+        )}
       </svg>
+      <div style={{ color: "#333", fontWeight: 600 }}>{label}</div>
       <div className="muted">From {last} to {future[future.length - 1]}</div>
     </div>
   );

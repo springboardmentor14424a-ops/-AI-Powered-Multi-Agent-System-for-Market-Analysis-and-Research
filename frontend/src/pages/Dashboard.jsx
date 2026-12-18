@@ -5,6 +5,7 @@ import StockSearch from "../components/StockSearch.jsx";
 import PricePanel from "../components/PricePanel.jsx";
 import WatchlistForecast from "../components/WatchlistForecast.jsx";
 import { RiskPage } from "../components/RiskPanel.jsx";
+import ResearchHistory from "../components/ResearchHistory.jsx";
 
 const MARKETS = [
   ["NSE", "NSE – National Stock Exchange of India"],
@@ -268,30 +269,7 @@ export default function Dashboard() {
             <p className="muted">Every research task you have started.</p>
             {alertBox}
 
-            <section className="card">
-              {history.length === 0 ? (
-                <p className="muted">
-                  No research yet. Once the research agents are built, every stock you research will appear here.
-                </p>
-              ) : (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr><th>Ticker</th><th>Market</th><th>Period</th><th>Date</th><th>Status</th><th>Report</th></tr>
-                    </thead>
-                    <tbody>
-                      {history.map((t) => (
-                        <tr key={t.task_id}>
-                          <td>{t.ticker}</td><td>{t.market}</td><td>{t.requested_period}</td>
-                          <td>{new Date(t.created_at).toLocaleDateString()}</td><td>{t.status}</td>
-                          <td className="muted">{t.status === "Completed" ? "Open" : "Not ready yet"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
+            <ResearchHistory history={history} setHistory={setHistory} onError={handle} />
           </>
         )}
 
