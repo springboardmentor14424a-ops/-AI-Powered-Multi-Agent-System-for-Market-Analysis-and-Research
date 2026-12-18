@@ -9,11 +9,13 @@ A full-stack equity research and market intelligence platform built with **React
 - **Fundamental Analysis Agent**: Evaluates revenue/earnings growth, 3-tier profitability classification, debt and solvency stability, valuation ratios (`P/E`, `P/B`, `ROE`), historical performance, peer benchmarking, and data-quality audits using an **XGBoost** classifier trained on 98 NIFTY stocks (`94.21%` accuracy).
 - **Technical Analysis Agent**: Computes `SMA`, `EMA`, `RSI`, `MACD`, volatility, and Bollinger Bands alongside stability-adaptive ML price forecasts (**XGBoost + LightGBM** quantile-tilted ensemble, `1 Week` or `1 Month` horizon) and predefined trend conditions (`Upward Trend`, `Downward Trend`, `Mixed Signals`).
 - **News & Sentiment Analysis Agent**: Aggregates live news and official filings from **Yahoo Finance**, **Google News RSS**, and **SEC EDGAR** (`8-K`, `10-K`, `10-Q`, `S-4`, `DEF 14A`, `SC 13D`), classifies sentiment (`Positive`, `Neutral`, `Negative`) using a `Calibrated LinearSVC` pipeline trained on `yiogrdg/FinancialPhraseBank` (`80.17%` test accuracy), summarizes key corporate events (M&A, earnings, regulatory, capital actions) with investor impact analysis, and flags conflicting or uncertain reports.
+- **Risk Analysis Agent**: Evaluates historical volatility and tail risk (`VaR`/`CVaR`), calculates peak-to-trough maximum drawdown and recovery curves, detects financial and sector risks, identifies cross-agent disagreements (e.g. bullish technicals vs. declining profitability), audits missing or outdated information, and models counter-scenarios opposite to ML price forecasts.
+- **Supervisor Agent & Multi-Agent Orchestration**: Uses a **LangGraph** `StateGraph` to interpret natural-language research requests, plan steps, dispatch specialized agents, validate structured results, retry failed retrievals within configured limits (marking persistent failures `unavailable` without fabricating data), detect cross-agent conflicts, and generate final Markdown reports.
 
 ## Tech Stack
 
 - **Frontend**: React 18, Vite, Tailwind CSS, React Router, React Hook Form + Zod, Axios, `@react-oauth/google`, `lucide-react`
-- **Backend**: FastAPI, Uvicorn, SQLAlchemy (asyncio), PostgreSQL (`asyncpg`), `httpx`, `scikit-learn`, `XGBoost`, `LightGBM`
+- **Backend**: FastAPI, Uvicorn, LangGraph, SQLAlchemy (asyncio), PostgreSQL (`asyncpg`), `httpx`, `scikit-learn`, `XGBoost`, `LightGBM`
 
 ## Project Structure
 
@@ -21,7 +23,7 @@ A full-stack equity research and market intelligence platform built with **React
 ├── backend/
 │   ├── main.py                # FastAPI entrypoint & CORS/router setup
 │   ├── routers/               # Auth, stocks, research, watchlists, and agent endpoints
-│   ├── services/              # Data validation, technical forecasting & news sentiment logic
+│   ├── services/              # Data validation, forecasting, news sentiment, risk & LangGraph supervisor
 │   ├── database/              # PostgreSQL async engine & ORM models
 │   └── ml_artifacts/          # Serialized ML models (XGBoost, LightGBM, LinearSVC)
 ├── frontend/

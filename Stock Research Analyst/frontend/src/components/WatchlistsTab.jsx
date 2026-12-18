@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import toast from 'react-hot-toast';
 import {
   Search, Star, Plus, Trash2, TrendingUp, BarChart2, Loader2,
-  FolderPlus, Edit3, Check, X, LineChart, Activity, AlertCircle, AlertTriangle, Newspaper
+  FolderPlus, Edit3, Check, X, LineChart, Activity, AlertCircle, AlertTriangle, Newspaper, ShieldAlert, GitBranch
 } from 'lucide-react';
 import api from '../api/axios';
 
@@ -519,7 +519,7 @@ function WatchlistComparisonChart({ comparison, loading, period, onPeriodChange,
 }
 
 /* ─── Main Multi-Watchlist Tab ─── */
-export default function WatchlistsTab({ onSelectForOHLCV, onAnalyzeTechnical, onAnalyzeNews, onOpenResearch }) {
+export default function WatchlistsTab({ onSelectForOHLCV, onAnalyzeTechnical, onAnalyzeNews, onAnalyzeRisk, onAnalyzeSupervisor, onOpenResearch }) {
   const [watchlists, setWatchlists] = useState([]);
   const [activeWatchlistId, setActiveWatchlistId] = useState(null);
   const [loadingLists, setLoadingLists] = useState(true);
@@ -1001,6 +1001,24 @@ export default function WatchlistsTab({ onSelectForOHLCV, onAnalyzeTechnical, on
                           >
                             <Newspaper className="w-3.5 h-3.5" />
                             News
+                          </button>
+                          <span className="text-gray-700">|</span>
+                          <button
+                            type="button"
+                            onClick={() => onAnalyzeRisk && onAnalyzeRisk(s)}
+                            className="text-amber-400 hover:text-amber-300 flex items-center gap-1 text-xs font-medium transition-colors"
+                          >
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            Risk
+                          </button>
+                          <span className="text-gray-700">|</span>
+                          <button
+                            type="button"
+                            onClick={() => onAnalyzeSupervisor && onAnalyzeSupervisor(s)}
+                            className="text-teal-400 hover:text-teal-300 flex items-center gap-1 text-xs font-medium transition-colors"
+                          >
+                            <GitBranch className="w-3.5 h-3.5" />
+                            Supervisor
                           </button>
                           <span className="text-gray-700">|</span>
                           <button

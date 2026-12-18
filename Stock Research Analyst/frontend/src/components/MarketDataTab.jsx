@@ -5,7 +5,7 @@ import {
   Download, RefreshCw, Star, ArrowUpRight,
   ArrowDownRight, Loader2, Layers, Sliders,
   Building2, FileSpreadsheet, ShieldCheck, Clock, ExternalLink,
-  Users, Globe, MapPin, DollarSign, Activity, FileText, Bot, Newspaper
+  Users, Globe, MapPin, DollarSign, Activity, FileText, Bot, Newspaper, ShieldAlert, GitBranch
 } from 'lucide-react';
 import api from '../api/axios';
 
@@ -49,6 +49,8 @@ export default function MarketDataTab({
   onAnalyzeWithAgent,
   onAnalyzeTechnical,
   onAnalyzeNews,
+  onAnalyzeRisk,
+  onAnalyzeSupervisor,
 }) {
   const [query, setQuery] = useState('');
   const [market, setMarket] = useState('ALL');
@@ -736,33 +738,51 @@ export default function MarketDataTab({
               </button>
             </div>
 
-            {(onAnalyzeWithAgent || onAnalyzeTechnical || onAnalyzeNews) && (
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            {(onAnalyzeWithAgent || onAnalyzeTechnical || onAnalyzeNews || onAnalyzeRisk || onAnalyzeSupervisor) && (
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
                 {onAnalyzeWithAgent && (
                   <button
                     onClick={() => onAnalyzeWithAgent(selectedStock)}
-                    className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition-colors shadow-lg shadow-emerald-900/40 ring-1 ring-emerald-400/40 whitespace-nowrap"
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-2.5 py-1.5 rounded-xl font-bold flex items-center gap-1 transition-colors shadow-lg shadow-emerald-900/40 ring-1 ring-emerald-400/40 whitespace-nowrap"
                   >
-                    <Bot className="w-4 h-4" />
-                    Fundamental Agent
+                    <Bot className="w-3.5 h-3.5" />
+                    Fundamental
                   </button>
                 )}
                 {onAnalyzeTechnical && (
                   <button
                     onClick={() => onAnalyzeTechnical(selectedStock)}
-                    className="bg-cyan-700 hover:bg-cyan-600 text-white text-xs px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition-colors shadow-lg shadow-cyan-950/40 ring-1 ring-cyan-400/40 whitespace-nowrap"
+                    className="bg-cyan-700 hover:bg-cyan-600 text-white text-xs px-2.5 py-1.5 rounded-xl font-bold flex items-center gap-1 transition-colors shadow-lg shadow-cyan-950/40 ring-1 ring-cyan-400/40 whitespace-nowrap"
                   >
-                    <Activity className="w-4 h-4" />
-                    Technical Agent
+                    <Activity className="w-3.5 h-3.5" />
+                    Technical
                   </button>
                 )}
                 {onAnalyzeNews && (
                   <button
                     onClick={() => onAnalyzeNews(selectedStock)}
-                    className="bg-violet-700 hover:bg-violet-600 text-white text-xs px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition-colors shadow-lg shadow-violet-950/40 ring-1 ring-violet-400/40 whitespace-nowrap"
+                    className="bg-violet-700 hover:bg-violet-600 text-white text-xs px-2.5 py-1.5 rounded-xl font-bold flex items-center gap-1 transition-colors shadow-lg shadow-violet-950/40 ring-1 ring-violet-400/40 whitespace-nowrap"
                   >
-                    <Newspaper className="w-4 h-4" />
-                    News & Sentiment
+                    <Newspaper className="w-3.5 h-3.5" />
+                    News
+                  </button>
+                )}
+                {onAnalyzeRisk && (
+                  <button
+                    onClick={() => onAnalyzeRisk(selectedStock)}
+                    className="bg-amber-700 hover:bg-amber-600 text-white text-xs px-2.5 py-1.5 rounded-xl font-bold flex items-center gap-1 transition-colors shadow-lg shadow-amber-950/40 ring-1 ring-amber-400/40 whitespace-nowrap"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    Risk
+                  </button>
+                )}
+                {onAnalyzeSupervisor && (
+                  <button
+                    onClick={() => onAnalyzeSupervisor(selectedStock)}
+                    className="bg-teal-700 hover:bg-teal-600 text-white text-xs px-2.5 py-1.5 rounded-xl font-bold flex items-center gap-1 transition-colors shadow-lg shadow-teal-950/40 ring-1 ring-teal-400/40 whitespace-nowrap"
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    Supervisor AI
                   </button>
                 )}
               </div>

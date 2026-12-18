@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import {
   TrendingUp, LogOut, Plus, Search, X, ChevronDown,
   BookOpen, Star, Settings, FileText, Trash2, Eye,
-  BarChart2, Clock, CheckCircle, AlertCircle, Loader2, LineChart, Bot, Activity, Newspaper
+  BarChart2, Clock, CheckCircle, AlertCircle, Loader2, LineChart, Bot, Activity, Newspaper, ShieldAlert, GitBranch
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
@@ -12,6 +12,8 @@ import MarketDataTab from '../components/MarketDataTab';
 import AgentTab from '../components/AgentTab';
 import TechnicalAgentTab from '../components/TechnicalAgentTab';
 import NewsSentimentTab from '../components/NewsSentimentTab';
+import RiskAgentTab from '../components/RiskAgentTab';
+import SupervisorAgentTab from '../components/SupervisorAgentTab';
 import WatchlistsTab from '../components/WatchlistsTab';
 
 /* ─── Status Badge ─── */
@@ -479,6 +481,8 @@ export default function DashboardPage() {
   const [selectedStockForAgent, setSelectedStockForAgent] = useState(null);
   const [selectedStockForTechnical, setSelectedStockForTechnical] = useState(null);
   const [selectedStockForNews, setSelectedStockForNews] = useState(null);
+  const [selectedStockForRisk, setSelectedStockForRisk] = useState(null);
+  const [selectedStockForSupervisor, setSelectedStockForSupervisor] = useState(null);
   const [showResearchModal, setShowResearchModal] = useState(false);
   const [researchPrefill, setResearchPrefill] = useState(null);
   const [tasks, setTasks] = useState([]);
@@ -531,6 +535,26 @@ export default function DashboardPage() {
     setActiveTab('news-agent');
   };
 
+  const handleAnalyzeRisk = (stock) => {
+    setSelectedStockForRisk({
+      ticker: stock.ticker,
+      market: stock.market || 'NSE',
+      company_name: stock.company_name || '',
+      requestKey: Date.now(),
+    });
+    setActiveTab('risk-agent');
+  };
+
+  const handleAnalyzeSupervisor = (stock) => {
+    setSelectedStockForSupervisor({
+      ticker: stock.ticker,
+      market: stock.market || 'NSE',
+      company_name: stock.company_name || '',
+      requestKey: Date.now(),
+    });
+    setActiveTab('supervisor-agent');
+  };
+
   const handleStartResearch = (stock) => {
     setResearchPrefill(stock);
     setShowResearchModal(true);
@@ -562,6 +586,8 @@ export default function DashboardPage() {
     { id: 'agent', label: 'Fundamental Analysis Agent', icon: Bot },
     { id: 'technical-agent', label: 'Technical Analysis Agent', icon: Activity },
     { id: 'news-agent', label: 'News & Sentiment Agent', icon: Newspaper },
+    { id: 'risk-agent', label: 'Risk Analysis Agent', icon: ShieldAlert },
+    { id: 'supervisor-agent', label: 'Supervisor AI', icon: GitBranch },
     { id: 'preferences', label: 'Preferences', icon: Settings },
   ];
 
@@ -617,6 +643,8 @@ export default function DashboardPage() {
                 if (id === 'agent') setSelectedStockForAgent(null);
                 if (id === 'technical-agent') setSelectedStockForTechnical(null);
                 if (id === 'news-agent') setSelectedStockForNews(null);
+                if (id === 'risk-agent') setSelectedStockForRisk(null);
+                if (id === 'supervisor-agent') setSelectedStockForSupervisor(null);
                 setActiveTab(id);
               }}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
@@ -641,6 +669,8 @@ export default function DashboardPage() {
               onAnalyzeWithAgent={handleAnalyzeWithAgent}
               onAnalyzeTechnical={handleAnalyzeTechnical}
               onAnalyzeNews={handleAnalyzeNews}
+              onAnalyzeRisk={handleAnalyzeRisk}
+              onAnalyzeSupervisor={handleAnalyzeSupervisor}
             />
           )}
           {activeTab === 'history' && <ResearchHistoryTab />}
@@ -649,6 +679,8 @@ export default function DashboardPage() {
               onSelectForOHLCV={handleSelectForOHLCV}
               onAnalyzeTechnical={handleAnalyzeTechnical}
               onAnalyzeNews={handleAnalyzeNews}
+              onAnalyzeRisk={handleAnalyzeRisk}
+              onAnalyzeSupervisor={handleAnalyzeSupervisor}
               onOpenResearch={handleStartResearch}
             />
           )}
@@ -668,6 +700,19 @@ export default function DashboardPage() {
             <NewsSentimentTab
               key={selectedStockForNews?.requestKey || 'news-manual'}
               initialStock={selectedStockForNews}
+            />
+          )}
+          {activeTab === 'risk-agent' && (
+            <RiskAgentTab
+              key={selectedStockForRisk?.requestKey || 'risk-manual'}
+              initialStock={selectedStockForRisk}
+            />
+          )}
+          {activeTab === 'supervisor-agent' && (
+            <SupervisorAgentTab
+              key={selectedStockForSupervisor?.requestKey || 'supervisor-manual'}
+              initialStock={selectedStockForSupervisor}
+              onTaskSaved={refreshTasks}
             />
           )}
           {activeTab === 'preferences' && <PreferencesTab />}
