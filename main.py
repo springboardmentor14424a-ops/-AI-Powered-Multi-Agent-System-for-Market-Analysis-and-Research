@@ -3,6 +3,7 @@ import math
 import os
 from pathlib import Path
 import secrets
+from urllib.parse import unquote
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import Depends, FastAPI, HTTPException, Request, status
@@ -22,9 +23,25 @@ from starlette.middleware.sessions import SessionMiddleware
 import yfinance as yf
 
 from agents import FundamentalAnalysisAgent
+from agents.technical_agent import TechnicalAnalysisAgent
+from agents.news_sentiment_agent import NewsSentimentAgent
+from agents.risk_analysis_agent import RiskAnalysisAgent
+from agents.supervisor_agent import SupervisorAgent
+
 from database import engine, get_db
 import models
 import schemas
+from models import Watchlist
+from schemas import (
+    UserCreate,
+    UserLogin,
+    UserResponse,
+    ResearchTaskCreate,
+    WatchlistCreate,
+    WatchlistResponse,
+    UserPreferencesUpdate,
+    UserPreferencesResponse,
+)
 
 # Automatically create tables if non-existent
 models.Base.metadata.create_all(bind=engine)
@@ -411,38 +428,50 @@ def validate_and_format_ticker(ticker: str, market: str):
         raise HTTPException(status_code=400, detail=f"Could not validate ticker '{ticker}' with Yahoo Finance for {market}.")
 
 
-@app.get("/watchlist", response_model=list[schemas.WatchlistResponse])
-def get_watchlist(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    return db.query(models.Watchlist).filter(models.Watchlist.user_id == current_user.id).all()
-
-
-@app.post("/watchlist", response_model=schemas.WatchlistResponse)
-def add_to_watchlist(
-    item: schemas.WatchlistCreate,
+@app.get("/watchlist", response_model=list[WatchlistResponse])
+def get_watchlist(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user=Depends(get_current_user),  # keep your existing auth dependency name
 ):
-    validated_ticker = validate_and_format_ticker(item.ticker, item.market)
+    rows = db.query(Watchlist).filter(Watchlist.user_id == current_user.id).all()
+    for r in rows:
+        if not getattr(r, "list_name", None):
+            r.list_name = "Default Watchlist"
+    return rows
 
-    existing = db.query(models.Watchlist).filter(
-        models.Watchlist.user_id == current_user.id,
-        models.Watchlist.ticker == validated_ticker,
-        models.Watchlist.market == item.market,
-    ).first()
 
+@app.post("/watchlist", response_model=WatchlistResponse)
+def add_to_watchlist(
+    payload: WatchlistCreate,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),  # keep your existing auth dependency name
+):
+    clean_ticker = payload.ticker.strip().upper()
+    clean_market = (payload.market or "NSE").strip().upper()
+    clean_list = (payload.list_name or "Default Watchlist").strip() or "Default Watchlist"
+
+    existing = (
+        db.query(Watchlist)
+        .filter(
+            Watchlist.user_id == current_user.id,
+            Watchlist.ticker == clean_ticker,
+            Watchlist.list_name == clean_list,
+        )
+        .first()
+    )
     if existing:
-        raise HTTPException(status_code=400, detail="Ticker already in watchlist for this market")
+        return existing
 
-    new_item = models.Watchlist(
+    new_item = Watchlist(
         user_id=current_user.id,
-        ticker=validated_ticker,
-        market=item.market,
+        ticker=clean_ticker,
+        market=clean_market,
+        list_name=clean_list,
     )
     db.add(new_item)
     db.commit()
     db.refresh(new_item)
     return new_item
-
 
 @app.delete("/watchlist/{item_id}")
 def remove_from_watchlist(
@@ -461,6 +490,28 @@ def remove_from_watchlist(
     db.delete(item)
     db.commit()
     return {"message": "Removed from watchlist"}
+
+@app.delete("/watchlist/group/{list_name}")
+def delete_watchlist_group(
+    list_name: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),  # keep your existing auth dependency name
+):
+    decoded_name = unquote(list_name).strip()
+    if not decoded_name:
+        raise HTTPException(status_code=400, detail="Watchlist name is required.")
+
+    query = db.query(Watchlist).filter(
+        Watchlist.user_id == current_user.id,
+        Watchlist.list_name == decoded_name,
+    )
+    deleted_count = query.delete(synchronize_session=False)
+    db.commit()
+
+    return {
+        "deleted_list": decoded_name,
+        "deleted_items": deleted_count,
+    }
 
 
 @app.get("/preferences", response_model=schemas.UserPreferencesResponse)
@@ -643,3 +694,210 @@ def analyze_fundamentals(payload: FundamentalAnalysisRequest):
         return fundamental_agent.run(payload.ticker, payload.market)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed fundamental analysis: {str(e)}")
+
+technical_agent = TechnicalAnalysisAgent()
+
+
+class TechnicalAnalysisRequest(BaseModel):
+    ticker: str
+    market: str | None = None
+
+
+@app.post("/analyze/technical")
+def analyze_technical(payload: TechnicalAnalysisRequest):
+    try:
+        return sanitize_for_json(technical_agent.run(payload.ticker, payload.market))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed technical analysis: {str(e)}")
+
+from pydantic import BaseModel
+
+
+class WatchlistCompareItem(BaseModel):
+    ticker: str
+    market: str | None = "NASDAQ"
+
+
+class WatchlistCompareRequest(BaseModel):
+    list_name: str = "Default Watchlist"
+    items: list[WatchlistCompareItem]
+
+
+@app.post("/watchlist/compare")
+def compare_watchlist(payload: WatchlistCompareRequest):
+    if not payload.items:
+        raise HTTPException(status_code=400, detail="Add at least one ticker to compare.")
+
+    series_results = []
+    errors = []
+    all_dates: list[str] = []
+
+    for item in payload.items:
+        try:
+            tech = technical_agent.run(item.ticker, item.market)
+            raw_pts = tech.get("chart_series") or []
+            closes = [p.get("close") for p in raw_pts if p.get("close") is not None]
+            dates = [p.get("date") for p in raw_pts if p.get("close") is not None]
+
+            if len(closes) < 5:
+                errors.append(f"{item.ticker}: not enough historical data")
+                continue
+
+            base_close = float(closes[0])
+            if base_close == 0:
+                errors.append(f"{item.ticker}: zero base price")
+                continue
+
+            hist_growth = [round(((float(c) / base_close) - 1.0) * 100.0, 2) for c in closes]
+            for d in dates:
+                if d not in all_dates:
+                    all_dates.append(d)
+
+            vol_pct = tech.get("volatility", {}).get("annualized_volatility_pct")
+            vol_val = float(vol_pct) if vol_pct is not None else 30.0
+
+            # Stability rule: high volatility (>= 35%) -> 1 week (5 steps); more stable -> 1 month (21 steps)
+            is_unstable = vol_val >= 35.0
+            horizon_days = 5 if is_unstable else 21
+            horizon_label = "1 Week (Higher Volatility)" if is_unstable else "1 Month (More Stable)"
+
+            # Estimate gentle daily % drift from recent 10 sessions, dampened for stability
+            recent_slice = hist_growth[-10:] if len(hist_growth) >= 10 else hist_growth
+            if len(recent_slice) >= 2:
+                avg_step = (recent_slice[-1] - recent_slice[0]) / (len(recent_slice) - 1)
+            else:
+                avg_step = 0.0
+            dampened_step = max(min(avg_step * (0.35 if is_unstable else 0.65), 1.5), -1.5)
+
+            last_growth = hist_growth[-1]
+            forecast_growth = []
+            for step in range(1, horizon_days + 1):
+                val = round(last_growth + dampened_step * step, 2)
+                forecast_growth.append(val)
+
+            points_by_date = {d: g for d, g in zip(dates, hist_growth)}
+            series_results.append({
+                "ticker": tech["ticker"],
+                "market": tech["market"],
+                "annualized_volatility_pct": round(vol_val, 2),
+                "stability": "Unstable / High Volatility" if is_unstable else "Relatively Stable",
+                "horizon_days": horizon_days,
+                "horizon_label": horizon_label,
+                "current_growth_pct": last_growth,
+                "projected_end_growth_pct": forecast_growth[-1] if forecast_growth else last_growth,
+                "points_by_date": points_by_date,
+                "forecast_growth": forecast_growth,
+            })
+        except Exception as exc:
+            errors.append(f"{item.ticker}: {str(exc)}")
+
+    if not series_results:
+        raise HTTPException(
+            status_code=400,
+            detail="Could not generate comparison chart. " + ("; ".join(errors) if errors else ""),
+        )
+
+    all_dates.sort()
+    max_horizon = max(s["horizon_days"] for s in series_results)
+    forecast_labels = [f"+{i}d" for i in range(1, max_horizon + 1)]
+
+    formatted_series = []
+    for s in series_results:
+        aligned_hist = [s["points_by_date"].get(d) for d in all_dates]
+        formatted_series.append({
+            "ticker": s["ticker"],
+            "market": s["market"],
+            "annualized_volatility_pct": s["annualized_volatility_pct"],
+            "stability": s["stability"],
+            "horizon_days": s["horizon_days"],
+            "horizon_label": s["horizon_label"],
+            "current_growth_pct": s["current_growth_pct"],
+            "projected_end_growth_pct": s["projected_end_growth_pct"],
+            "historical_growth": aligned_hist,
+            "forecast_growth": s["forecast_growth"],
+        })
+
+    return sanitize_for_json({
+        "list_name": payload.list_name,
+        "dates": all_dates,
+        "forecast_labels": forecast_labels,
+        "series": formatted_series,
+        "errors": errors,
+        "disclaimer": "Forecast horizon is scaled by historical volatility (1 week for higher volatility, 1 month for greater stability) for research purposes only.",
+    })
+
+news_agent = NewsSentimentAgent(
+    gb_model=gb_clf_model,
+    gb_scaler=clf_scaler,
+    gb_features=clf_features,
+)
+
+class NewsSentimentRequest(BaseModel):
+    ticker: str
+    market: str | None = None
+
+
+@app.post("/analyze/news")
+def analyze_news_sentiment(payload: NewsSentimentRequest):
+    try:
+        return sanitize_for_json(news_agent.run(payload.ticker, payload.market))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed news & sentiment analysis: {str(e)}")
+
+risk_agent = RiskAnalysisAgent(
+    gb_model=gb_clf_model,
+    gb_scaler=clf_scaler,
+    gb_features=clf_features,
+)
+
+class RiskAnalyzeRequest(BaseModel):
+    ticker: str
+    market: str | None = "NSE"
+    technical_data: dict | None = None
+    fundamental_data: dict | None = None
+    news_data: dict | None = None
+
+
+@app.post("/analyze/risk")
+def analyze_risk(payload: RiskAnalyzeRequest, current_user=Depends(get_current_user)):
+    return risk_agent.run(
+        raw_ticker=payload.ticker,
+        market=payload.market,
+        technical_data=payload.technical_data,
+        fundamental_data=payload.fundamental_data,
+        news_data=payload.news_data,
+    )
+
+supervisor_agent = SupervisorAgent(
+    technical_agent=technical_agent,
+    fundamental_agent=fundamental_agent,
+    news_agent=news_agent,
+    risk_agent=risk_agent,
+)
+
+
+class OrchestrateRequest(BaseModel):
+    ticker: str
+    market: str | None = "NSE"
+    requested_agents: list[str] | None = None
+
+
+@app.post("/orchestrate/run")
+def run_supervisor(payload: OrchestrateRequest, current_user=Depends(get_current_user)):
+    try:
+        state = supervisor_agent.run(
+            raw_ticker=payload.ticker,
+            market=payload.market,
+            requested_agents=payload.requested_agents,
+        )
+        return sanitize_for_json({
+            "request": state.get("request_understanding"),
+            "plan": state.get("plan"),
+            "progress": state.get("task_progress"),
+            "validation": state.get("validation_report"),
+            "errors": state.get("errors"),
+            "outputs": state.get("agent_outputs"),
+            "output_table": state.get("output_table")
+        })
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed supervisor orchestration: {str(e)}")

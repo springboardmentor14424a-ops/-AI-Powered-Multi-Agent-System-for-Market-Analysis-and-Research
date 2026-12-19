@@ -48,3 +48,19 @@ class UserPreferencesResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+class WatchlistCreate(BaseModel):
+    ticker: str
+    market: str = "NASDAQ"
+    list_name: str = "Default Watchlist"
+
+
+class WatchlistResponse(BaseModel):
+    id: int
+    ticker: str
+    market: str
+    list_name: str = "Default Watchlist"
+    added_at: datetime
+
+    class Config:
+        from_attributes = True

@@ -47,13 +47,14 @@ class Watchlist(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    list_name = Column(String, default="Default Watchlist", nullable=False)
     ticker = Column(String, nullable=False)
     market = Column(String, default="NASDAQ")
     added_at = Column(DateTime, default=datetime.utcnow)
 
-    # Optional relationship back to User if you have one configured
+     # Optional relationship back to User if you have one configured
     user = relationship("User", backref="watchlist_items")
-
+    
 class UserPreferences(Base):
     __tablename__ = "user_preferences"
 
@@ -63,3 +64,4 @@ class UserPreferences(Base):
     default_period = Column(String, default="1y")
 
     user = relationship("User", backref="preferences")
+
