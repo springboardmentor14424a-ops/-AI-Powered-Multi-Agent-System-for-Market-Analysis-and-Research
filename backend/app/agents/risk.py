@@ -1,64 +1,72 @@
-"""Risk agent: volatility, drawdown, value-at-risk and beta from the price window, with
-market-wide volatility (VIX / India VIX) as context. The score is a risk *tilt*: calm
-stocks add a little, volatile ones subtract."""
-import numpy as np
-import pandas as pd
+"""Risk agent: historical volatility, drawdown, VaR, beta, financial/sector risks,
+cross-agent conflict checks, missing/outdated data flags, alternative scenarios, and limitations."""
+from __future__ import annotations
 
+from typing import Any
+
+from ..analysis.risk import analyze_risk
 from ..data.macro import VolIndex
 from ..data.prices import PriceData
-from .base import AgentResult, clip, unavailable
+from .base import AgentResult, unavailable
 
 NAME = "Risk"
 
-# (annualised volatility upper bound, level, score)
-_LEVELS = [(0.20, "Low", 0.15), (0.30, "Moderate", 0.0), (0.45, "High", -0.25), (9.99, "Very high", -0.5)]
+
+def _agent_to_dict(res: AgentResult | None) -> dict[str, Any] | None:
+    if res is None:
+        return None
+    return {
+        "name": res.name,
+        "score": res.score,
+        "label": res.label,
+        "warnings": list(res.warnings),
+        "metrics": dict(res.metrics),
+    }
 
 
-def analyze(prices: PriceData, days: int, benchmark: PriceData | None, vol_index: VolIndex | None,
-            notes: list[str] | None = None) -> AgentResult:
-    close = prices.frame["close"]
-    window = close[close.index >= close.index[-1] - pd.Timedelta(days=days)]
-    returns = window.pct_change().dropna()
-    if len(returns) < 15:
-        return unavailable(NAME, f"Only {len(returns)} daily returns in the window; at least 15 are needed.")
+def analyze(
+    prices: PriceData,
+    days: int,
+    benchmark: PriceData | None = None,
+    vol_index: VolIndex | None = None,
+    notes: list[str] | None = None,
+    *,
+    peer_results: list[AgentResult] | None = None,
+    profile: dict[str, Any] | None = None,
+) -> AgentResult:
+    peers_by_name = {r.name: r for r in (peer_results or [])}
+    res = analyze_risk(
+        prices,
+        days,
+        benchmark=benchmark,
+        vol_index=vol_index,
+        notes=notes,
+        profile=profile,
+        fundamentals_agent=_agent_to_dict(peers_by_name.get("Fundamentals")),
+        technical_agent=_agent_to_dict(peers_by_name.get("Technical")),
+        sentiment_agent=_agent_to_dict(peers_by_name.get("Sentiment")),
+    )
+    if not res.available:
+        return unavailable(NAME, res.warnings[0] if res.warnings else "Insufficient price history.")
 
-    vol = float(returns.std() * np.sqrt(252))
-    drawdown = float((window / window.cummax() - 1).min())
-    var95 = float(-returns.quantile(0.05))
-    level, base = next((lvl, s) for bound, lvl, s in _LEVELS if vol < bound)
-    score = base + (-0.1 if drawdown < -0.30 else 0.0)
+    points = list(res.summary_points)
+    # Include top financial/sector risk and scenario highlights for the text research report
+    if res.financial_sector_risks:
+        top_risk = res.financial_sector_risks[0]
+        points.append(f"Key risk ({top_risk.severity}): {top_risk.title} — {top_risk.detail}")
+    if res.scenarios:
+        bull, base, bear = res.scenarios[0], res.scenarios[1], res.scenarios[2]
+        points.append(
+            f"Scenarios ({base.horizon_days}D): Bull {bull.expected_return_low * 100:+.1f}% to {bull.expected_return_high * 100:+.1f}%, "
+            f"Base {base.expected_return_low * 100:+.1f}% to {base.expected_return_high * 100:+.1f}%, "
+            f"Bear {bear.expected_return_low * 100:+.1f}% to {bear.expected_return_high * 100:+.1f}%."
+        )
 
-    points = [
-        f"Annualised volatility: {vol * 100:.1f}% ({level.lower()} risk).",
-        f"Worst peak-to-trough fall in the window: {drawdown * 100:.1f}%.",
-        f"1-day 95% value-at-risk: on 1 in 20 days the stock has lost {var95 * 100:.1f}% or more.",
-    ]
-    metrics = {"annual_volatility": vol, "max_drawdown": drawdown, "var95_1d": var95, "level": level}
-    sources = [f"{prices.source}, {prices.symbol}"]
-    warnings = list(notes or [])
+    warnings = list(res.warnings)
+    for c in res.cross_agent_conflicts:
+        if c.severity == "high":
+            warnings.append(f"Agent conflict: {c.title} — {c.detail}")
 
-    if benchmark is not None:
-        joined = pd.concat([window.pct_change(), benchmark.frame["close"].pct_change()], axis=1, join="inner").dropna()
-        joined.columns = ["stock", "market"]
-        if len(joined) >= 30 and joined["market"].var() > 0:
-            beta = float(joined["stock"].cov(joined["market"]) / joined["market"].var())
-            metrics["beta"] = beta
-            how = "moves more than" if beta > 1.1 else "moves less than" if beta < 0.9 else "moves roughly in line with"
-            points.append(f"Beta vs {benchmark.symbol}: {beta:.2f}; the stock {how} the market.")
-            sources.append(f"Benchmark: {benchmark.symbol}")
-        else:
-            warnings.append("Not enough overlapping days with the market index to compute beta.")
-
-    if vol_index is not None:
-        calm = "calm" if vol_index.percentile < 0.33 else "elevated" if vol_index.percentile > 0.66 else "typical"
-        points.append(f"{vol_index.name} is {vol_index.latest:.1f} ({calm}; higher than {vol_index.percentile * 100:.0f}% "
-                      f"of the past year), as of {vol_index.as_of}.")
-        sources.append(f"{vol_index.name}: {vol_index.source}")
-        metrics["vol_index"] = vol_index.latest
-        if vol_index.percentile > 0.8:
-            score -= 0.1
-
-    if len(returns) < 60:
-        warnings.append("The window is short, so the risk estimates are noisy. Use a longer period for steadier numbers.")
-
-    return AgentResult(NAME, clip(score), f"{level} risk", points, sources, warnings, metrics)
+    metrics = dict(res.metrics)
+    metrics["analysis"] = res.to_dict()
+    return AgentResult(NAME, res.score, res.label, points, res.sources, warnings, metrics)

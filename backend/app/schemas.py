@@ -1,6 +1,7 @@
+import json
 import re
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -160,6 +161,9 @@ class ResearchIn(BaseModel):
     company_name: str = Field(min_length=2, max_length=100)
     ticker: str
     analysis_period: AnalysisPeriod
+    research_goal: str | None = Field(default=None, max_length=500)
+    max_retries: int = Field(default=2, ge=0, le=3)
+    demo_mode: Literal["live", "recoverable_price_glitch", "missing_news_feed"] = "live"
 
     @field_validator("company_name")
     @classmethod
@@ -174,6 +178,42 @@ class ResearchIn(BaseModel):
     def clean_ticker(cls, v: str, info) -> str:
         return normalise_ticker(info.data.get("market"), v)
 
+    @field_validator("research_goal")
+    @classmethod
+    def clean_goal(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = " ".join(v.split())
+        return cleaned or None
+
+
+class OrchestrateIn(BaseModel):
+    """Natural-language research request handled by the LangGraph Supervisor Agent."""
+
+    prompt: str = Field(min_length=3, max_length=500)
+    ticker_override: str | None = Field(default=None, max_length=20)
+    market_override: Market | None = None
+    period_override: AnalysisPeriod | None = None
+    max_retries: int = Field(default=2, ge=0, le=3)
+    demo_mode: Literal["live", "recoverable_price_glitch", "missing_news_feed"] = "live"
+    save_history: bool = True
+
+    @field_validator("prompt")
+    @classmethod
+    def clean_prompt(cls, v: str) -> str:
+        cleaned = " ".join(v.split())
+        if len(cleaned) < 3:
+            raise ValueError("Enter a research prompt.")
+        return cleaned
+
+    @field_validator("ticker_override")
+    @classmethod
+    def clean_override(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip().upper()
+        return cleaned or None
+
 
 class ResearchSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -183,6 +223,7 @@ class ResearchSummary(BaseModel):
     ticker: str
     market: str
     analysis_period: str
+    research_goal: str | None = None
     status: Status
     error: str | None = None
     created_at: datetime
@@ -191,6 +232,22 @@ class ResearchSummary(BaseModel):
 
 class ResearchDetail(ResearchSummary):
     report: str | None = None
+    orchestration_state: str | None = Field(default=None, exclude=True)
+    orchestration: dict[str, Any] | None = None
+
+    @field_validator("orchestration", mode="before")
+    @classmethod
+    def default_none(cls, v):
+        return v
+
+    def model_post_init(self, __context: Any) -> None:
+        if self.orchestration is None and self.orchestration_state:
+            try:
+                parsed = json.loads(self.orchestration_state)
+                if isinstance(parsed, dict) and "plan" in parsed:
+                    self.orchestration = parsed
+            except Exception:
+                self.orchestration = None
 
 
 # ---------- stock search, watchlist, preferences ----------

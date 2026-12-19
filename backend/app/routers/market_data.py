@@ -324,7 +324,14 @@ def risk_analysis(
     db: Session = Depends(get_db),
 ):
     """Volatility, max drawdown, 1-day 95% Value-at-Risk, beta vs benchmark,
-    and market-wide volatility context (FRED VIX / India VIX)."""
+    financial & sector risks, cross-agent conflicts, data gaps, scenarios, and reliability."""
+    from ..analysis.fundamentals import analyze_fundamentals
+    from ..analysis.news_sentiment import analyze_news_sentiment
+    from ..analysis.risk import analyze_risk
+    from ..analysis.technical import MIN_REQUIRED_DAYS, analyze_technical
+    from ..data import fundamentals as fund_data
+    from ..data import news as news_data
+
     ticker = _ticker(market, ticker)
     days = PERIOD_DAYS[period]
     try:
@@ -345,23 +352,60 @@ def risk_analysis(
         vol_index = None
         notes.append(f"Volatility index unavailable ({e}).")
 
-    res = risk_agent.analyze(data, days, benchmark, vol_index, notes)
     stock = find_stock(market, ticker)
     company_name = stock["company_name"] if stock else ticker
-    if not stock:
+    prof_payload = None
+    try:
+        prof_payload = company.get_profile(market, ticker).payload
+        company_name = prof_payload.get("name") or company_name
+    except Exception:
+        pass
+
+    # Cross-agent signals (gracefully optional; missing items are surfaced as data_gaps)
+    tech_dict = None
+    try:
+        if len(data.frame["close"]) >= MIN_REQUIRED_DAYS:
+            tech_dict = analyze_technical(
+                data, days, market=market, ticker=ticker, period_label=period
+            ).to_dict()
+    except Exception as e:
+        log.info("Technical summary skipped in risk endpoint for %s %s: %s", market, ticker, e)
+
+    fund_dict = None
+    try:
+        f_head = fund_data.get_fundamentals(market, ticker)
+        stmts = None
         try:
-            prof = company.get_profile(market, ticker)
-            company_name = prof.payload.get("name") or company_name
+            stmts = company.get_statements(market, ticker).payload
         except Exception:
             pass
+        fund_dict = analyze_fundamentals(
+            market, ticker, statements=stmts, headline=f_head, profile=prof_payload
+        ).to_dict()
+    except Exception as e:
+        log.info("Fundamentals summary skipped in risk endpoint for %s %s: %s", market, ticker, e)
 
-    metrics = dict(res.metrics)
-    if benchmark is not None:
-        metrics["benchmark_symbol"] = benchmark.symbol
-    if vol_index is not None:
-        metrics["vol_index_name"] = vol_index.name
-        metrics["vol_index_as_of"] = vol_index.as_of
-        metrics["vol_index_percentile"] = vol_index.percentile
+    news_dict = None
+    try:
+        nd = news_data.get_news(market, ticker, company_name)
+        news_dict = analyze_news_sentiment(
+            nd, days, market=market, ticker=ticker, company_name=company_name, period_label=period
+        ).to_dict()
+    except Exception as e:
+        log.info("News summary skipped in risk endpoint for %s %s: %s", market, ticker, e)
+
+    result = analyze_risk(
+        data,
+        days,
+        benchmark=benchmark,
+        vol_index=vol_index,
+        notes=notes,
+        profile=prof_payload,
+        fundamentals_analysis=fund_dict,
+        technical_analysis=tech_dict,
+        news_analysis=news_dict,
+        period_label=period,
+    )
 
     _record(
         db,
@@ -372,28 +416,16 @@ def risk_analysis(
         data.source,
         data.retrieved_at,
         data.from_cache,
-        quality="warnings" if res.warnings else "ok",
+        quality="warnings" if (result.warnings or result.cross_agent_conflicts) else "ok",
     )
     return {
         "market": market,
         "ticker": ticker,
         "company_name": company_name,
         "period": period,
-        "analysis": {
-            "score": res.score,
-            "label": res.label,
-            "available": res.available,
-            "summary_points": res.points,
-            "sources": res.sources,
-            "warnings": res.warnings,
-            "metrics": metrics,
-            "disclaimer": (
-                "Risk metrics (annualised volatility, drawdown, 1-day 95% Value-at-Risk, and market beta) "
-                "are calculated from historical price returns and external market indices and cannot guarantee future risk levels."
-            ),
-        },
+        "analysis": result.to_dict(),
         "provenance": _prov(data),
-        "notes": res.warnings,
+        "notes": result.warnings,
     }
 
 

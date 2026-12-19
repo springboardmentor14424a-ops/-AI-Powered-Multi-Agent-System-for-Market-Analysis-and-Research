@@ -825,6 +825,7 @@ export default function Dashboard() {
                     </div>
                     <RiskAnalysisPanel
                       analysis={riskAnalysis}
+                      market={selectedStock.market}
                       period={period}
                       loading={loadingRisk}
                       error={riskError}
@@ -892,6 +893,7 @@ export default function Dashboard() {
                 />
                 <RiskAnalysisPanel
                   analysis={riskAnalysis}
+                  market={selectedStock.market}
                   period={period}
                   loading={loadingRisk}
                   error={riskError}

@@ -208,8 +208,26 @@ export const researchApi = {
     ticker: string;
     market: Market;
     analysis_period: string;
+    research_goal?: string;
+    max_retries?: number;
+    demo_mode?: "live" | "recoverable_price_glitch" | "missing_news_feed";
   }): Promise<ResearchTask> => {
     return api<ResearchTask>("/research", {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  orchestrate: (payload: {
+    prompt: string;
+    ticker_override?: string;
+    market_override?: Market;
+    period_override?: string;
+    max_retries?: number;
+    demo_mode?: "live" | "recoverable_price_glitch" | "missing_news_feed";
+    save_history?: boolean;
+  }): Promise<ResearchTask> => {
+    return api<ResearchTask>("/research/orchestrate", {
       method: "POST",
       body: payload,
     });

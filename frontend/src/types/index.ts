@@ -213,15 +213,118 @@ export interface DataRetrievalLogItem {
 
 export type TaskStatus = "pending" | "processing" | "completed" | "failed";
 
+export interface SupervisorUnderstoodRequest {
+  company_name: string;
+  ticker: string;
+  market: string;
+  analysis_period: string;
+  days: number;
+  user_query: string;
+  intent: string;
+  focus_agents: string[];
+  key_questions: string[];
+}
+
+export interface SupervisorRetryEvent {
+  step_id: string;
+  agent: string;
+  attempt: number;
+  max_retries: number;
+  reason: string;
+  outcome: "retrying" | "recovered" | "exhausted";
+  timestamp: string;
+}
+
+export interface SupervisorIncompleteOutput {
+  step_id: string;
+  agent: string;
+  status: "failed_retrieval" | "incomplete_output";
+  reason: string;
+  missing_fields: string[];
+  handled_by: string;
+}
+
+export interface SupervisorConflictFinding {
+  severity: string;
+  agents: string[];
+  title: string;
+  detail: string;
+}
+
+export interface SupervisorPlanStep {
+  step_id: string;
+  title: string;
+  assigned_agent: string;
+  objective: string;
+  required?: boolean;
+  attempts?: number;
+  max_attempts?: number;
+  status: "pending" | "in_progress" | "retrying" | "completed" | "skipped" | "failed";
+  started_at?: string | null;
+  completed_at?: string | null;
+  output_summary?: string | null;
+}
+
+export interface SupervisorAgentOutput {
+  agent: string;
+  status: "completed" | "unavailable";
+  attempts?: number;
+  score: number | null;
+  label: string;
+  summary_points: string[];
+  warnings: string[];
+  sources: string[];
+  incomplete_fields?: string[];
+  validated: boolean;
+  validation_issues: string[];
+}
+
+export interface SupervisorValidationCheck {
+  id: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface SupervisorValidationReport {
+  passed: boolean;
+  overall_status: "valid" | "partial_valid" | "failed";
+  overall_score: number | null;
+  confidence: string;
+  verdict: string;
+  final_report_triggered?: boolean;
+  trigger_reason?: string;
+  checks: SupervisorValidationCheck[];
+  validated_at: string;
+}
+
+export interface SupervisorOrchestration {
+  graph_engine: string;
+  current_step: string;
+  progress_pct: number;
+  max_retries?: number;
+  demo_mode?: string;
+  understood_request?: SupervisorUnderstoodRequest | null;
+  plan: SupervisorPlanStep[];
+  agent_outputs: Record<string, SupervisorAgentOutput>;
+  retry_log?: SupervisorRetryEvent[];
+  incomplete_outputs?: SupervisorIncompleteOutput[];
+  conflicts?: SupervisorConflictFinding[];
+  validation?: SupervisorValidationReport | null;
+  error?: string | null;
+}
+
 export interface ResearchTask {
   id: number;
   ticker: string;
   market: Market;
   company_name: string;
   analysis_period: string;
+  research_goal?: string | null;
   status: TaskStatus;
   error?: string | null;
   report?: string | null;
+  orchestration?: SupervisorOrchestration | null;
   created_at: string;
   completed_at?: string | null;
 }
@@ -459,15 +562,89 @@ export interface NewsSentimentResponse {
 
 export interface RiskMetrics {
   annual_volatility?: number;
+  rolling_20d_volatility?: number;
+  rolling_60d_volatility?: number;
+  downside_deviation?: number;
+  sharpe_ratio?: number;
+  sortino_ratio?: number;
   max_drawdown?: number;
+  peak_price?: number;
+  trough_price?: number;
+  drawdown_peak_date?: string;
+  drawdown_trough_date?: string;
+  current_drawdown?: number;
   var95_1d?: number;
+  cvar95_1d?: number;
+  worst_session?: { date: string; return: number };
+  best_session?: { date: string; return: number };
+  sector?: string | null;
+  industry?: string | null;
   level?: string;
+  last_close?: number;
   beta?: number;
   benchmark_symbol?: string;
   vol_index?: number;
   vol_index_name?: string;
   vol_index_as_of?: string;
   vol_index_percentile?: number;
+}
+
+export interface VolatilitySeriesPoint {
+  date: string;
+  vol20: number | null;
+  vol60: number | null;
+}
+
+export interface DrawdownSeriesPoint {
+  date: string;
+  drawdown: number;
+  close: number;
+}
+
+export interface DrawdownEpisode {
+  peak_date: string;
+  trough_date: string;
+  recovery_date: string;
+  drawdown: number;
+}
+
+export interface FinancialSectorRiskItem {
+  category: string;
+  severity: "high" | "moderate" | "low" | string;
+  title: string;
+  detail: string;
+}
+
+export interface CrossAgentConflictItem {
+  severity: "high" | "moderate" | "info" | string;
+  agents: string[];
+  title: string;
+  detail: string;
+}
+
+export interface MissingOutdatedItem {
+  severity: "warning" | "error" | "info" | string;
+  area: string;
+  title: string;
+  detail: string;
+}
+
+export interface RiskScenarioCase {
+  name: string;
+  probability_label: string;
+  horizon_days: number;
+  expected_return_low: number;
+  expected_return_high: number;
+  target_price_low: number | null;
+  target_price_high: number | null;
+  summary: string;
+  drivers: string[];
+}
+
+export interface RiskReliability {
+  grade: "High" | "Moderate" | "Low" | string;
+  score: number;
+  summary: string;
 }
 
 export interface RiskAnalysis {
@@ -478,6 +655,15 @@ export interface RiskAnalysis {
   sources: string[];
   warnings: string[];
   metrics: RiskMetrics;
+  financial_sector_risks: FinancialSectorRiskItem[];
+  cross_agent_conflicts: CrossAgentConflictItem[];
+  data_gaps: MissingOutdatedItem[];
+  scenarios: RiskScenarioCase[];
+  reliability?: RiskReliability;
+  limitations: string[];
+  volatility_series?: VolatilitySeriesPoint[];
+  drawdown_series?: DrawdownSeriesPoint[];
+  drawdown_episodes?: DrawdownEpisode[];
   disclaimer: string;
 }
 

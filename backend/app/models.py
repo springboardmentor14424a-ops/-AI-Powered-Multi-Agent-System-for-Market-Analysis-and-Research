@@ -101,8 +101,10 @@ class ResearchTask(Base):
     ticker: Mapped[str] = mapped_column(String(12), nullable=False)
     market: Mapped[str] = mapped_column(String(20), nullable=False)
     analysis_period: Mapped[str] = mapped_column(String(20), nullable=False)
+    research_goal: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default=PENDING, nullable=False)
     report: Mapped[str | None] = mapped_column(Text, nullable=True)
+    orchestration_state: Mapped[str | None] = mapped_column(Text, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

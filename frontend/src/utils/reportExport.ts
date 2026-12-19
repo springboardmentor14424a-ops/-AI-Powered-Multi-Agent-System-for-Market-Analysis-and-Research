@@ -192,9 +192,43 @@ export function buildDashboardReportMarkdown({
         risk.score != null ? ` (Score: ${risk.score >= 0 ? "+" : ""}${risk.score.toFixed(2)})` : ""
       }`
     );
+    if (risk.reliability) {
+      lines.push(
+        `- **Research Reliability:** ${risk.reliability.grade} (${risk.reliability.score.toFixed(2)}) — ${risk.reliability.summary}`
+      );
+    }
     lines.push(
-      `- **Annualised Volatility:** ${rm.annual_volatility != null ? `${(rm.annual_volatility * 100).toFixed(1)}%` : "—"} | **Max Drawdown:** ${rm.max_drawdown != null ? `${(rm.max_drawdown * 100).toFixed(1)}%` : "—"} | **1-Day 95% VaR:** ${rm.var95_1d != null ? `${(rm.var95_1d * 100).toFixed(2)}%` : "—"}`
+      `- **Annualised Volatility:** ${rm.annual_volatility != null ? `${(rm.annual_volatility * 100).toFixed(1)}%` : "—"}${
+        rm.rolling_20d_volatility != null ? ` (20D: ${(rm.rolling_20d_volatility * 100).toFixed(1)}%` : ""
+      }${
+        rm.rolling_60d_volatility != null ? `, 60D: ${(rm.rolling_60d_volatility * 100).toFixed(1)}%)` : rm.rolling_20d_volatility != null ? ")" : ""
+      } | **Max Drawdown:** ${rm.max_drawdown != null ? `${(rm.max_drawdown * 100).toFixed(1)}%` : "—"}${
+        rm.drawdown_peak_date && rm.drawdown_trough_date ? ` (${rm.drawdown_peak_date} to ${rm.drawdown_trough_date})` : ""
+      } | **1-Day 95% VaR / CVaR:** ${rm.var95_1d != null ? `-${(rm.var95_1d * 100).toFixed(2)}%` : "—"} / ${
+        rm.cvar95_1d != null ? `-${(rm.cvar95_1d * 100).toFixed(2)}%` : "—"
+      }`
     );
+    if (rm.downside_deviation != null || rm.sharpe_ratio != null) {
+      lines.push(
+        `- **Downside Deviation:** ${rm.downside_deviation != null ? `${(rm.downside_deviation * 100).toFixed(2)}%` : "—"} | **Sharpe / Sortino:** ${
+          rm.sharpe_ratio != null && rm.sortino_ratio != null ? `${rm.sharpe_ratio.toFixed(2)} / ${rm.sortino_ratio.toFixed(2)}` : "—"
+        }`
+      );
+    }
+    if (rm.worst_session || rm.best_session) {
+      lines.push(
+        `- **Session Extremes:** Worst ${rm.worst_session ? `${(rm.worst_session.return * 100).toFixed(2)}% (${rm.worst_session.date})` : "—"} | Best ${
+          rm.best_session ? `+${(rm.best_session.return * 100).toFixed(2)}% (${rm.best_session.date})` : "—"
+        }`
+      );
+    }
+    if (risk.drawdown_episodes && risk.drawdown_episodes.length > 0) {
+      lines.push("");
+      lines.push("### Major Drawdown Episodes");
+      for (const ep of risk.drawdown_episodes) {
+        lines.push(`- **${ep.peak_date} → ${ep.trough_date}** (Recovery: ${ep.recovery_date}): ${(ep.drawdown * 100).toFixed(2)}%`);
+      }
+    }
     if (rm.beta != null) {
       lines.push(`- **Market Beta${rm.benchmark_symbol ? ` vs ${rm.benchmark_symbol}` : ""}:** ${rm.beta.toFixed(2)}`);
     }
@@ -202,6 +236,47 @@ export function buildDashboardReportMarkdown({
       lines.push(
         `- **${rm.vol_index_name || "Volatility Index"}:** ${rm.vol_index.toFixed(1)}${rm.vol_index_as_of ? ` (as of ${rm.vol_index_as_of})` : ""}`
       );
+    }
+    if (risk.financial_sector_risks?.length > 0) {
+      lines.push("");
+      lines.push("### Financial & Sector Risks");
+      for (const fr of risk.financial_sector_risks) {
+        lines.push(`- **[${fr.severity.toUpperCase()} / ${fr.category}] ${fr.title}:** ${fr.detail}`);
+      }
+    }
+    if (risk.cross_agent_conflicts?.length > 0) {
+      lines.push("");
+      lines.push("### Cross-Agent Conflicts & Disagreements");
+      for (const c of risk.cross_agent_conflicts) {
+        lines.push(`- **[${c.agents.join(" vs ")}] ${c.title}:** ${c.detail}`);
+      }
+    }
+    if (risk.data_gaps?.length > 0) {
+      lines.push("");
+      lines.push("### Missing or Outdated Information");
+      for (const g of risk.data_gaps) {
+        lines.push(`- **[${g.area.toUpperCase()}] ${g.title}:** ${g.detail}`);
+      }
+    }
+    if (risk.scenarios?.length > 0) {
+      lines.push("");
+      lines.push("### Alternative Scenarios");
+      for (const sc of risk.scenarios) {
+        const pricePart =
+          sc.target_price_low != null && sc.target_price_high != null
+            ? ` (${sym}${sc.target_price_low.toFixed(2)}–${sym}${sc.target_price_high.toFixed(2)})`
+            : "";
+        lines.push(
+          `- **${sc.name} (${sc.horizon_days}D):** ${(sc.expected_return_low * 100).toFixed(1)}% to ${(sc.expected_return_high * 100).toFixed(1)}%${pricePart} — ${sc.summary}`
+        );
+      }
+    }
+    if (risk.limitations?.length > 0) {
+      lines.push("");
+      lines.push("### Uncertainty & Limitations");
+      for (const lim of risk.limitations) {
+        lines.push(`- ${lim}`);
+      }
     }
     if (risk.summary_points.length > 0) {
       lines.push("");

@@ -32,6 +32,15 @@ def init_db() -> None:
     if engine.dialect.name == "postgresql":
         with engine.begin() as conn:  # harmless if the column is already nullable
             conn.execute(text("ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL"))
+            conn.execute(text("ALTER TABLE research_tasks ADD COLUMN IF NOT EXISTS research_goal TEXT"))
+            conn.execute(text("ALTER TABLE research_tasks ADD COLUMN IF NOT EXISTS orchestration_state TEXT"))
+    elif engine.dialect.name == "sqlite":
+        with engine.begin() as conn:
+            cols = {row[1] for row in conn.execute(text("PRAGMA table_info(research_tasks)"))}
+            if "research_goal" not in cols:
+                conn.execute(text("ALTER TABLE research_tasks ADD COLUMN research_goal TEXT"))
+            if "orchestration_state" not in cols:
+                conn.execute(text("ALTER TABLE research_tasks ADD COLUMN orchestration_state TEXT"))
 
 
 def get_db():

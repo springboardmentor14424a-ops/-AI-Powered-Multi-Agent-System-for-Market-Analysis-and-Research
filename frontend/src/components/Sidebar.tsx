@@ -99,9 +99,9 @@ export function Sidebar({
         >
           <div className="nav-item-left">
             <IconCpu size={18} className="nav-icon" />
-            <span className="nav-label">AI Agent Console</span>
+            <span className="nav-label">Supervisor AI</span>
           </div>
-          <span className="nav-badge-status">4 Ready</span>
+          <span className="nav-badge-status">LangGraph</span>
         </button>
 
         <button
