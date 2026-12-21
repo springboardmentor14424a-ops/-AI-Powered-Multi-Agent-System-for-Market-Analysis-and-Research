@@ -40,6 +40,16 @@ export default function ResearchHistory({ history, setHistory, onError }) {
     }
   }
 
+  // Opens a saved report without running the research again
+  async function viewReport(task) {
+    setReport(null);
+    try {
+      setReport(await api(`/research-tasks/${task.task_id}/report`));
+    } catch (err) {
+      onError(err);
+    }
+  }
+
   return (
     <>
       <section className="card">
@@ -63,6 +73,12 @@ export default function ResearchHistory({ history, setHistory, onError }) {
                       <button className="link-btn link-blue" disabled={runningId !== null} onClick={() => runTask(t)}>
                         {runningId === t.task_id ? "Running..." : "Run research"}
                       </button>
+                      {(t.status === "Completed" || t.status === "Incomplete") && (
+                        <button className="link-btn link-blue" style={{ marginLeft: 16 }}
+                                disabled={runningId !== null} onClick={() => viewReport(t)}>
+                          View report
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

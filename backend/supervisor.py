@@ -187,6 +187,24 @@ def find_conflicts(state: ResearchState):
     return {"conflicts": conflicts, "log": _log(state, note)}
 
 
+def _company_overview(symbol):
+    """Module 8: basic company facts from Yahoo Finance. Never invents anything."""
+    try:
+        profile = marketdata.get_profile(symbol)
+        return {
+            "status": "ok",
+            "kind": "Fact",
+            "profile": profile,
+            "source": {
+                "name": marketdata.SOURCE_NAME,
+                "url": f"https://finance.yahoo.com/quote/{symbol}/profile",
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            },
+        }
+    except Exception as exc:
+        return {"status": "unavailable", "kind": "Fact", "reason": str(exc)}
+
+
 def build_report(state: ResearchState):
     sections = {}
     for name in state["plan"]:
@@ -207,16 +225,22 @@ def build_report(state: ResearchState):
     else:
         overall = "Completed with gaps"
 
+    overview = _company_overview(state["ticker"])
+
     report = {
         "ticker": state["ticker"],
         "overall_status": overall,
+        "company_overview": overview,
         "sections": sections,
         "conflicting_findings": state["conflicts"],
         "unavailable_agents": [AGENT_LABELS[n] for n, s in sections.items() if s["status"] != "ok"],
         "note": "Unavailable parts are shown as unavailable. No information was invented to fill gaps.",
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
-    return {"report": report, "log": _log(state, f"Report generated. Overall status: {overall}.")}
+    return {
+        "report": report,
+        "log": _log(state, f"Company overview: {overview['status']}. Report generated. Overall status: {overall}."),
+    }
 
 
 # ---- Join the boxes into the graph ----
