@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr
@@ -14,6 +14,7 @@ from forecast_agent import run_price_forecast
 from news_sentiment_agent import run_news_sentiment_analysis
 from risk_analysis_agent import run_risk_analysis
 from supervisor_agent import run_supervisor_research
+from report_generator import build_structured_report, render_markdown_report, render_pdf_report
 from langgraph_agent import run_langgraph_for_watchlist, run_langgraph_for_company
 from database import get_db
 import models
@@ -854,3 +855,53 @@ def run_supervisor_endpoint(
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Supervisor orchestration failed: {str(e)}")
+
+
+# --- MODULE 8: AI-POWERED RESEARCH REPORT GENERATION ENDPOINT ---
+
+@app.get("/agents/report/{symbol}")
+def generate_research_report(
+    symbol: str,
+    market: Optional[str] = None,
+    horizon: str = "1w",
+    format: str = "json",
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    user = db.query(models.User).filter(models.User.user_id == user_id).first()
+    selected_market = market or (user.preferred_market if user else "NSE") or "NSE"
+    fmt = format.strip().lower()
+
+    try:
+        report = build_structured_report(
+            symbol=symbol,
+            market=selected_market,
+            horizon=horizon
+        )
+        safe_sym = report["metadata"]["symbol"]
+
+        if fmt in ("md", "markdown"):
+            md_content = render_markdown_report(report)
+            return Response(
+                content=md_content,
+                media_type="text/markdown; charset=utf-8",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{safe_sym}_research_report.md"'
+                }
+            )
+
+        if fmt == "pdf":
+            pdf_bytes = render_pdf_report(report)
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{safe_sym}_research_report.pdf"'
+                }
+            )
+
+        return report
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Report generation failed: {str(e)}")

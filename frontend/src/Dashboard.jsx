@@ -1,3 +1,4 @@
+import ResearchReportPanel from './ResearchReportPanel';
 import SupervisorResearchPanel from './SupervisorResearchPanel';
 import RiskAnalysisPanel from './RiskAnalysisPanel';
 import NewsSentimentPanel from './NewsSentimentPanel';
@@ -717,6 +718,10 @@ function Dashboard() {
           {/* MODULE 7: Supervisor Agent & Multi-Agent Orchestration */}
           <div style={{ width: '100%' }}>
             <SupervisorResearchPanel defaultMarket={preferredMarket} />
+          </div>
+          {/* MODULE 8: AI-Powered Research Report Generation */}
+          <div style={{ width: '100%' }}>
+            <ResearchReportPanel defaultMarket={preferredMarket} />
           </div>
 
 
