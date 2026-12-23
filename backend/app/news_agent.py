@@ -107,7 +107,9 @@ def analyze_news(symbol: str):
     try:
         stock = yf.Ticker(symbol)
         news_items = stock.news
-
+        news_retrieved_at = datetime.now().astimezone().isoformat(
+            timespec="seconds"
+        )
         if not news_items:
             return {
                 "analysis_type": "News Analysis",
@@ -336,7 +338,7 @@ def analyze_news(symbol: str):
             if not detected_events:
                 detected_events.append("General News")
 
-                        # 11. Advanced News Analysis
+            # 11. Advanced News Analysis
             impact_analysis = analyze_news_impact(
                 text,
                 sentiment
@@ -355,7 +357,8 @@ def analyze_news(symbol: str):
                 "sentiment": sentiment,
                 "corporate_events": detected_events,
                 "relevance_verified": True,
-
+                "source_available": bool(article_url),
+"source_type": "External News Article",
                 # Advanced analysis
                 "credibility": credibility,
                 "business_impact": impact_analysis["business_impact"],
@@ -399,7 +402,7 @@ def analyze_news(symbol: str):
         conflicting_reports = (
             positive_count > 0 and negative_count > 0
         )
-                # 12. Overall News Impact Summary
+        # 12. Overall News Impact Summary
         high_impact_count = sum(
             1 for article in articles
             if article["business_impact"] == "High"
@@ -437,7 +440,9 @@ def analyze_news(symbol: str):
             "analysis_type": "Company-Relevant News Analysis",
             "symbol": symbol.upper(),
             "company_name": company_name or "Unavailable",
-
+            "news_source": "Yahoo Finance",
+"data_provider": "yfinance",
+"news_retrieved_at": news_retrieved_at,
             "total_articles": total_articles,
             "rejected_unrelated_articles": rejected_articles,
 

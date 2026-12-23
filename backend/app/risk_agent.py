@@ -1,14 +1,16 @@
 import yfinance as yf
 import pandas as pd
 import numpy as np
-
+from datetime import datetime
 
 def analyze_risk(symbol: str):
 
     try:
         stock = yf.Ticker(symbol)
         data = stock.history(period="1y")
-
+        retrieved_at = datetime.now().astimezone().isoformat(
+            timespec="seconds"
+        )
         if data.empty or len(data) < 30:
             return {
                 "error": "Insufficient stock data for risk analysis"
@@ -85,7 +87,9 @@ def analyze_risk(symbol: str):
         return {
             "analysis_type": "Advanced Risk Analysis",
             "symbol": symbol.upper(),
-
+            "data_provider": "yfinance",
+            "data_source": "Yahoo Finance",
+            "retrieved_at": retrieved_at,
             "annualized_volatility": round(
                 float(volatility), 2
             ),

@@ -1,6 +1,6 @@
 import axios from "axios";
-import { useState } from "react";
-
+import { useState, useEffect } from "react";
+import jsPDF from "jspdf";
 import {
   LayoutDashboard,
   ChartNoAxesCombined,
@@ -11,6 +11,7 @@ import {
   TrendingUp,
   Activity,
   Wallet,
+  Clock,
 } from "lucide-react";
 
 import {
@@ -66,6 +67,19 @@ const displayValue = (value) => {
 
 function App() {
   const [symbol, setSymbol] = useState("TCS.NS");
+  const [token, setToken] = useState(
+  localStorage.getItem("stockmind_token") || ""
+);
+const [savedStocks, setSavedStocks] = useState([]);
+const [savedStocksLoading, setSavedStocksLoading] = useState(false);
+
+const [authChecking, setAuthChecking] = useState(true);
+const [authMode, setAuthMode] = useState("login");
+const [authName, setAuthName] = useState("");
+const [authEmail, setAuthEmail] = useState("");
+const [authPassword, setAuthPassword] = useState("");
+const [authError, setAuthError] = useState("");
+const [authLoading, setAuthLoading] = useState(false);
   const [analyzedSymbol, setAnalyzedSymbol] = useState("");
 
   const [researchData, setResearchData] = useState(null);
@@ -82,17 +96,124 @@ function App() {
 
   const [error, setError] = useState("");
   const [activePage, setActivePage] = useState("dashboard");
+  const [historyData, setHistoryData] = useState([]);
+  const [historySearch, setHistorySearch] = useState("");
+  const [historyError, setHistoryError] = useState("");
+  useEffect(() => {
+  const savedToken = localStorage.getItem("stockmind_token");
 
+  if (!savedToken) {
+    setAuthChecking(false);
+    return;
+  }
+
+  axios
+    .get(`${API_URL}/users/me`, {
+      headers: {
+        Authorization: `Bearer ${savedToken}`,
+      },
+    })
+    .then(() => {
+      setToken(savedToken);
+    })
+    .catch(() => {
+      localStorage.removeItem("stockmind_token");
+      setToken("");
+    })
+    .finally(() => {
+      setAuthChecking(false);
+    });
+}, []);
+
+const handleAuth = async (event) => {
+  event.preventDefault();
+  setAuthError("");
+  setAuthLoading(true);
+
+  try {
+    if (authMode === "register") {
+      await axios.post(`${API_URL}/register`, {
+        full_name: authName.trim(),
+        email: authEmail.trim(),
+        password: authPassword,
+      });
+    }
+
+    const formData = new URLSearchParams();
+    formData.append("username", authEmail.trim());
+    formData.append("password", authPassword);
+
+    const response = await axios.post(
+      `${API_URL}/login`,
+      formData,
+      {
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+      }
+    );
+
+    const accessToken = response.data.access_token;
+
+    localStorage.setItem("stockmind_token", accessToken);
+    setToken(accessToken);
+    setAuthPassword("");
+  } catch (err) {
+    setAuthError(
+      err.response?.data?.detail || "Authentication failed."
+    );
+  } finally {
+    setAuthLoading(false);
+  }
+};
+
+const handleLogout = () => {
+  localStorage.removeItem("stockmind_token");
+  setToken("");
+  setResearchData(null);
+  setNewsData(null);
+  setHistoryData([]);
+  setActivePage("dashboard");
+};
+  const fetchResearchHistory = async () => {
+  setHistoryLoading(true);
+  setHistoryError("");
+
+  try {
+    const response = await axios.get(`${API_URL}/research-history`, {
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+});
+   setHistoryData(
+  Array.isArray(response.data?.history)
+    ? response.data.history
+    : []
+); 
+  } catch (err) {
+    setHistoryError(
+      err.response?.data?.detail || "Unable to load research history."
+    );
+  } finally {
+    setHistoryLoading(false);
+  }
+};
+  useEffect(() => {
+  if (token && activePage === "Research History") {
+    fetchResearchHistory();
+  }
+}, [token, activePage]);
   // Sidebar menu
   const menuItems = [
-    { name: "Dashboard", icon: LayoutDashboard },
-    { name: "Fundamental Analysis", icon: Wallet },
-    { name: "Technical Analysis", icon: ChartNoAxesCombined },
-    { name: "News Analysis", icon: Newspaper },
-    { name: "Risk Analysis", icon: ShieldCheck },
-    { name: "AI Research Report", icon: BrainCircuit },
-  ];
-
+  { name: "Dashboard", icon: LayoutDashboard },
+  { name: "Fundamental Analysis", icon: Wallet },
+  { name: "Technical Analysis", icon: ChartNoAxesCombined },
+  { name: "News Analysis", icon: Newspaper },
+  { name: "Risk Analysis", icon: ShieldCheck },
+  { name: "AI Research Report", icon: BrainCircuit },
+  { name: "Research History", icon: Clock },
+  { name: "My Watchlist", icon: Wallet },
+];
   // Format historical stock data
   const formatHistory = (rawHistory) => {
     if (!Array.isArray(rawHistory)) {
@@ -229,10 +350,15 @@ function App() {
 
     try {
       const researchResponse = await axios.get(
-        `${API_URL}/agents/research/${encodeURIComponent(
-          stockSymbol
-        )}`
-      );
+  `${API_URL}/agents/research/${encodeURIComponent(
+    stockSymbol
+  )}`,
+  {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  }
+);
 
       const report = researchResponse.data;
 
@@ -486,7 +612,28 @@ function App() {
       )}
     </div>
   );
+const fetchSavedStocks = async () => {
+  if (!token) return;
 
+  setSavedStocksLoading(true);
+
+  try {
+    const response = await axios.get(
+      `${API_URL}/saved-stocks`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    setSavedStocks(response.data.saved_stocks || []);
+  } catch (error) {
+    console.error("Error fetching saved stocks:", error);
+  } finally {
+    setSavedStocksLoading(false);
+  }
+};
   // Dashboard page
   const renderDashboard = () => (
     <>
@@ -768,7 +915,60 @@ function App() {
       </section>
     </>
   );
+const renderSavedStocks = () => (
+  <section className="research-section">
+    <div className="section-heading">
+      <h2>Saved Stocks</h2>
+      <span>{savedStocks.length} stocks saved</span>
+    </div>
 
+    {savedStocksLoading ? (
+      <p>Loading saved stocks...</p>
+    ) : savedStocks.length === 0 ? (
+      <p>No saved stocks yet. Save a stock to see it here.</p>
+    ) : (
+      <div className="agent-grid">
+        {savedStocks.map((stock) => (
+          <div className="agent-card" key={stock.id}>
+            <h3>{stock.symbol}</h3>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSymbol(stock.symbol);
+                setActivePage("dashboard");
+              }}
+            >
+              Analyze Stock
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await axios.delete(
+                    `${API_URL}/saved-stocks/${stock.id}`,
+                    {
+                      headers: {
+                        Authorization: `Bearer ${token}`,
+                      },
+                    }
+                  );
+
+                  await fetchSavedStocks();
+                } catch (error) {
+                  alert("Unable to remove saved stock.");
+                }
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+      </div>
+    )}
+  </section>
+);
   // Fundamental Analysis page
   const renderFundamentalAnalysis = () => {
   const summary = researchData?.fundamental_findings;
@@ -1440,7 +1640,45 @@ function App() {
             {newsData.analysis_method || "Not available"}
           </p>
         </div>
+        {/* News Source Transparency */}
+    <div className="result-card">
+      <h2>News Source Transparency</h2>
 
+      <div className="overview-cards">
+        <div className="overview-card">
+          <h3>
+            {researchData?.news_source_transparency?.source || "N/A"}
+          </h3>
+          <p>News Source</p>
+        </div>
+
+        <div className="overview-card">
+          <h3>
+            {researchData?.news_source_transparency?.provider || "N/A"}
+          </h3>
+          <p>Data Provider</p>
+        </div>
+
+        <div className="overview-card">
+          <h3>
+            {researchData?.news_source_transparency?.articles_with_source_links ?? 0}
+          </h3>
+          <p>Articles With Source Links</p>
+        </div>
+
+        <div className="overview-card">
+          <h3>
+            {researchData?.news_source_transparency?.total_articles ?? 0}
+          </h3>
+          <p>Total Retrieved Articles</p>
+        </div>
+      </div>
+
+      <p>
+        <strong>Retrieved At:</strong>{" "}
+        {researchData?.news_source_transparency?.retrieved_at || "Unavailable"}
+      </p>
+    </div>
         {/* Sentiment Distribution */}
         <div className="result-card">
           <h2>Sentiment Distribution</h2>
@@ -1825,7 +2063,173 @@ const volatilityClass =
       </section>
     );
   };
+  // Generate Markdown Research Report
+const downloadMarkdownReport = () => {
+  if (!researchData) {
+    alert("Please analyze a stock before downloading the report.");
+    return;
+  }
 
+  const report = researchData;
+
+  const markdown = `
+# StockMind AI - Stock Research Report
+
+**Stock Symbol:** ${symbol}
+
+**Generated At:** ${new Date().toLocaleString()}
+
+**Research Score:** ${report.research_score ?? "N/A"}/10
+
+**Overall Assessment:** ${report.overall_assessment ?? "N/A"}
+
+---
+
+## Executive Summary
+
+${report.executive_summary || "No summary available."}
+
+## Fundamental Analysis
+
+${JSON.stringify(report.fundamental_analysis || {}, null, 2)}
+
+## Technical Analysis
+
+${JSON.stringify(report.technical_analysis || {}, null, 2)}
+
+## News Analysis
+
+${JSON.stringify(report.news_analysis || {}, null, 2)}
+
+## Risk Analysis
+
+${JSON.stringify(report.risk_analysis || {}, null, 2)}
+
+## Research Strengths
+
+${JSON.stringify(report.strengths || [], null, 2)}
+
+## Research Concerns
+
+${JSON.stringify(report.concerns || [], null, 2)}
+
+## Research Warnings
+
+${JSON.stringify(report.research_warnings || [], null, 2)}
+
+## Missing Data
+
+${JSON.stringify(report.missing_data || {}, null, 2)}
+
+## Cross-Agent Conflicts
+
+${JSON.stringify(report.cross_agent_conflicts || [], null, 2)}
+
+## Disclaimer
+
+${report.disclaimer || "For educational and research purposes only."}
+`;
+
+  const blob = new Blob([markdown], {
+    type: "text/markdown;charset=utf-8",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `${symbol}_StockMind_Report.md`;
+
+  link.click();
+
+  URL.revokeObjectURL(url);
+};
+
+
+// Generate PDF Research Report
+const downloadPDFReport = () => {
+  if (!researchData) {
+    alert("Please analyze a stock before downloading the report.");
+    return;
+  }
+
+  const report = researchData;
+  const pdf = new jsPDF();
+
+  const content = `
+STOCKMIND AI
+MULTI-AGENT STOCK RESEARCH REPORT
+
+Stock Symbol: ${symbol}
+Generated At: ${new Date().toLocaleString()}
+
+Research Score: ${report.research_score ?? "N/A"}/10
+Overall Assessment: ${report.overall_assessment ?? "N/A"}
+
+EXECUTIVE SUMMARY
+
+${report.executive_summary || "No summary available."}
+
+FUNDAMENTAL ANALYSIS
+
+${JSON.stringify(report.fundamental_analysis || {}, null, 2)}
+
+TECHNICAL ANALYSIS
+
+${JSON.stringify(report.technical_analysis || {}, null, 2)}
+
+NEWS ANALYSIS
+
+${JSON.stringify(report.news_analysis || {}, null, 2)}
+
+RISK ANALYSIS
+
+${JSON.stringify(report.risk_analysis || {}, null, 2)}
+
+RESEARCH STRENGTHS
+
+${JSON.stringify(report.strengths || [], null, 2)}
+
+RESEARCH CONCERNS
+
+${JSON.stringify(report.concerns || [], null, 2)}
+
+RESEARCH WARNINGS
+
+${JSON.stringify(report.research_warnings || [], null, 2)}
+
+MISSING DATA
+
+${JSON.stringify(report.missing_data || {}, null, 2)}
+
+CROSS-AGENT CONFLICTS
+
+${JSON.stringify(report.cross_agent_conflicts || [], null, 2)}
+
+DISCLAIMER
+
+${report.disclaimer || "For educational and research purposes only."}
+`;
+
+  const lines = pdf.splitTextToSize(content, 180);
+
+  let y = 15;
+
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(10);
+
+  lines.forEach((line) => {
+    if (y > 280) {
+      pdf.addPage();
+      y = 15;
+    }
+
+    pdf.text(line, 15, y);
+    y += 6;
+  });
+
+  pdf.save(`${symbol}_StockMind_Report.pdf`);
+};
   // Complete AI Research Report
   const renderResearchReport = () => {
   if (!researchData) {
@@ -1959,15 +2363,107 @@ const volatilityClass =
           news and historical risk analysis.
         </p>
       </div>
-
-      {/* Executive Summary */}
+            {/* Research Score Breakdown */}
       <div className="result-card">
-        <h2>Executive Summary</h2>
+        <h2>Research Score Breakdown</h2>
 
         <p>
-          {researchData.executive_summary || "No summary available."}
+          Weighted contributions from all four specialized research agents.
+        </p>
+
+        <div className="overview-cards">
+          {[
+            {
+              key: "fundamental",
+              label: "Fundamental Analysis",
+            },
+            {
+              key: "technical",
+              label: "Technical Analysis",
+            },
+            {
+              key: "news",
+              label: "News Analysis",
+            },
+            {
+              key: "risk",
+              label: "Risk Analysis",
+            },
+          ].map(({ key, label }) => {
+            const contribution =
+              researchData.research_score_breakdown?.[key];
+
+            return (
+              <div className="overview-card" key={key}>
+                <h3>
+                  {contribution
+                    ? `${contribution.earned}/${contribution.maximum}`
+                    : "N/A"}
+                </h3>
+
+                <p>{label}</p>
+              </div>
+            );
+          })}
+        </div>
+
+        <p>
+          <strong>Research Data Coverage:</strong>{" "}
+          {researchData.research_score_coverage != null
+            ? `${formatNumber(
+                researchData.research_score_coverage,
+                1
+              )}%`
+            : "N/A"}
         </p>
       </div>
+      {/* Executive Summary */}
+<div className="result-card">
+  <h2>Executive Summary</h2>
+
+  <p>
+    {researchData.executive_summary || "No summary available."}
+  </p>
+
+  <div style={{
+    display: "flex",
+    gap: "12px",
+    flexWrap: "wrap",
+    marginTop: "20px"
+  }}>
+    <button
+      type="button"
+      onClick={downloadPDFReport}
+      style={{
+        padding: "12px 20px",
+        background: "#2563eb",
+        color: "#fff",
+        border: "none",
+        borderRadius: "8px",
+        cursor: "pointer",
+        fontWeight: "bold"
+      }}
+    >
+      Download PDF Report
+    </button>
+
+    <button
+      type="button"
+      onClick={downloadMarkdownReport}
+      style={{
+        padding: "12px 20px",
+        background: "#059669",
+        color: "#fff",
+        border: "none",
+        borderRadius: "8px",
+        cursor: "pointer",
+        fontWeight: "bold"
+      }}
+    >
+      Download Markdown Report
+    </button>
+  </div>
+</div>
 
       {/* Agent Execution Status */}
       <div className="result-card">
@@ -1989,7 +2485,48 @@ const volatilityClass =
           ))}
         </div>
       </div>
+            {/* Data Quality and Conflict Detection */}
+      <div className="result-card">
+        <h2>Data Quality & Conflict Detection</h2>
 
+        <h3>Missing Data Details</h3>
+
+        {Object.entries(researchData.missing_data || {}).map(
+          ([agent, fields]) => (
+            <p key={agent}>
+              <strong>{agent}:</strong>{" "}
+              {fields.length > 0
+                ? fields.join(", ")
+                : "No missing required fields"}
+            </p>
+          )
+        )}
+
+        <hr />
+
+        <h3>Cross-Agent Conflicts</h3>
+
+        <p>
+          Conflict Status:{" "}
+          <strong>
+            {researchData.conflict_detected
+              ? "Conflicts Detected"
+              : "No Conflicts Detected"}
+          </strong>
+        </p>
+
+        {researchData.cross_agent_conflicts?.length > 0 ? (
+          <ul>
+            {researchData.cross_agent_conflicts.map(
+              (conflict, index) => (
+                <li key={index}>{conflict}</li>
+              )
+            )}
+          </ul>
+        ) : (
+          <p>No cross-agent conflicts detected.</p>
+        )}
+      </div>
       {/* Detailed Agent Findings */}
       <div className="result-card">
         <h2>Detailed Agent Findings</h2>
@@ -2125,8 +2662,154 @@ const volatilityClass =
         </section>
   );
 };
+const renderResearchHistory = () => {
+  const getAssessment = (score) =>
+    score >= 7 ? "Positive" : score >= 4 ? "Neutral" : "Negative";
 
-const renderCurrentPage = () => {
+  const getScoreColor = (score) =>
+    score >= 7 ? "#4ade80" : score >= 4 ? "#facc15" : "#f87171";
+  const filteredHistory = historyData.filter((item) =>
+  item.symbol?.toLowerCase().includes(historySearch.toLowerCase())
+);
+
+  return (
+    <div className="result-card">
+      <h2>Research History</h2>
+
+      <p style={{ color: "#94a3b8" }}>
+        View your previously analyzed stocks and research results.
+      </p>
+
+      <div className="overview-cards">
+        <div className="overview-card">
+          <h3>{historyData.length}</h3>
+          <p>Total Research Analyses</p>
+        </div>
+
+        <div className="overview-card">
+          <h3>
+            {historyData.length > 0
+              ? (
+                  historyData.reduce(
+                    (total, item) => total + (item.research_score || 0),
+                    0
+                  ) / historyData.length
+                ).toFixed(1) + "/10"
+              : "N/A"}
+          </h3>
+          <p>Average Research Score</p>
+        </div>
+      </div>
+
+      {historyLoading && <p>Loading research history...</p>}
+
+      {historyError && (
+        <p style={{ color: "#f87171" }}>{historyError}</p>
+      )}
+
+      {!historyLoading && !historyError && historyData.length === 0 && (
+        <p>No previous research records found.</p>
+      )}
+      {!historyLoading && historyData.length > 0 && (
+  <>
+    <div style={{ marginTop: "25px", marginBottom: "15px" }}>
+      <input
+        type="text"
+        placeholder="Search by stock symbol (e.g. TCS.NS)"
+        value={historySearch}
+        onChange={(e) => setHistorySearch(e.target.value)}
+        style={{
+          padding: "12px 15px",
+          width: "100%",
+          maxWidth: "350px",
+          borderRadius: "8px",
+          border: "1px solid #475569",
+          background: "#1e293b",
+          color: "white",
+          outline: "none",
+        }}
+      />
+    </div>
+        {filteredHistory.length === 0 && (
+  <p style={{ color: "#facc15", marginTop: "15px" }}>
+    No matching stocks found.
+  </p>
+)}
+        <div style={{ overflowX: "auto", marginTop: "25px" }}>
+        {filteredHistory.length === 0 && (
+  <p style={{ color: "#facc15", marginTop: "15px" }}>
+    No matching stocks found.
+  </p>
+)}
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              textAlign: "left",
+              minWidth: "650px",
+            }}
+          >
+            <thead>
+              <tr style={{ background: "#1e293b", color: "#a5b4fc" }}>
+                <th style={{ padding: "16px" }}>Stock Symbol</th>
+                <th style={{ padding: "16px" }}>Assessment</th>
+                <th style={{ padding: "16px" }}>Research Score</th>
+                <th style={{ padding: "16px" }}>Analysis Date</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {filteredHistory.map((item, index) => (
+                <tr
+                  key={item.id || index}
+                  style={{ borderBottom: "1px solid #293449" }}
+                >
+                  <td style={{ padding: "16px", fontWeight: "700" }}>
+                    {item.symbol}
+                  </td>
+
+                  <td style={{ padding: "16px" }}>
+                    <span
+                      style={{
+                        color: getScoreColor(item.research_score),
+                        fontWeight: "700",
+                      }}
+                    >
+                      {getAssessment(item.research_score)}
+                    </span>
+                  </td>
+
+                  <td style={{ padding: "16px" }}>
+                    <strong>{item.research_score}/10</strong>
+                  </td>
+
+                  <td style={{ padding: "16px", color: "#cbd5e1" }}>
+                    {item.created_at
+                      ? new Date(item.created_at).toLocaleString()
+                      : "N/A"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+                </div>
+  </>
+)}
+    </div>
+  );
+};
+  const authInputStyle = {
+  width: "100%",
+  padding: "12px",
+  marginBottom: "15px",
+  background: "#1f2937",
+  color: "#fff",
+  border: "1px solid #374151",
+  borderRadius: "6px",
+  boxSizing: "border-box",
+  outline: "none",
+};
+  const renderCurrentPage = () => {
   switch (activePage) {
     case "dashboard":
       return renderDashboard();
@@ -2145,12 +2828,128 @@ const renderCurrentPage = () => {
 
     case "AI Research Report":
       return renderResearchReport();
-
+    case "Research History":
+      return renderResearchHistory();
+    case "My Watchlist":
+      return renderSavedStocks();
     default:
       return renderDashboard();
-  }
+    }
 };
 
+// Authentication loading screen
+if (authChecking) {
+  return (
+    <div style={{
+      minHeight: "100vh",
+      display: "flex",
+      justifyContent: "center",
+      alignItems: "center",
+      background: "#0b1020",
+      color: "#fff"
+    }}>
+      Checking authentication...
+    </div>
+  );
+}
+
+// Login and registration screen
+if (!token) {
+  return (
+    <div style={{
+      minHeight: "100vh",
+      display: "flex",
+      justifyContent: "center",
+      alignItems: "center",
+      background: "#0b1020",
+      color: "#fff"
+    }}>
+      <form onSubmit={handleAuth} style={{
+        width: "350px",
+        padding: "30px",
+        background: "#111827",
+        borderRadius: "12px",
+        border: "1px solid #293449"
+      }}>
+        <h2 style={{ textAlign: "center" }}>StockMind AI</h2>
+        <p style={{ textAlign: "center", color: "#94a3b8" }}>
+          {authMode === "login" ? "Welcome Back" : "Create Your Account"}
+        </p>
+
+        {authMode === "register" && (
+          <input
+            type="text"
+            placeholder="Full Name"
+            value={authName}
+            onChange={(e) => setAuthName(e.target.value)}
+            required
+            style={authInputStyle}
+          />
+        )}
+
+        <input
+          type="email"
+          placeholder="Email"
+          value={authEmail}
+          onChange={(e) => setAuthEmail(e.target.value)}
+          required
+          style={authInputStyle}
+        />
+
+        <input
+          type="password"
+          placeholder="Password"
+          value={authPassword}
+          onChange={(e) => setAuthPassword(e.target.value)}
+          required
+          style={authInputStyle}
+        />
+
+        {authError && (
+          <p style={{ color: "#f87171" }}>{authError}</p>
+        )}
+
+        <button type="submit" disabled={authLoading} style={{
+          width: "100%",
+          padding: "12px",
+          background: "#2563eb",
+          color: "#fff",
+          border: "none",
+          borderRadius: "6px",
+          cursor: "pointer"
+        }}>
+          {authLoading
+            ? "Please wait..."
+            : authMode === "login"
+            ? "Login"
+            : "Register"}
+        </button>
+
+        <p style={{ textAlign: "center", marginTop: "20px" }}>
+          {authMode === "login"
+            ? "Don't have an account?"
+            : "Already have an account?"}
+          <button
+            type="button"
+            onClick={() => {
+              setAuthMode(authMode === "login" ? "register" : "login");
+              setAuthError("");
+            }}
+            style={{
+              background: "none",
+              border: "none",
+              color: "#60a5fa",
+              cursor: "pointer",
+              marginLeft: "5px"
+            }}
+          >
+            {authMode === "login" ? "Register" : "Login"}
+          </button>
+        </p>
+      </form>
+    </div>
+  );
+}
 
 return (
   <div
@@ -2190,9 +2989,18 @@ return (
           return (
             <button
               key={item.name}
-              type="button"
-              onClick={() => setActivePage(pageKey)}
-              aria-current={selected ? "page" : undefined}
+              type="button" aria-current={selected ? "page" : undefined}
+              onClick={() => {
+   setActivePage(pageKey);
+
+if (pageKey === "Research History") {
+  fetchResearchHistory();
+}
+
+if (pageKey === "My Watchlist") {
+  fetchSavedStocks();
+}
+}}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -2316,7 +3124,63 @@ return (
             <Search size={17} />
             {loading ? "Analyzing..." : "Analyze Stock"}
           </button>
-        </form>
+          <button
+  type="button"
+  onClick={async () => {
+    if (!symbol.trim()) {
+      alert("Please enter a stock symbol.");
+      return;
+    }
+
+    try {
+      await axios.post(
+        `${API_URL}/saved-stocks`,
+        null,
+        {
+          params: { symbol: symbol.trim() },
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      alert(`${symbol.toUpperCase()} saved successfully!`);
+      await fetchSavedStocks();
+    } catch (error) {
+      alert(
+        error.response?.data?.detail ||
+        "Unable to save stock."
+      );
+    }
+  }}
+  style={{
+    padding: "12px 18px",
+    border: "1px solid #6366f1",
+    borderRadius: "8px",
+    color: "#ffffff",
+    background: "#312e81",
+    cursor: "pointer",
+    fontWeight: 700,
+  }}
+>
+  + Save Stock
+</button>
+                </form>
+
+        <button
+          onClick={handleLogout}
+          style={{
+            padding: "11px 18px",
+            background: "#dc2626",
+            color: "#ffffff",
+            border: "none",
+            borderRadius: "8px",
+            cursor: "pointer",
+            fontWeight: 700,
+          }}
+        >
+          Logout
+        </button>
       </header>
 
       {error && (
@@ -2349,13 +3213,12 @@ return (
         >
           Running stock research. The four agents are gathering and analyzing data...
         </div>
-      )}
 
-      {renderCurrentPage()}
+      )}
+            {renderCurrentPage()}
     </main>
   </div>
 );
-
 }
 
 export default App;

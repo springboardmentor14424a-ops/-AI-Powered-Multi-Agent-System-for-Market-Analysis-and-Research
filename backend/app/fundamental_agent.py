@@ -1,6 +1,6 @@
 import yfinance as yf
 import time
-
+from datetime import datetime
 
 def analyze_fundamentals(symbol: str):
 
@@ -13,6 +13,10 @@ def analyze_fundamentals(symbol: str):
             stock = yf.Ticker(symbol)
 
             info = stock.info
+
+            retrieved_at = datetime.now().astimezone().isoformat(
+                 timespec="seconds"
+            )
 
             if not info:
                 raise ValueError("Fundamental data not available")
@@ -109,22 +113,21 @@ def analyze_fundamentals(symbol: str):
                 financial_health = "Weak"
 
             return {
+    "analysis_type": "Fundamental Analysis",
 
-                "analysis_type": "Fundamental Analysis",
+    "data_provider": "yfinance",
+    "data_source": "Yahoo Finance",
+    "retrieved_at": retrieved_at,
 
-                "data": fundamental_data,
+    "data": fundamental_data,
 
-                "financial_assessment": {
-
-                    "financial_health": financial_health,
-                    "score": score,
-                    "maximum_score": evaluated_metrics * 2,
-                    "evaluated_metrics": evaluated_metrics
-
-                }
-
-            }
-
+    "financial_assessment": {
+        "financial_health": financial_health,
+        "score": score,
+        "maximum_score": evaluated_metrics * 2,
+        "evaluated_metrics": evaluated_metrics
+    }
+}
         except Exception as e:
 
             last_error = e
@@ -138,5 +141,7 @@ def analyze_fundamentals(symbol: str):
                 time.sleep(3)
 
     return {
-        "error": f"Unable to analyse stock after 3 attempts: {str(last_error)}"
-    }
+    "error": (
+        f"Unable to analyze stock after 3 attempts: {str(last_error)}"
+    )
+}
