@@ -16,4 +16,5 @@ finnhub-python
 plotly
 google-generativeai
 langgraph
+fpdf2
 

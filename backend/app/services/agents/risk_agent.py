@@ -7,6 +7,7 @@ Identifies key financial and market risks and computes a composite 0-100 risk sc
 
 from typing import List, Optional
 import math
+import time
 import logging
 import numpy as np
 import pandas as pd
@@ -53,10 +54,18 @@ def run_risk_analysis(symbol: str) -> RiskAnalysisResponse:
     """
     Executes quantitative risk assessment for the given stock.
     """
-    # Fetch 1 year of daily data for target stock and SPY benchmark
+    # Fetch 1 year of daily data for target stock and SPY benchmark with transient retry
     ticker = yf.Ticker(symbol)
-    stock_hist = ticker.history(period="1y", interval="1d")
-    
+    stock_hist = pd.DataFrame()
+    for attempt in range(3):
+        try:
+            stock_hist = ticker.history(period="1y", interval="1d")
+            if not stock_hist.empty and len(stock_hist) >= 20:
+                break
+        except Exception as exc:
+            logger.warning(f"yfinance history retry {attempt + 1} for {symbol}: {exc}")
+        time.sleep(0.4)
+
     if stock_hist.empty or len(stock_hist) < 20:
         raise ValueError(f"Insufficient historical data to conduct risk assessment for '{symbol}'.")
 

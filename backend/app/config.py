@@ -1,5 +1,6 @@
 from pydantic_settings import BaseSettings
 from functools import lru_cache
+from typing import List
 
 
 class Settings(BaseSettings):
@@ -11,7 +12,19 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     FINNHUB_API_KEY: str = ""
 
+    # Deployment, CORS & HTTPS Security settings
+    ENVIRONMENT: str = "development"  # "development" | "production"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
+    ENABLE_HTTPS_REDIRECT: bool = False
+    TRUSTED_HOSTS: str = "*"
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+
+    def get_cors_origins_list(self) -> List[str]:
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    def get_trusted_hosts_list(self) -> List[str]:
+        return [host.strip() for host in self.TRUSTED_HOSTS.split(",") if host.strip()]
 
 
 @lru_cache

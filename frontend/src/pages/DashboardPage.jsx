@@ -30,6 +30,9 @@ import {
   Layers,
   ChevronRight,
   Sparkles,
+  Download,
+  FileText,
+  Search,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -51,10 +54,19 @@ const DashboardPage = () => {
   const [multiAgentData, setMultiAgentData] = useState(null);
   const [loadingMultiAgent, setLoadingMultiAgent] = useState(false);
 
-  // Watchlist & Recent Searches
+  // Watchlist, Recent Searches & Research History
   const [watchlist, setWatchlist] = useState([]);
   const [recentSearches, setRecentSearches] = useState([]);
+  const [researchHistory, setResearchHistory] = useState([]);
+  const [loadingHistoryRecord, setLoadingHistoryRecord] = useState(false);
+  const [evaluationReport, setEvaluationReport] = useState(null);
+  const [loadingEvaluation, setLoadingEvaluation] = useState(false);
   const [watchlistLoading, setWatchlistLoading] = useState(false);
+  const [nlQuery, setNlQuery] = useState('');
+  const [runningNlResearch, setRunningNlResearch] = useState(false);
+  const [nlResearchError, setNlResearchError] = useState('');
+  const [historyFilter, setHistoryFilter] = useState('');
+  const [downloadingHistoryKey, setDownloadingHistoryKey] = useState(null);
 
   // User Profile Settings state
   const [profileForm, setProfileForm] = useState({
@@ -69,6 +81,7 @@ const DashboardPage = () => {
   useEffect(() => {
     loadWatchlist();
     loadRecentSearches();
+    loadResearchHistory();
     if (user) {
       setProfileForm((prev) => ({
         ...prev,
@@ -77,6 +90,92 @@ const DashboardPage = () => {
       }));
     }
   }, [user]);
+
+  const loadResearchHistory = async () => {
+    try {
+      const res = await api.get('/agents/history');
+      setResearchHistory(res.data);
+    } catch (e) {
+      console.error('Failed to load research history:', e);
+    }
+  };
+
+  const openSavedResearch = async (historyItem) => {
+    setLoadingHistoryRecord(true);
+    setSelectedSymbol(historyItem.symbol);
+    setActiveTab('research');
+    try {
+      const [histDetailRes, quoteRes, chartHistRes, ratiosRes] = await Promise.allSettled([
+        api.get(`/agents/history/${historyItem.id}`),
+        api.get(`/stocks/${historyItem.symbol}/quote`),
+        api.get(`/stocks/${historyItem.symbol}/history?period=${period}&interval=1d`),
+        api.get(`/stocks/${historyItem.symbol}/ratios`),
+      ]);
+      if (histDetailRes.status === 'fulfilled') {
+        setMultiAgentData(histDetailRes.value.data);
+      }
+      setQuote(quoteRes.status === 'fulfilled' ? quoteRes.value.data : null);
+      setHistory(chartHistRes.status === 'fulfilled' ? chartHistRes.value.data : []);
+      setFinancialRatios(ratiosRes.status === 'fulfilled' ? ratiosRes.value.data : null);
+    } catch (e) {
+      console.error('Failed to open saved research report:', e);
+    } finally {
+      setLoadingHistoryRecord(false);
+    }
+  };
+
+  const deleteResearchHistoryItem = async (e, historyId) => {
+    e.stopPropagation();
+    try {
+      await api.delete(`/agents/history/${historyId}`);
+      setResearchHistory((prev) => prev.filter((item) => item.id !== historyId));
+    } catch (err) {
+      console.error('Failed to delete research history item:', err);
+    }
+  };
+
+  const downloadArchivedReport = async (e, rec, format) => {
+    e.stopPropagation();
+    const dlKey = `${rec.id}-${format}`;
+    setDownloadingHistoryKey(dlKey);
+    try {
+      const res = await api.get(
+        `/agents/${rec.symbol}/report/download?format=${format}&history_id=${rec.id}`,
+        { responseType: 'blob' }
+      );
+      const mime =
+        format === 'pdf'
+          ? 'application/pdf'
+          : format === 'html'
+          ? 'text/html;charset=utf-8'
+          : 'text/markdown;charset=utf-8';
+      const blob = new Blob([res.data], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${rec.symbol}_Research_Report_${rec.id}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(`Failed to export history record ${rec.id} as ${format}:`, err);
+    } finally {
+      setDownloadingHistoryKey(null);
+    }
+  };
+
+  const runLiveEvaluation = async (sym = selectedSymbol || 'AAPL') => {
+    setLoadingEvaluation(true);
+    try {
+      const res = await api.get(`/agents/evaluate?symbol=${sym}`);
+      setEvaluationReport(res.data);
+    } catch (err) {
+      console.error('Failed to run system evaluation:', err);
+    } finally {
+      setLoadingEvaluation(false);
+    }
+  };
 
   const loadWatchlist = async () => {
     try {
@@ -146,6 +245,9 @@ const DashboardPage = () => {
       setAiAnalysis(analysisRes.status === 'fulfilled' ? analysisRes.value.data : null);
       setFinancialRatios(ratiosRes.status === 'fulfilled' ? ratiosRes.value.data : null);
       setMultiAgentData(agentsRes.status === 'fulfilled' ? agentsRes.value.data : null);
+      if (agentsRes.status === 'fulfilled') {
+        loadResearchHistory();
+      }
     } catch (err) {
       console.error('Failed to fetch stock data:', err);
       setQuote(null);
@@ -158,6 +260,45 @@ const DashboardPage = () => {
       setLoadingHistory(false);
       setLoadingAnalysis(false);
       setLoadingRatios(false);
+      setLoadingMultiAgent(false);
+    }
+  };
+
+  const handleNaturalLanguageResearch = async (e) => {
+    e.preventDefault();
+    const trimmed = nlQuery.trim();
+    if (!trimmed) return;
+    setNlResearchError('');
+    setRunningNlResearch(true);
+    setLoadingMultiAgent(true);
+    try {
+      const res = await api.post('/agents/research', {
+        query: trimmed,
+        symbol: selectedSymbol || undefined,
+        max_retries: 2,
+      });
+      const agentData = res.data;
+      const resolvedSym = agentData.symbol;
+      setMultiAgentData(agentData);
+      setSelectedSymbol(resolvedSym);
+      loadResearchHistory();
+      api.post('/user/recent-searches', { symbol: resolvedSym }).then(() => loadRecentSearches()).catch(() => {});
+
+      const [quoteRes, histRes, analysisRes, ratiosRes] = await Promise.allSettled([
+        api.get(`/stocks/${resolvedSym}/quote`),
+        api.get(`/stocks/${resolvedSym}/history?period=${period}&interval=1d`),
+        api.get(`/stocks/${resolvedSym}/analysis`),
+        api.get(`/stocks/${resolvedSym}/ratios`),
+      ]);
+      setQuote(quoteRes.status === 'fulfilled' ? quoteRes.value.data : null);
+      setHistory(histRes.status === 'fulfilled' ? histRes.value.data : []);
+      setAiAnalysis(analysisRes.status === 'fulfilled' ? analysisRes.value.data : null);
+      setFinancialRatios(ratiosRes.status === 'fulfilled' ? ratiosRes.value.data : null);
+    } catch (err) {
+      const msg = err?.response?.data?.detail || 'Could not resolve research request. Try mentioning a stock ticker (e.g. AAPL, MSFT).';
+      setNlResearchError(msg);
+    } finally {
+      setRunningNlResearch(false);
       setLoadingMultiAgent(false);
     }
   };
@@ -232,6 +373,7 @@ const DashboardPage = () => {
   // Left Sidebar Navigation Items
   const navItems = [
     { id: 'research', label: 'Stock Research', icon: Compass, badge: 'Live' },
+    { id: 'history', label: 'Research History', icon: Clock, count: researchHistory.length },
     { id: 'watchlist', label: 'Saved Watchlist', icon: Star, count: watchlist.length },
     { id: 'agents', label: 'AI Agent Console', icon: Brain, badge: 'Trained' },
     { id: 'settings', label: 'User Settings', icon: Settings },
@@ -300,6 +442,8 @@ const DashboardPage = () => {
                   { name: 'Technical Agent', color: 'text-cyan-400', status: 'Online' },
                   { name: 'Risk Agent', color: 'text-violet-400', status: 'Online' },
                   { name: 'Sentiment Agent', color: 'text-blue-400', status: 'Online' },
+                  { name: 'Output Validator', color: 'text-amber-300', status: 'Online' },
+                  { name: 'Report Agent', color: 'text-cyan-300', status: 'Online' },
                   { name: 'LangGraph Supervisor', color: 'text-emerald-400', status: 'Online' },
                 ].map((ag) => (
                   <div key={ag.name} className="flex items-center justify-between p-2 rounded-lg bg-white/[0.02] border border-white/5">
@@ -369,9 +513,51 @@ const DashboardPage = () => {
               <div className="flex flex-col xl:flex-row gap-6">
                 <div className="flex-1 min-w-0">
                   {/* Search Bar */}
-                  <div className="mb-6">
+                  <div className="mb-4">
                     <StockSearch onSelectStock={(sym) => fetchStockData(sym)} />
                   </div>
+
+                  {/* Natural-Language LangGraph Supervisor Request Bar */}
+                  <form
+                    onSubmit={handleNaturalLanguageResearch}
+                    className="mb-6 glass-card rounded-2xl p-4 border border-cyan-500/20 bg-cyan-500/[0.02]"
+                  >
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <div className="relative flex-1">
+                        <Brain className="w-4 h-4 text-cyan-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={nlQuery}
+                          onChange={(e) => setNlQuery(e.target.value)}
+                          placeholder="Ask Supervisor Agent (e.g., 'Analyze AAPL fundamentals and risk' or 'Full NVDA research')"
+                          className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/70 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/50"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={runningNlResearch || !nlQuery.trim()}
+                        className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shrink-0"
+                      >
+                        {runningNlResearch ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            Planning &amp; Running...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5" />
+                            Run Supervisor Plan
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    {nlResearchError && (
+                      <p className="mt-2 text-xs text-rose-400 flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        {nlResearchError}
+                      </p>
+                    )}
+                  </form>
 
                   {/* Stock Quote Header */}
                   {selectedSymbol && (
@@ -718,6 +904,56 @@ const DashboardPage = () => {
                       </div>
                     )}
                   </div>
+
+                  {/* Previous Research Reports Quick Card */}
+                  <div className="glass-card rounded-2xl p-5">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-emerald-400" />
+                        <h4 className="text-sm font-semibold text-white">Previous Reports</h4>
+                      </div>
+                      {researchHistory.length > 0 && (
+                        <button
+                          onClick={() => setActiveTab('history')}
+                          className="text-[10px] text-cyan-400 hover:text-cyan-300 font-semibold"
+                        >
+                          View All ({researchHistory.length})
+                        </button>
+                      )}
+                    </div>
+                    {researchHistory.length === 0 ? (
+                      <p className="text-xs text-slate-500 text-center py-4">No archived reports yet.</p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                        {researchHistory.slice(0, 5).map((rec) => (
+                          <div
+                            key={rec.id}
+                            onClick={() => openSavedResearch(rec)}
+                            className="flex items-center justify-between p-2 rounded-lg bg-white/[0.02] hover:bg-white/[0.06] cursor-pointer transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-semibold text-xs text-white flex items-center gap-1.5">
+                                <span>{rec.symbol}</span>
+                                <span className="text-[9px] px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-300 font-bold">
+                                  #{rec.id}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-slate-400 truncate max-w-[115px]">
+                                {rec.composite_verdict} ({rec.composite_score}/100)
+                              </div>
+                            </div>
+                            <button
+                              onClick={(e) => downloadArchivedReport(e, rec, 'pdf')}
+                              title="Download Archived PDF"
+                              className="p-1.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 transition-colors"
+                            >
+                              <Download className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -799,6 +1035,149 @@ const DashboardPage = () => {
             </motion.div>
           )}
 
+          {/* TAB 2B: PERSISTED RESEARCH HISTORY (POSTGRESQL) */}
+          {activeTab === 'history' && (
+            <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-bold text-white">Previous Research Reports (PostgreSQL Archive)</h1>
+                  <p className="text-slate-400 text-sm mt-0.5">
+                    Every consolidated multi-agent research run is stored in PostgreSQL with full metrics, conflicts, and direct PDF/Markdown export.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={historyFilter}
+                      onChange={(e) => setHistoryFilter(e.target.value)}
+                      placeholder="Filter ticker or verdict..."
+                      className="pl-8 pr-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/50"
+                    />
+                  </div>
+                  <button
+                    onClick={loadResearchHistory}
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-cyan-300 border border-white/10 transition-all"
+                  >
+                    Refresh Archive
+                  </button>
+                </div>
+              </div>
+
+              {loadingHistoryRecord ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
+                </div>
+              ) : researchHistory.length === 0 ? (
+                <div className="glass-card rounded-2xl p-12 text-center">
+                  <Clock className="w-12 h-12 text-cyan-400/40 mx-auto mb-3" />
+                  <h3 className="text-lg font-semibold text-white">No Stored Research Reports Yet</h3>
+                  <p className="text-sm text-slate-400 mt-1">
+                    Search any stock in the Stock Research tab to execute the LangGraph pipeline and archive its report here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {researchHistory
+                    .filter((rec) => {
+                      const q = historyFilter.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        rec.symbol?.toLowerCase().includes(q) ||
+                        rec.company_name?.toLowerCase().includes(q) ||
+                        rec.composite_verdict?.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((rec) => (
+                    <div
+                      key={rec.id}
+                      onClick={() => openSavedResearch(rec)}
+                      className="glass-card rounded-2xl p-5 hover:border-cyan-500/40 transition-all cursor-pointer group space-y-3"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span className="px-3 py-1 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-extrabold text-sm">
+                            {rec.symbol}
+                          </span>
+                          <div>
+                            <h3 className="font-bold text-white text-sm group-hover:text-cyan-300 transition-colors">
+                              {rec.company_name || rec.symbol}
+                            </h3>
+                            <p className="text-[11px] text-slate-400">
+                              Archived: {new Date(rec.created_at).toLocaleString()} | Record #{rec.id}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                            {rec.composite_verdict} ({rec.composite_score}/100)
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            Conviction: {rec.risk_adjusted_conviction}/100
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            Conflicts: {rec.conflict_count}
+                          </span>
+                          <button
+                            onClick={(e) => downloadArchivedReport(e, rec, 'pdf')}
+                            disabled={downloadingHistoryKey === `${rec.id}-pdf`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors"
+                            title="Export Archived Report as PDF"
+                          >
+                            {downloadingHistoryKey === `${rec.id}-pdf` ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Download className="w-3 h-3" />
+                            )}
+                            .PDF
+                          </button>
+                          <button
+                            onClick={(e) => downloadArchivedReport(e, rec, 'md')}
+                            disabled={downloadingHistoryKey === `${rec.id}-md`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition-colors"
+                            title="Export Archived Report as Markdown"
+                          >
+                            {downloadingHistoryKey === `${rec.id}-md` ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Download className="w-3 h-3" />
+                            )}
+                            .MD
+                          </button>
+                          <button
+                            onClick={(e) => deleteResearchHistoryItem(e, rec.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                            title="Delete Saved Record"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">
+                        {rec.executive_summary}
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5 text-[11px] text-slate-400">
+                        <div className="flex flex-wrap items-center gap-4">
+                          <span>Price: <strong className="text-white">{rec.current_price != null ? `$${rec.current_price.toFixed(2)}` : 'N/A'}</strong></span>
+                          <span>1W Target: <strong className="text-cyan-300">{rec.target_price_1w != null ? `$${rec.target_price_1w.toFixed(2)}` : 'N/A'}</strong></span>
+                          <span>Risk: <strong className="text-white">{rec.risk_level}</strong></span>
+                          <span>Validation: <strong className="text-emerald-300">{rec.validation_score}/100</strong></span>
+                        </div>
+                        <span className="text-cyan-400 font-semibold flex items-center gap-1">
+                          Open Stored Report <ChevronRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          )}
+
           {/* TAB 3: AI AGENTS CONSOLE & ARCHITECTURE */}
           {activeTab === 'agents' && (
             <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
@@ -836,6 +1215,75 @@ const DashboardPage = () => {
                   onRefresh={() => fetchStockData(selectedSymbol)}
                 />
               )}
+
+              {/* Live System Evaluation & Benchmark Card */}
+              <div className="glass-card rounded-2xl p-6 border border-cyan-500/20 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-white flex items-center gap-2">
+                      <CheckCircle className="w-4 h-4 text-emerald-400" /> System Evaluation &amp; Reliability Benchmark
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Evaluates math correctness, citation quality, API reliability, response latency, and task cost in real-time.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => runLiveEvaluation(selectedSymbol || 'AAPL')}
+                    disabled={loadingEvaluation}
+                    className="btn-gradient px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2"
+                  >
+                    {loadingEvaluation ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Running Benchmark...</span>
+                      </>
+                    ) : (
+                      <span>Run Evaluation ({selectedSymbol || 'AAPL'})</span>
+                    )}
+                  </button>
+                </div>
+
+                {evaluationReport && (
+                  <div className="space-y-4 pt-2 border-t border-white/10">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                      <div className="p-3 bg-white/[0.03] border border-white/5 rounded-xl">
+                        <div className="text-[10px] text-slate-400 uppercase">Calculation Accuracy</div>
+                        <div className="text-lg font-extrabold text-emerald-400 mt-0.5">{evaluationReport.calculation_accuracy_pct}%</div>
+                      </div>
+                      <div className="p-3 bg-white/[0.03] border border-white/5 rounded-xl">
+                        <div className="text-[10px] text-slate-400 uppercase">Citation Quality</div>
+                        <div className="text-lg font-extrabold text-cyan-300 mt-0.5">{evaluationReport.citation_quality_pct}%</div>
+                      </div>
+                      <div className="p-3 bg-white/[0.03] border border-white/5 rounded-xl">
+                        <div className="text-[10px] text-slate-400 uppercase">API Reliability</div>
+                        <div className="text-lg font-extrabold text-blue-300 mt-0.5">{evaluationReport.api_reliability_pct}%</div>
+                      </div>
+                      <div className="p-3 bg-white/[0.03] border border-white/5 rounded-xl">
+                        <div className="text-[10px] text-slate-400 uppercase">Response Time</div>
+                        <div className="text-lg font-extrabold text-white mt-0.5">{evaluationReport.response_time_sec}s</div>
+                      </div>
+                      <div className="p-3 bg-white/[0.03] border border-white/5 rounded-xl">
+                        <div className="text-[10px] text-slate-400 uppercase">Task Cost</div>
+                        <div className="text-lg font-extrabold text-emerald-300 mt-0.5">${Number(evaluationReport.estimated_cost_usd).toFixed(4)}</div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {evaluationReport.checks?.map((chk) => (
+                        <div key={chk.metric} className="p-3 bg-white/[0.02] border border-white/5 rounded-lg text-xs">
+                          <div className="flex items-center justify-between font-semibold text-white">
+                            <span>{chk.metric}</span>
+                            <span className={chk.passed ? 'text-emerald-400' : 'text-amber-300'}>
+                              {chk.passed ? 'PASS' : 'WARN'} ({chk.score_pct}%)
+                            </span>
+                          </div>
+                          <p className="text-slate-400 text-[11px] mt-1">{chk.details}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {[
@@ -880,9 +1328,18 @@ const DashboardPage = () => {
                     icon: Layers,
                     status: 'Live & Operational',
                     tagColor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-                    desc: 'Orchestrates the multi-agent StateGraph, resolves conflicting signals across agents, and authors the institutional research memo.',
-                    models: ['LangGraph StateGraph Engine', 'Multi-Agent Consensus Layer'],
-                    features: ['Dynamic Worker Routing', 'Conflict Detection & Resolution', 'Risk-Adjusted Conviction Score', 'Research Memo'],
+                    desc: 'Orchestrates the multi-agent StateGraph, validates agent outputs, resolves conflicting findings, and coordinates 1-week forecasting.',
+                    models: ['LangGraph StateGraph Engine', 'Cross-Agent Validator & Conflict Resolver'],
+                    features: ['Dynamic Worker Routing', 'Output Validation', 'Conflict Detection', '1-Week Forecast'],
+                  },
+                  {
+                    title: 'Report Generation Agent',
+                    icon: FileSpreadsheet,
+                    status: 'Live & Operational',
+                    tagColor: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+                    desc: 'Synthesizes validated metrics, conflict resolutions, and 1-week projections into exportable Markdown and print-ready HTML/PDF reports.',
+                    models: ['Institutional Report Builder', 'Gemini Narrative Synthesizer'],
+                    features: ['Structured Sections', 'Validation Audit Table', 'Markdown (.md) Export', 'HTML / Print PDF Export'],
                   },
                 ].map((ag) => {
                   const Icon = ag.icon;

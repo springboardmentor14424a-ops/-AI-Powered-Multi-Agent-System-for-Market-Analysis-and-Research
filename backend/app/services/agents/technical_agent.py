@@ -5,6 +5,7 @@ RSI (14), and MACD, identifies bullish and bearish signals, and generates intera
 """
 
 from typing import Dict, Any, List
+import time
 import logging
 import yfinance as yf
 import pandas as pd
@@ -25,8 +26,16 @@ def run_technical_analysis(symbol: str) -> TechnicalAnalysisResponse:
     Executes technical analysis on 1-year historical price data.
     """
     ticker = yf.Ticker(symbol)
-    df = ticker.history(period="1y", interval="1d")
-    
+    df = pd.DataFrame()
+    for attempt in range(3):
+        try:
+            df = ticker.history(period="1y", interval="1d")
+            if not df.empty and len(df) >= 20:
+                break
+        except Exception as exc:
+            logger.warning(f"yfinance technical history retry {attempt + 1} for {symbol}: {exc}")
+        time.sleep(0.4)
+
     if df.empty or len(df) < 20:
         raise ValueError(f"Insufficient historical price data available for symbol '{symbol}'.")
 
