@@ -295,3 +295,87 @@
 
 .fc-up { color: #16a34a; }
 .fc-down { color: #dc2626; }
+
+
+/* =====================================
+   FORECAST ACTION BUTTONS
+===================================== */
+
+.forecast-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+}
+
+/* Select All & Clear */
+
+.forecast-actions button {
+    padding: 10px 18px;
+    background: #F7F2FA;
+    color: #5B3475;
+    border: 1px solid #DDCBE9;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.forecast-actions button:hover:not(:disabled) {
+    background: #EDE2F4;
+    border-color: #A987C0;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(76, 35, 101, 0.10);
+}
+
+/* Show Forecast - Primary Button */
+
+.forecast-actions .forecast-run-btn {
+    background: linear-gradient(135deg, #4C2365, #8053A0);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 9px;
+    padding: 11px 22px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(76, 35, 101, 0.18);
+    transition: all 0.3s ease;
+}
+
+.forecast-actions .forecast-run-btn:hover:not(:disabled) {
+    background: linear-gradient(135deg, #3D1955, #6B408B);
+    transform: translateY(-2px);
+    box-shadow: 0 7px 17px rgba(76, 35, 101, 0.25);
+}
+
+.forecast-actions .forecast-run-btn:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.forecast-actions .forecast-run-btn:disabled {
+    background: #C9BBD2;
+    color: #FFFFFF;
+    box-shadow: none;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+/* Responsive */
+
+@media (max-width: 500px) {
+    .forecast-actions {
+        gap: 8px;
+    }
+
+    .forecast-actions button {
+        padding: 10px 14px;
+    }
+
+    .forecast-actions .forecast-run-btn {
+        width: 100%;
+    }
+}

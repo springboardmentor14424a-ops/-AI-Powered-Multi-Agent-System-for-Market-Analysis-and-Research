@@ -698,8 +698,8 @@ const styles = {
         padding: "12px 16px",
         borderRadius: "10px",
         backgroundColor: "#eff6ff",
-        border: "1px solid #bfdbfe",
-        color: "#1d4ed8",
+        border: "1px solid #d3bffe",
+        color: "#4f007c",
         fontSize: "14px"
     },
     errorBanner: {

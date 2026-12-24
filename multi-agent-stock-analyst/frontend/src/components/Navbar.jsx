@@ -28,27 +28,52 @@ const TABS = [
             <>
                 <path d="M3 17l6-6 4 4 8-8" />
                 <path d="M14 7h7v7" />
+                <path d="M3 21h18" />
             </>
         )
     },
-    { id: "news", label: "News & Sentiment", icon: (
+    {
+        id: "news",
+        label: "News & Sentiment",
+        icon: (
             <>
-                <path d="M3 17l6-6 4 4 8-8" />
-                <path d="M14 7h7v7" />
+                <path d="M4 4h16v16H4z" />
+                <path d="M8 8h8M8 12h8M8 16h5" />
             </>
         )
     },
-    { id: "risk", label: "Risk Analysis", icon: (
+    {
+        id: "risk",
+        label: "Risk Analysis",
+        icon: (
             <>
-                <path d="M3 17l6-6 4 4 8-8" />
-                <path d="M14 7h7v7" />
+                <path d="M12 3L2.5 20h19L12 3z" />
+                <path d="M12 9v5" />
+                <path d="M12 17h.01" />
             </>
         )
     },
-    { id: "supervisor", label: "Supervisor", icon: (
+    {
+        id: "supervisor",
+        label: "Supervisor",
+        icon: (
             <>
-                <path d="M3 17l6-6 4 4 8-8" />
-                <path d="M14 7h7v7" />
+                <circle cx="12" cy="12" r="3" />
+                <circle cx="12" cy="5" r="2" />
+                <circle cx="5" cy="17" r="2" />
+                <circle cx="19" cy="17" r="2" />
+                <path d="M12 7v2M10 14l-4 2M14 14l4 2" />
+            </>
+        )
+    },
+    {
+        id: "report",
+        label: "Report",
+        icon: (
+            <>
+                <path d="M6 3h9l5 5v13H6z" />
+                <path d="M14 3v6h6" />
+                <path d="M9 13h8M9 17h8" />
             </>
         )
     }

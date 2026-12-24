@@ -17,6 +17,7 @@ import TechnicalAnalysis from "../components/TechnicalAnalysis";
 import NewsSentiment from "../components/NewsSentiment";
 import RiskAnalysis from "../components/RiskAnalysis";
 import SupervisorPanel from "../components/SupervisorPanel";
+import ReportGenerator from "../components/ReportGenerator";
 const PERIOD_OPTIONS = [
     ["1mo", "1 Month"],
     ["3mo", "3 Months"],
@@ -1010,8 +1011,17 @@ function Dashboard({ token, onLogout, onCompanySelected }) {
 {activeView === "supervisor" && (
     <div className="view-pane" key="supervisor">
         <SupervisorPanel token={token} />
+       
+    </div>
+    
+)}
+{/* ================= REPORT VIEW ================= */}
+ {activeView === "report" && (
+    <div className="view-pane" key="report">
+        <ReportGenerator token={token} />
     </div>
 )}
+
             </main>
         </div>
     );

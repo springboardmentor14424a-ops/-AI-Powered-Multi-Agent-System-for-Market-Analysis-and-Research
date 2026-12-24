@@ -10,6 +10,7 @@ from app.agents.technical_analysis_agent import router as technical_router
 from app.agents.news_sentiment_analysis import router as news_router
 from app.agents.risk_analysis_agent import router as risk_router
 from app.agents.supervisor_agent import router as supervisor_router
+from app.agents.report_generation_agent import router as report_router
 app = FastAPI(
     title="Multi-Agent Stock Analyst API"
 )
@@ -32,6 +33,7 @@ app.add_middleware(
 app.include_router(router)
 app.include_router(finance_router)
 app.include_router(watchlist_router)
+app.include_router(report_router)
 @app.get("/")
 def home():
     return {

@@ -586,13 +586,14 @@ const TechnicalAnalysis = ({ token }) => {
 // ENHANCED COMPONENT STYLING
 // ---------------------------------------------
 
+
 const styles = {
     container: {
         padding: "32px 24px",
         maxWidth: "1280px",
         margin: "0 auto",
-        color: "#0f172a",
-        backgroundColor: "#f8fafc",
+        color: "#30223A",
+        backgroundColor: "#FAF7FC",
         fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         width: "100%",
         boxSizing: "border-box",
@@ -606,13 +607,13 @@ const styles = {
     heading: {
         fontSize: "26px",
         fontWeight: "700",
-        color: "#0f172a",
+        color: "#4C2365",
         letterSpacing: "-0.02em",
         margin: "0 0 6px 0"
     },
 
     subtitle: {
-        color: "#64748b",
+        color: "#786B82",
         fontSize: "15px",
         margin: 0
     },
@@ -623,10 +624,10 @@ const styles = {
         alignItems: "flex-end",
         gap: "16px",
         padding: "20px",
-        backgroundColor: "#ffffff",
+        backgroundColor: "#FFFFFF",
         borderRadius: "14px",
-        border: "1px solid #e2e8f0",
-        boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
+        border: "1px solid #E9DDEC",
+        boxShadow: "0 2px 8px rgba(76, 35, 101, 0.05)",
         marginBottom: "28px"
     },
 
@@ -641,30 +642,30 @@ const styles = {
         fontWeight: "600",
         textTransform: "uppercase",
         letterSpacing: "0.04em",
-        color: "#64748b"
+        color: "#786B82"
     },
 
     input: {
         padding: "10px 14px",
         borderRadius: "8px",
-        border: "1px solid #cbd5e1",
+        border: "1px solid #DFD2E8",
         fontSize: "14px",
         fontWeight: "600",
-        color: "#0f172a",
+        color: "#30223A",
         minWidth: "170px",
         outline: "none",
-        backgroundColor: "#f8fafc"
+        backgroundColor: "#FAF7FC"
     },
 
     select: {
         padding: "10px 14px",
         borderRadius: "8px",
-        border: "1px solid #cbd5e1",
+        border: "1px solid #DFD2E8",
         fontSize: "14px",
         fontWeight: "500",
-        color: "#0f172a",
+        color: "#30223A",
         minWidth: "130px",
-        backgroundColor: "#f8fafc",
+        backgroundColor: "#FAF7FC",
         cursor: "pointer",
         outline: "none"
     },
@@ -673,21 +674,23 @@ const styles = {
         padding: "11px 24px",
         border: "none",
         borderRadius: "8px",
-        background: "#2563eb",
-        color: "#ffffff",
+        background: "linear-gradient(135deg, #4C2365, #7F5D99)",
+        color: "#FFFFFF",
         cursor: "pointer",
         fontWeight: "600",
         fontSize: "14px",
-        transition: "background-color 0.15s ease, transform 0.1s ease",
-        boxShadow: "0 1px 2px rgba(37, 99, 235, 0.25)"
+        transition: "all 0.25s ease",
+        boxShadow: "0 4px 10px rgba(76, 35, 101, 0.18)"
     },
 
     buttonHover: {
-        background: "#1d4ed8"
+        background: "linear-gradient(135deg, #3D1955, #6B408B)",
+        transform: "translateY(-2px)",
+        boxShadow: "0 6px 14px rgba(76, 35, 101, 0.23)"
     },
 
     buttonDisabled: {
-        background: "#94a3b8",
+        background: "#C9BBD2",
         cursor: "not-allowed",
         boxShadow: "none"
     },
@@ -695,9 +698,9 @@ const styles = {
     loadingBanner: {
         padding: "14px 18px",
         borderRadius: "10px",
-        backgroundColor: "#eff6ff",
-        border: "1px solid #bfdbfe",
-        color: "#1d4ed8",
+        backgroundColor: "#F3EBF8",
+        border: "1px solid #DCCBE7",
+        color: "#5B3475",
         fontSize: "14px",
         fontWeight: "500",
         marginBottom: "24px"
@@ -706,9 +709,9 @@ const styles = {
     errorBanner: {
         padding: "14px 18px",
         borderRadius: "10px",
-        backgroundColor: "#fef2f2",
-        border: "1px solid #fecaca",
-        color: "#dc2626",
+        backgroundColor: "#FFF1F2",
+        border: "1px solid #F5C8CF",
+        color: "#B4233A",
         fontSize: "14px",
         fontWeight: "500",
         marginBottom: "24px"
@@ -718,199 +721,231 @@ const styles = {
         display: "flex",
         flexDirection: "column"
     },
+
     sectionHeading: {
         fontSize: "17px",
         fontWeight: "700",
-        color: "#1e293b",
+        color: "#4C2365",
         marginTop: "24px",
         marginBottom: "14px",
         letterSpacing: "-0.01em"
     },
+
     cards: {
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
         gap: "16px",
         marginBottom: "12px"
     },
+
     card: {
         padding: "18px 20px",
         borderRadius: "12px",
-        backgroundColor: "#ffffff",
-        border: "1px solid #e2e8f0",
-        boxShadow: "0 1px 2px rgba(15, 23, 42, 0.03)",
+        backgroundColor: "#FFFFFF",
+        border: "1px solid #E9DDEC",
+        boxShadow: "0 2px 8px rgba(76, 35, 101, 0.04)",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
         gap: "8px"
     },
+
     primaryCard: {
-        backgroundColor: "#eff6ff",
-        border: "1px solid #bfdbfe"
+        backgroundColor: "#F3EBF8",
+        border: "1px solid #DCCBE7"
     },
+
     cardLabel: {
         fontSize: "12px",
         fontWeight: "600",
         textTransform: "uppercase",
         letterSpacing: "0.04em",
-        color: "#64748b"
+        color: "#786B82"
     },
+
     cardValue: {
         fontSize: "22px",
         fontWeight: "700",
-        color: "#0f172a",
+        color: "#30223A",
         margin: 0
     },
+
     primaryCardValue: {
         fontSize: "24px",
         fontWeight: "800",
-        color: "#1d4ed8",
+        color: "#4C2365",
         margin: 0
     },
+
     rsiValue: {
-        color: "#7c3aed",
+        color: "#8B5CF6",
         fontSize: "24px",
         fontWeight: "800",
         margin: 0
     },
+
     volatilityValue: {
-        color: "#7c3aed",
+        color: "#7F5D99",
         fontSize: "24px",
         fontWeight: "800",
         margin: 0
     },
+
     bullish: {
         color: "#15803d",
         fontSize: "18px",
         fontWeight: "700",
         margin: 0
     },
+
     bearish: {
         color: "#dc2626",
         fontSize: "18px",
         fontWeight: "700",
         margin: 0
     },
+
     warning: {
         color: "#b45309",
         fontSize: "18px",
         fontWeight: "700",
         margin: 0
     },
+
     neutral: {
-        color: "#475569",
+        color: "#786B82",
         fontSize: "18px",
         fontWeight: "700",
         margin: 0
     },
+
     signalText: {
         fontSize: "16px",
         fontWeight: "700",
-        color: "#2563eb",
+        color: "#5B3475",
         margin: 0
     },
+
     helperText: {
-        color: "#64748b",
+        color: "#786B82",
         fontSize: "13px",
         marginTop: "6px",
         marginBottom: "16px",
         lineHeight: "1.5"
     },
+
     summary: {
         padding: "24px",
         borderRadius: "14px",
-        backgroundColor: "#ffffff",
-        border: "1px solid #e2e8f0",
-        boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
+        backgroundColor: "#FFFFFF",
+        border: "1px solid #E9DDEC",
+        boxShadow: "0 2px 8px rgba(76, 35, 101, 0.05)",
         marginTop: "20px",
         marginBottom: "12px"
     },
+
     summaryHeader: {
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
         paddingBottom: "14px",
         marginBottom: "18px",
-        borderBottom: "1px solid #f1f5f9"
+        borderBottom: "1px solid #F0E9F4"
     },
+
     summaryTitle: {
         fontSize: "18px",
         fontWeight: "700",
-        color: "#0f172a",
+        color: "#4C2365",
         margin: 0
     },
+
     tickerBadge: {
         padding: "4px 12px",
         borderRadius: "999px",
-        backgroundColor: "#f1f5f9",
-        color: "#334155",
+        backgroundColor: "#F3EBF8",
+        color: "#5B3475",
         fontSize: "12px",
         fontWeight: "700",
         letterSpacing: "0.03em"
     },
+
     summaryGrid: {
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
         gap: "16px",
         marginBottom: "18px"
     },
+
     summaryItem: {
         display: "flex",
         flexDirection: "column",
         gap: "4px",
         padding: "12px 14px",
         borderRadius: "8px",
-        backgroundColor: "#f8fafc"
+        backgroundColor: "#FAF7FC"
     },
+
     summaryLabel: {
         fontSize: "12px",
         fontWeight: "600",
-        color: "#64748b"
+        color: "#786B82"
     },
+
     summaryValue: {
         fontSize: "14px",
         fontWeight: "700",
-        color: "#0f172a"
+        color: "#30223A"
     },
+
     analysisCallout: {
         padding: "14px 16px",
         borderRadius: "10px",
-        backgroundColor: "#f8fafc",
-        borderLeft: "4px solid #2563eb",
-        color: "#334155",
+        backgroundColor: "#F7F2FA",
+        borderLeft: "4px solid #7F5D99",
+        color: "#5B3475",
         fontSize: "14px",
         lineHeight: "1.6"
     },
+
     conditionsContainer: {
         marginTop: "8px",
         marginBottom: "24px"
     },
+
     conditionsGrid: {
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))",
         gap: "16px"
     },
+
     conditionCard: {
         padding: "20px",
         borderRadius: "12px",
-        backgroundColor: "#ffffff",
-        border: "1px solid #e2e8f0",
-        boxShadow: "0 1px 2px rgba(15, 23, 42, 0.03)",
+        backgroundColor: "#FFFFFF",
+        border: "1px solid #E9DDEC",
+        boxShadow: "0 2px 8px rgba(76, 35, 101, 0.04)",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between"
     },
+
     conditionCardNeutral: {
-        borderTop: "3px solid #cbd5e1"
+        borderTop: "3px solid #B9A4C8"
     },
+
     conditionCardBullish: {
         borderTop: "3px solid #16a34a"
     },
+
     conditionCardBearish: {
         borderTop: "3px solid #dc2626"
     },
+
     conditionCardRisk: {
         borderTop: "3px solid #d97706"
     },
+
     conditionHeader: {
         display: "flex",
         justifyContent: "space-between",
@@ -918,12 +953,14 @@ const styles = {
         flexWrap: "wrap",
         gap: "10px"
     },
+
     conditionName: {
         fontSize: "15px",
         fontWeight: "700",
-        color: "#0f172a",
+        color: "#4C2365",
         margin: 0
     },
+
     conditionBadge: {
         padding: "4px 10px",
         borderRadius: "999px",
@@ -931,58 +968,68 @@ const styles = {
         fontWeight: "700",
         letterSpacing: "0.02em"
     },
+
     bullishBadge: {
         backgroundColor: "#dcfce7",
         color: "#15803d"
     },
+
     bearishBadge: {
         backgroundColor: "#fee2e2",
         color: "#dc2626"
     },
+
     riskBadge: {
         backgroundColor: "#fef3c7",
         color: "#b45309"
     },
+
     neutralBadge: {
-        backgroundColor: "#f1f5f9",
-        color: "#475569"
+        backgroundColor: "#F3EBF8",
+        color: "#5B3475"
     },
+
     conditionExplanation: {
         fontSize: "13px",
-        color: "#475569",
+        color: "#786B82",
         lineHeight: "1.6",
         marginTop: "12px",
         marginBottom: 0
     },
+
     chartContainer: {
         padding: "24px",
-        backgroundColor: "#ffffff",
-        border: "1px solid #e2e8f0",
+        backgroundColor: "#FFFFFF",
+        border: "1px solid #E9DDEC",
         borderRadius: "14px",
-        boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
+        boxShadow: "0 2px 8px rgba(76, 35, 101, 0.05)",
         width: "100%",
         boxSizing: "border-box",
         marginBottom: "24px"
     },
+
     chartTitle: {
         fontSize: "17px",
         fontWeight: "700",
-        color: "#0f172a",
+        color: "#4C2365",
         margin: "0 0 6px 0"
     },
+
     chartDescription: {
-        color: "#64748b",
+        color: "#786B82",
         fontSize: "13px",
         marginTop: 0,
         marginBottom: "20px",
         lineHeight: "1.5"
     },
+
     tooltipStyle: {
-        backgroundColor: "#ffffff",
-        border: "1px solid #e2e8f0",
+        backgroundColor: "#FFFFFF",
+        border: "1px solid #DCCBE7",
         borderRadius: "10px",
-        boxShadow: "0 4px 12px rgba(15, 23, 42, 0.08)",
+        boxShadow: "0 4px 12px rgba(76, 35, 101, 0.10)",
         fontSize: "12px"
     }
 };
+
 export default TechnicalAnalysis;
