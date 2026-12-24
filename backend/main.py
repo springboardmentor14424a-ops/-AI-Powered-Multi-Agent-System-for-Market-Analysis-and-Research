@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from typing import Optional
 
@@ -878,7 +879,25 @@ def generate_research_report(
             market=selected_market,
             horizon=horizon
         )
-        safe_sym = report["metadata"]["symbol"]
+        meta = report["metadata"]
+        safe_sym = meta["symbol"]
+
+        # Persist the consolidated report in DB for Module 9 Research History
+        saved = models.SavedResearchReport(
+            user_id=user_id,
+            symbol=safe_sym,
+            resolved_symbol=meta["resolved_symbol"],
+            company_name=meta["company_name"],
+            market=meta["market"],
+            horizon=meta["horizon"],
+            overall_stance=meta["overall_stance"],
+            status="Completed",
+            report_json=json.dumps(report, default=str),
+        )
+        db.add(saved)
+        db.commit()
+        db.refresh(saved)
+        report["report_id"] = saved.id
 
         if fmt in ("md", "markdown"):
             md_content = render_markdown_report(report)
@@ -905,3 +924,102 @@ def generate_research_report(
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Report generation failed: {str(e)}")
+
+
+# --- MODULE 9: PREVIOUS RESEARCH REPORTS & HISTORY ENDPOINTS ---
+
+@app.get("/reports/history")
+def get_saved_reports_history(
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    reports = (
+        db.query(models.SavedResearchReport)
+        .filter(models.SavedResearchReport.user_id == user_id)
+        .order_by(models.SavedResearchReport.created_at.desc())
+        .limit(30)
+        .all()
+    )
+    return {
+        "reports": [
+            {
+                "id": r.id,
+                "symbol": r.symbol,
+                "resolved_symbol": r.resolved_symbol,
+                "company_name": r.company_name,
+                "market": r.market,
+                "horizon": r.horizon,
+                "overall_stance": r.overall_stance,
+                "status": r.status,
+                "created_at": r.created_at,
+            }
+            for r in reports
+        ]
+    }
+
+
+@app.get("/reports/{report_id}")
+def get_saved_report_by_id(
+    report_id: int,
+    format: str = "json",
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    saved = (
+        db.query(models.SavedResearchReport)
+        .filter(
+            models.SavedResearchReport.id == report_id,
+            models.SavedResearchReport.user_id == user_id,
+        )
+        .first()
+    )
+    if not saved:
+        raise HTTPException(status_code=404, detail="Saved research report not found")
+
+    report = json.loads(saved.report_json)
+    report["report_id"] = saved.id
+    fmt = format.strip().lower()
+
+    if fmt in ("md", "markdown"):
+        md_content = render_markdown_report(report)
+        return Response(
+            content=md_content,
+            media_type="text/markdown; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{saved.symbol}_report_{saved.id}.md"'
+            }
+        )
+
+    if fmt == "pdf":
+        pdf_bytes = render_pdf_report(report)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{saved.symbol}_report_{saved.id}.pdf"'
+            }
+        )
+
+    return report
+
+
+@app.delete("/reports/{report_id}")
+def delete_saved_report(
+    report_id: int,
+    user_id: int = Depends(verify_token),
+    db: Session = Depends(get_db)
+):
+    saved = (
+        db.query(models.SavedResearchReport)
+        .filter(
+            models.SavedResearchReport.id == report_id,
+            models.SavedResearchReport.user_id == user_id,
+        )
+        .first()
+    )
+    if not saved:
+        raise HTTPException(status_code=404, detail="Saved research report not found")
+
+    db.delete(saved)
+    db.commit()
+    return {"message": f"Deleted report #{report_id} for {saved.symbol}"} 

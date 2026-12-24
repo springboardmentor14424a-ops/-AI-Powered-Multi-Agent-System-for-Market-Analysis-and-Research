@@ -1,3 +1,4 @@
+import ResearchHistoryPanel from './ResearchHistoryPanel';
 import ResearchReportPanel from './ResearchReportPanel';
 import SupervisorResearchPanel from './SupervisorResearchPanel';
 import RiskAnalysisPanel from './RiskAnalysisPanel';
@@ -723,6 +724,10 @@ function Dashboard() {
           <div style={{ width: '100%' }}>
             <ResearchReportPanel defaultMarket={preferredMarket} />
           </div>
+          {/* MODULE 9: Dashboard Research History & Saved Reports */}
+           <div style={{ width: '100%' }}>
+             <ResearchHistoryPanel />
+            </div>
 
 
           {/* LangGraph Multi-Watchlists, Future Price Forecast & Alerts */}

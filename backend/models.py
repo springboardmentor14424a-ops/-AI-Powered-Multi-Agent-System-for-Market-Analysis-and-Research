@@ -91,3 +91,21 @@ class GrowthAlert(Base):
     message = Column(Text, nullable=False)
     is_read = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+# --- MODULE 9: SAVED RESEARCH REPORTS HISTORY ---
+
+class SavedResearchReport(Base):
+    __tablename__ = "saved_research_reports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.user_id"), nullable=False, index=True)
+    symbol = Column(String(30), nullable=False, index=True)
+    resolved_symbol = Column(String(40), nullable=False)
+    company_name = Column(String(150), nullable=False)
+    market = Column(String(20), nullable=False, default="NSE")
+    horizon = Column(String(20), nullable=False, default="1w")
+    overall_stance = Column(String(80), nullable=False, default="Neutral / Watch")
+    status = Column(String(30), nullable=False, default="Completed")
+    report_json = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
