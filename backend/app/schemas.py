@@ -308,4 +308,18 @@ class SupervisorOrchestrateRequest(BaseModel):
     simulate_failure_attempts: int = Field(0, ge=0, le=10)
 
 
+# =========================================================
+# MODULE 8: AI-POWERED RESEARCH REPORT GENERATION SCHEMAS
+# =========================================================
+
+class ReportExportRequest(BaseModel):
+    ticker: str = Field(..., min_length=1, max_length=20)
+    market: str = Field("NSE", pattern="^(NSE|BSE|NASDAQ|NYSE)$")
+    period: str = Field("6 Months", pattern="^(1 Month|3 Months|6 Months|1 Year|5 Years)$")
+    format: str = Field("pdf", pattern="^(pdf|markdown|md)$")
+    research_goal: Optional[str] = None
+    orchestration_report: Optional[dict] = None
+
+
+
 

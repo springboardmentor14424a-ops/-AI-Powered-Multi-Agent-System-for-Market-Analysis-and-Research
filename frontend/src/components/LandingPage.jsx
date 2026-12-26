@@ -36,12 +36,6 @@ export default function LandingPage({ onOpenAuth }) {
 
       {/* Hero Section */}
       <section className="relative pt-12 pb-20 sm:pt-20 sm:pb-28 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        {/* Release / Tech Badge */}
-        <div className="inline-flex items-center space-x-2 px-4 py-1.5 rounded-full bg-white/90 border border-[#E9E8F8] text-xs font-mono text-[#43377c] mb-8 shadow-sm">
-          <span className="w-2 h-2 rounded-full bg-[#8DB9F0] animate-ping"></span>
-          <span className="font-semibold">Module 1: User Auth & Research Workspace Active</span>
-        </div>
-
         {/* Headline */}
         <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-slate-900 max-w-4xl mx-auto leading-[1.15]">
           Institutional Stock Research Powered by{' '}

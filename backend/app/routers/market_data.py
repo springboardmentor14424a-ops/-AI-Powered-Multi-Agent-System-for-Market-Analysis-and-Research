@@ -1,6 +1,7 @@
 import logging
 from typing import Optional, List
 from fastapi import APIRouter, Depends, Query, HTTPException, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas import (
@@ -17,6 +18,7 @@ from app.schemas import (
     NewsSentimentAuditRequest,
     RiskAuditRequest,
     SupervisorOrchestrateRequest,
+    ReportExportRequest,
 )
 from app.services.market_data_service import market_service
 from app.services.data_validator import MarketDataValidator
@@ -25,6 +27,7 @@ from app.services.technical_analyzer import TechnicalAnalysisEngine
 from app.services.news_sentiment_analyzer import NewsSentimentAnalysisEngine
 from app.services.risk_analyzer import RiskAnalysisEngine
 from app.services.supervisor_orchestrator import SupervisorOrchestrator
+from app.services.report_generator import ResearchReportGenerator
 
 logger = logging.getLogger("stock_research.market_router")
 
@@ -456,5 +459,103 @@ def run_supervisor_orchestration(payload: SupervisorOrchestrateRequest):
         max_retries=payload.max_retries,
         requested_agents=payload.requested_agents,
         agent_runners=runners,
+    )
+
+
+@router.get("/report/{ticker}")
+def get_structured_research_report(
+    ticker: str,
+    market: str = Query("NSE", description="Exchange: NSE, BSE, NASDAQ, or NYSE"),
+    period: str = Query("6 Months", description="Lookback: 1 Month, 3 Months, 6 Months, 1 Year, 5 Years"),
+    research_goal: Optional[str] = Query(None, description="Optional natural-language research goal"),
+):
+    """
+    Module 8: AI-Powered Research Report Generation (Structured JSON).
+    Combines Company Overview, Fundamental, Technical, News & Sentiment, Risk,
+    Conflicting Findings, Sources & Timestamps, and Limitations, clearly distinguishing
+    FACTUAL_DATA, CALCULATED_METRIC, and AI_INTERPRETATION.
+    """
+    return ResearchReportGenerator.generate(
+        ticker=ticker.strip().upper(),
+        market=market.strip().upper(),
+        period=period,
+        research_goal=research_goal,
+    )
+
+
+@router.get("/report/{ticker}/markdown")
+def download_research_report_markdown(
+    ticker: str,
+    market: str = Query("NSE", description="Exchange: NSE, BSE, NASDAQ, or NYSE"),
+    period: str = Query("6 Months", description="Lookback: 1 Month, 3 Months, 6 Months, 1 Year, 5 Years"),
+    research_goal: Optional[str] = Query(None, description="Optional natural-language research goal"),
+):
+    """Download the structured Module 8 research report as a Markdown (.md) file."""
+    clean_ticker = ticker.strip().upper()
+    report = ResearchReportGenerator.generate(
+        ticker=clean_ticker,
+        market=market.strip().upper(),
+        period=period,
+        research_goal=research_goal,
+    )
+    md_content = ResearchReportGenerator.render_markdown(report)
+    filename = f"{clean_ticker}_research_report.md"
+    return Response(
+        content=md_content.encode("utf-8"),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/report/{ticker}/pdf")
+def download_research_report_pdf(
+    ticker: str,
+    market: str = Query("NSE", description="Exchange: NSE, BSE, NASDAQ, or NYSE"),
+    period: str = Query("6 Months", description="Lookback: 1 Month, 3 Months, 6 Months, 1 Year, 5 Years"),
+    research_goal: Optional[str] = Query(None, description="Optional natural-language research goal"),
+):
+    """Download the structured Module 8 research report as a formatted PDF (.pdf) file."""
+    clean_ticker = ticker.strip().upper()
+    report = ResearchReportGenerator.generate(
+        ticker=clean_ticker,
+        market=market.strip().upper(),
+        period=period,
+        research_goal=research_goal,
+    )
+    pdf_bytes = ResearchReportGenerator.render_pdf(report)
+    filename = f"{clean_ticker}_research_report.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/report/export")
+def export_custom_research_report(payload: ReportExportRequest):
+    """Export a freshly generated or pre-orchestrated research report to PDF or Markdown."""
+    clean_ticker = payload.ticker.strip().upper()
+    report = ResearchReportGenerator.generate(
+        ticker=clean_ticker,
+        market=payload.market.strip().upper(),
+        period=payload.period,
+        research_goal=payload.research_goal,
+        orchestration_report=payload.orchestration_report,
+    )
+    fmt = payload.format.lower()
+    if fmt in ("markdown", "md"):
+        md_content = ResearchReportGenerator.render_markdown(report)
+        filename = f"{clean_ticker}_research_report.md"
+        return Response(
+            content=md_content.encode("utf-8"),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    pdf_bytes = ResearchReportGenerator.render_pdf(report)
+    filename = f"{clean_ticker}_research_report.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

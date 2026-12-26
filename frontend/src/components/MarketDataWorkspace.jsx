@@ -25,13 +25,15 @@ import {
   Activity,
   Newspaper,
   ShieldAlert,
-  GitBranch
+  GitBranch,
+  FileText
 } from 'lucide-react';
 import { marketApi, watchlistApi } from '../services/api';
 import TechnicalAnalysisPanel from './TechnicalAnalysisPanel';
 import NewsSentimentPanel from './NewsSentimentPanel';
 import RiskAnalysisPanel from './RiskAnalysisPanel';
 import SupervisorOrchestrationPanel from './SupervisorOrchestrationPanel';
+import ResearchReportPanel from './ResearchReportPanel';
 
 const POPULAR_EQUITIES = {
   NSE: [
@@ -103,6 +105,7 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
   const [newsSentiment, setNewsSentiment] = useState(null);
   const [riskAnalysis, setRiskAnalysis] = useState(null);
   const [supervisorReport, setSupervisorReport] = useState(null);
+  const [fullReport, setFullReport] = useState(null);
   const [financialPeriod, setFinancialPeriod] = useState('annual'); // annual | quarterly
   const [financialTab, setFinancialTab] = useState('income'); // income | balance | cashflow | ratios
   const [chartPeriod, setChartPeriod] = useState('6 Months');
@@ -156,6 +159,10 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
       // 8. Load Module 7: LangGraph Supervisor Orchestration
       const sup = await marketApi.getSupervisorOrchestration(ticker, market, chartPeriod);
       setSupervisorReport(sup);
+
+      // 9. Load Module 8: Structured AI Research Report
+      const rep = await marketApi.getFullReport(ticker, market, chartPeriod);
+      setFullReport(rep);
     } catch (err) {
       setErrorMsg(err.message || 'Error retrieving market data.');
     } finally {
@@ -707,176 +714,135 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
         )}
       </div>
 
-      {/* Sub-Tabs: Interactive Chart | Company Profile | Financial Statements | Data Validation */}
-      <div className="flex flex-wrap items-center justify-between border-b border-slate-200 pb-3 gap-3">
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={() => setActiveSubTab('chart')}
-            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-              activeSubTab === 'chart'
-                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <BarChart2 className="w-3.5 h-3.5 text-[#3575cb]" />
-            <span>Interactive OHLCV Chart</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab('technical')}
-            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-              activeSubTab === 'technical'
-                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5 text-blue-600" />
-            <span>Technical Agent</span>
-            {technicalAnalysis?.overall_signal && (
-              <span className="ml-1 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800">
-                {technicalAnalysis.overall_signal}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab('fundamental')}
-            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-              activeSubTab === 'fundamental'
-                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <TrendingUp className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Fundamental Agent</span>
-            {fundamentalAnalysis?.valuation_status && (
-              <span className="ml-1 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-800">
-                {fundamentalAnalysis.valuation_status}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab('news_sentiment')}
-            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-              activeSubTab === 'news_sentiment'
-                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Newspaper className="w-3.5 h-3.5 text-[#be6543]" />
-            <span>News & Sentiment Agent</span>
-            {newsSentiment?.overall_sentiment && (
-              <span className={`ml-1 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full ${
-                newsSentiment.overall_sentiment === 'Positive'
+      {/* Sub-Tabs Toolbar: Responsive, wrapping, single-line pills */}
+      <div className="glass-panel rounded-2xl bg-white/80 border border-slate-200/80 p-2.5 sm:p-3 shadow-sm space-y-2.5 w-full min-w-0">
+        <div className="flex flex-wrap items-center gap-2 w-full">
+          {[
+            { id: 'chart', label: 'OHLCV Chart', icon: BarChart2, iconCls: 'text-[#3575cb]' },
+            {
+              id: 'technical',
+              label: 'Technical Agent',
+              icon: Activity,
+              iconCls: 'text-blue-600',
+              badge: technicalAnalysis?.overall_signal,
+              badgeCls: 'bg-blue-100 text-blue-800',
+            },
+            {
+              id: 'fundamental',
+              label: 'Fundamental Agent',
+              icon: TrendingUp,
+              iconCls: 'text-indigo-600',
+              badge: fundamentalAnalysis?.valuation_status,
+              badgeCls: 'bg-indigo-100 text-indigo-800',
+            },
+            {
+              id: 'news_sentiment',
+              label: 'News & Sentiment',
+              icon: Newspaper,
+              iconCls: 'text-[#be6543]',
+              badge: newsSentiment?.overall_sentiment,
+              badgeCls:
+                newsSentiment?.overall_sentiment === 'Positive'
                   ? 'bg-emerald-100 text-emerald-800'
-                  : newsSentiment.overall_sentiment === 'Negative'
+                  : newsSentiment?.overall_sentiment === 'Negative'
                   ? 'bg-rose-100 text-rose-800'
-                  : 'bg-slate-100 text-slate-700'
-              }`}>
-                {newsSentiment.overall_sentiment}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab('risk')}
-            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-              activeSubTab === 'risk'
-                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
-            <span>Risk Agent</span>
-            {riskAnalysis?.risk_rating && (
-              <span className={`ml-1 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full ${
-                riskAnalysis.risk_rating === 'Low'
+                  : 'bg-slate-200/80 text-slate-700',
+            },
+            {
+              id: 'risk',
+              label: 'Risk Agent',
+              icon: ShieldAlert,
+              iconCls: 'text-rose-600',
+              badge: riskAnalysis?.risk_rating,
+              badgeCls:
+                riskAnalysis?.risk_rating === 'Low'
                   ? 'bg-emerald-100 text-emerald-800'
-                  : riskAnalysis.risk_rating === 'Elevated'
+                  : riskAnalysis?.risk_rating === 'Elevated'
                   ? 'bg-rose-100 text-rose-800'
-                  : 'bg-amber-100 text-amber-800'
-              }`}>
-                {riskAnalysis.risk_rating}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab('supervisor')}
-            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-              activeSubTab === 'supervisor'
-                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <GitBranch className="w-3.5 h-3.5 text-[#524398]" />
-            <span>Supervisor (LangGraph)</span>
-            {supervisorReport?.recommendation && (
-              <span className="ml-1 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-[#E9E8F8] text-[#524398]">
-                {supervisorReport.recommendation}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab('profile')}
-            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-              activeSubTab === 'profile'
-                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Building className="w-3.5 h-3.5 text-[#8e44ad]" />
-            <span>Company Profile</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab('financials')}
-            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-              activeSubTab === 'financials'
-                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Table className="w-3.5 h-3.5 text-[#e67e22]" />
-            <span>Financial Statements</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab('validation')}
-            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-              activeSubTab === 'validation'
-                ? 'bg-white text-slate-900 shadow-md border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Data Validation Engine</span>
-            {ohlcvData?.validation && (
-              <span className="ml-1 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800">
-                {ohlcvData.validation.quality_score}%
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Timeframe selector when Chart, Technical, Risk, or Supervisor is active */}
-        {(activeSubTab === 'chart' || activeSubTab === 'technical' || activeSubTab === 'risk' || activeSubTab === 'supervisor') && (
-          <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl">
-            {['1 Month', '3 Months', '6 Months', '1 Year', '5 Years'].map((p) => (
+                  : 'bg-amber-100 text-amber-800',
+            },
+            {
+              id: 'supervisor',
+              label: 'Supervisor (LangGraph)',
+              icon: GitBranch,
+              iconCls: 'text-[#524398]',
+              badge: supervisorReport?.recommendation,
+              badgeCls: 'bg-[#E9E8F8] text-[#524398]',
+            },
+            {
+              id: 'report',
+              label: 'Research Report (PDF/MD)',
+              icon: FileText,
+              iconCls: 'text-[#be6543]',
+            },
+            {
+              id: 'profile',
+              label: 'Company Profile',
+              icon: Building,
+              iconCls: 'text-[#8e44ad]',
+            },
+            {
+              id: 'financials',
+              label: 'Financial Statements',
+              icon: Table,
+              iconCls: 'text-[#e67e22]',
+            },
+            {
+              id: 'validation',
+              label: 'Data Validation',
+              icon: ShieldCheck,
+              iconCls: 'text-emerald-600',
+              badge: ohlcvData?.validation ? `${ohlcvData.validation.quality_score}%` : null,
+              badgeCls: 'bg-emerald-100 text-emerald-800',
+            },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeSubTab === tab.id;
+            return (
               <button
-                key={p}
-                onClick={() => setChartPeriod(p)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition-all ${
-                  chartPeriod === p
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveSubTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all border ${
+                  isActive
+                    ? 'bg-white text-slate-900 border-[#8DB9F0]/70 shadow-sm ring-1 ring-[#8DB9F0]/25'
+                    : 'bg-slate-50/70 text-slate-600 border-slate-200/60 hover:bg-white hover:border-slate-300 hover:text-slate-900'
                 }`}
               >
-                {p}
+                <Icon className={`w-3.5 h-3.5 shrink-0 ${tab.iconCls}`} />
+                <span>{tab.label}</span>
+                {tab.badge && (
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold leading-none shrink-0 ${tab.badgeCls}`}>
+                    {tab.badge}
+                  </span>
+                )}
               </button>
-            ))}
+            );
+          })}
+        </div>
+
+        {/* Timeframe selector row when Chart, Technical, Risk, Supervisor, or Report is active */}
+        {(activeSubTab === 'chart' || activeSubTab === 'technical' || activeSubTab === 'risk' || activeSubTab === 'supervisor' || activeSubTab === 'report') && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-200/70">
+            <span className="text-[11px] font-mono font-bold text-slate-500 uppercase tracking-wider">
+              Lookback Horizon
+            </span>
+            <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              {['1 Month', '3 Months', '6 Months', '1 Year', '5 Years'].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setChartPeriod(p)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold whitespace-nowrap transition-all ${
+                    chartPeriod === p
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -941,6 +907,11 @@ export default function MarketDataWorkspace({ onLaunchTask }) {
               initialData={supervisorReport}
               isLoading={isLoading}
             />
+          )}
+
+          {/* TAB 1F: MODULE 8 - AI-POWERED RESEARCH REPORT GENERATION */}
+          {activeSubTab === 'report' && (
+            <ResearchReportPanel data={fullReport} isLoading={isLoading} />
           )}
 
           {/* TAB 1B: MODULE 3 - FUNDAMENTAL ANALYSIS AGENT */}

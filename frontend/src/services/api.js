@@ -154,6 +154,40 @@ export const marketApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  getFullReport: (ticker, market, period = '6 Months', researchGoal = '') => {
+    let url = `/market/report/${encodeURIComponent(ticker)}?market=${encodeURIComponent(market || 'NSE')}&period=${encodeURIComponent(period)}`;
+    if (researchGoal && researchGoal.trim()) {
+      url += `&research_goal=${encodeURIComponent(researchGoal.trim())}`;
+    }
+    return request(url);
+  },
+  exportReportFile: async (payload) => {
+    const token = getStoredToken();
+    const response = await fetch(`${API_BASE}/market/report/export`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const errData = await response.json().catch(() => null);
+      throw new Error(errData?.detail || `Export failed with status ${response.status}`);
+    }
+    const blob = await response.blob();
+    const ext = payload.format === 'markdown' || payload.format === 'md' ? 'md' : 'pdf';
+    const filename = `${(payload.ticker || 'report').toUpperCase()}_research_report.${ext}`;
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+    return filename;
+  },
   validateData: (ticker, market, records) =>
     request('/market/validate', {
       method: 'POST',

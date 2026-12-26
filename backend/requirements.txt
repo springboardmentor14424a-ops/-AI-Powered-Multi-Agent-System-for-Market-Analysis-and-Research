@@ -6,3 +6,4 @@ bcrypt
 pyjwt
 httpx
 langgraph
+reportlab<4.4

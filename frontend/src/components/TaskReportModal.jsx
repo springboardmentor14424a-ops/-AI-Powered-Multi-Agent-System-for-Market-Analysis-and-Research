@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   X, 
   Sparkles, 
@@ -6,10 +6,13 @@ import {
   BarChart3, 
   LineChart, 
   Zap, 
-  Calendar
+  Calendar,
+  Download
 } from 'lucide-react';
+import { marketApi } from '../services/api';
 
 export default function TaskReportModal({ task, onClose }) {
+  const [downloadingFmt, setDownloadingFmt] = useState('');
   if (!task) return null;
 
   let reportData = null;
@@ -20,6 +23,23 @@ export default function TaskReportModal({ task, onClose }) {
       reportData = null;
     }
   }
+
+  const handleExport = async (format) => {
+    setDownloadingFmt(format);
+    try {
+      await marketApi.exportReportFile({
+        ticker: task.ticker,
+        market: task.market || 'NSE',
+        period: task.requested_period || '6 Months',
+        format,
+        orchestration_report: reportData || undefined,
+      });
+    } catch (err) {
+      console.error('Export failed:', err);
+    } finally {
+      setDownloadingFmt('');
+    }
+  };
 
   const agents = reportData?.agents || {};
 
@@ -218,7 +238,26 @@ export default function TaskReportModal({ task, onClose }) {
         </div>
 
         {/* Footer */}
-        <div className="mt-8 pt-5 border-t border-[#E9E8F8] flex justify-end">
+        <div className="mt-8 pt-5 border-t border-[#E9E8F8] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => handleExport('pdf')}
+              disabled={downloadingFmt !== ''}
+              className="px-4 py-2.5 bg-gradient-to-r from-[#F5B69E] to-[#ea9e80] hover:from-[#f0a68d] hover:to-[#df8b6b] disabled:opacity-50 text-slate-900 text-xs font-extrabold rounded-2xl transition-all flex items-center space-x-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{downloadingFmt === 'pdf' ? 'Generating PDF...' : 'Download PDF'}</span>
+            </button>
+            <button
+              onClick={() => handleExport('markdown')}
+              disabled={downloadingFmt !== ''}
+              className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 disabled:opacity-50 text-slate-800 text-xs font-extrabold rounded-2xl transition-all flex items-center space-x-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{downloadingFmt === 'markdown' ? 'Exporting MD...' : 'Download MD'}</span>
+            </button>
+          </div>
+
           <button
             onClick={onClose}
             className="px-5 py-2.5 bg-slate-100 hover:bg-[#E9E8F8] text-slate-800 text-xs font-bold rounded-2xl transition-colors border border-[#E9E8F8]"
