@@ -8,6 +8,7 @@ from fastapi import Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
+import models
 import supervisor
 from main import app
 from database import engine
@@ -45,7 +46,8 @@ MODELS = ["gemini-flash-latest", "gemini-3.5-flash-lite"]
 
 # Ask Gemini to write one paragraph from the agents' results
 def make_ai_summary(report):
-    key = os.getenv("GEMINI_API_KEY")
+    # strip() removes any space or line break pasted along with the key
+    key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         logger.warning("AI summary skipped: GEMINI_API_KEY not found")
         return None
@@ -105,6 +107,42 @@ def checked_run(*args, **kwargs):
 supervisor.run_supervisor = checked_run
 
 
+# Fill the agent_results and research_reports tables named in the project brief
+def store_results(task_id, data):
+    report = data.get("report", data)
+    sections = report.get("sections") or {}
+    if not sections:
+        logger.warning("Task %s: no agent sections found, nothing stored", task_id)
+        return
+
+    with Session(engine) as db:
+        # Running the same task again replaces its old agent results
+        db.query(models.AgentResult).filter_by(task_id=task_id).delete()
+        limitations = []
+        for name, section in sections.items():
+            status = str(section.get("status", "unknown"))
+            reason = section.get("reason")
+            if status != "ok":
+                limitations.append(f"{name}: {reason or status}")
+            db.add(models.AgentResult(
+                task_id=task_id,
+                agent_name=name,
+                status=status[:20],
+                output_json=section.get("result"),
+                error_message=str(reason) if reason else None,
+            ))
+
+        saved = db.query(models.ResearchReport).filter_by(task_id=task_id).first()
+        if saved is None:
+            saved = models.ResearchReport(task_id=task_id)
+            db.add(saved)
+        saved.report_content = json.dumps(report, default=str)
+        saved.summary = report.get("ai_summary")
+        saved.limitations = "\n".join(limitations) or None
+        saved.created_at = models.now()
+        db.commit()
+
+
 # After a successful research run, keep a copy of the full report
 @app.middleware("http")
 async def keep_report(request: Request, call_next):
@@ -117,9 +155,15 @@ async def keep_report(request: Request, call_next):
 
     body = b"".join([chunk async for chunk in response.body_iterator])
     task_id = int(path.split("/")[-2])
+    data = json.loads(body)
     with Session(engine) as db:
-        db.merge(SavedReport(task_id=task_id, content=json.loads(body)))
+        db.merge(SavedReport(task_id=task_id, content=data))
         db.commit()
+    try:
+        store_results(task_id, data)
+    except Exception:
+        # A storage problem is written to the log but does not stop the report
+        logger.exception("Task %s: could not store agent results", task_id)
     return Response(content=body, status_code=200, headers=dict(response.headers))
 
 
