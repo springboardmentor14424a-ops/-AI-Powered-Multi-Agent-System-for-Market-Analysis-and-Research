@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg2-binary
+pydantic[email]
+bcrypt
+PyJWT
+python-dotenv
+yfinance
+pandas
+numpy
+httpx
+scikit-learn
+joblib
+matplotlib
+langgraph
+fpdf2

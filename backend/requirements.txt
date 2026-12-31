@@ -8,10 +8,13 @@ PyJWT
 python-dotenv
 yfinance
 pandas
-numpypytest
+numpy
+pytest
 httpx
 scikit-learn
 joblib
 matplotlib
 notebook
 ipykernel
+langgraph
+fpdf2

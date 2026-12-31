@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import api, { getErrorMessage } from '../api'
+import { currencySymbol } from '../utils/currency'
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 })
 
@@ -62,6 +63,7 @@ export default function CompanyInfo({ symbol, market }) {
 
   const p = profile?.profile
   const table = fin?.[tab]
+  const cur = currencySymbol(market, symbol)
 
   return (
     <div className="mt-8 space-y-6">
@@ -77,12 +79,12 @@ export default function CompanyInfo({ symbol, market }) {
 
             <div className="mt-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
               {[
-                ['Market cap', fmt(p.market_cap)],
+                ['Market cap', p.market_cap != null ? `${cur}${fmt(p.market_cap)}` : '—'],
                 ['P/E (trailing)', num(p.trailing_pe)],
                 ['P/B', num(p.price_to_book)],
                 ['ROE', pct(p.return_on_equity)],
-                ['52-week high', num(p.week_52_high)],
-                ['52-week low', num(p.week_52_low)],
+                ['52-week high', p.week_52_high != null ? `${cur}${num(p.week_52_high)}` : '—'],
+                ['52-week low', p.week_52_low != null ? `${cur}${num(p.week_52_low)}` : '—'],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-slate-900 p-3">
                   <p className="text-xs text-slate-500">{label}</p>

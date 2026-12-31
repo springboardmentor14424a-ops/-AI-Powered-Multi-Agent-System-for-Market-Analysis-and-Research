@@ -15,16 +15,39 @@ class User(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class Watchlist(Base):
+    __tablename__ = "watchlists"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_watchlists_user_name"),
+    )
+
+    watchlist_id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name = Column(String(60), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class SavedStock(Base):
     __tablename__ = "saved_stocks"
     __table_args__ = (
-        UniqueConstraint("user_id", "ticker", name="uq_saved_stocks_user_ticker"),
+        UniqueConstraint("watchlist_id", "ticker", name="uq_saved_stocks_list_ticker"),
     )
 
     saved_stock_id = Column(Integer, primary_key=True, index=True)
     user_id = Column(
         Integer,
         ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    watchlist_id = Column(
+        Integer,
+        ForeignKey("watchlists.watchlist_id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import api, { getErrorMessage } from '../api'
 
 const STATUS_STYLES = {
@@ -12,6 +13,7 @@ export default function ResearchHistory({ refreshKey }) {
   const [tasks, setTasks] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const navigate = useNavigate()
 
   useEffect(() => {
     api
@@ -53,8 +55,14 @@ export default function ResearchHistory({ refreshKey }) {
               {t.market} · {t.requested_period} · {new Date(t.created_at).toLocaleString()}
             </p>
             <button
-              disabled={t.status !== 'Completed'}
-              className="mt-2 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-500 cursor-not-allowed"
+              type="button"
+              disabled={t.status !== 'Completed' && t.status !== 'Failed'}
+              onClick={() => navigate(`/market?taskId=${t.task_id}&tab=report`)}
+              className={`mt-2 rounded-md border px-2.5 py-1 text-xs font-medium ${
+                t.status === 'Completed' || t.status === 'Failed'
+                  ? 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10'
+                  : 'border-slate-700 text-slate-500 cursor-not-allowed'
+              }`}
             >
               Open report
             </button>

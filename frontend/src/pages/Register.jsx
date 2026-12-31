@@ -35,13 +35,15 @@ export default function Register() {
     }
   }
 
-  const inputClass =
-    'w-full rounded-lg bg-slate-900 border border-slate-600 px-4 py-2 text-slate-100 focus:outline-none focus:border-emerald-400'
-
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex items-center justify-center px-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-md rounded-xl bg-slate-800 p-8 space-y-4">
-        <h1 className="text-2xl font-bold text-emerald-400">Create your account</h1>
+    <main className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] flex items-center justify-center px-4">
+      <form onSubmit={handleSubmit} className="w-full max-w-md nt-panel p-8 space-y-4">
+        <div>
+          <Link to="/" className="nt-link text-xs font-medium">
+            Stock Research Analyst
+          </Link>
+          <h1 className="mt-1 text-2xl font-semibold text-[var(--color-ink)]">Create your account</h1>
+        </div>
 
         {error && (
           <p className="rounded-lg bg-red-500/10 border border-red-500/40 px-4 py-2 text-red-300 text-sm">
@@ -50,35 +52,62 @@ export default function Register() {
         )}
 
         <div>
-          <label className="block mb-1 text-sm text-slate-400">Full name</label>
-          <input name="full_name" value={form.full_name} onChange={handleChange} required className={inputClass} />
+          <label className="block mb-1 text-sm text-[var(--color-muted)]">Full name</label>
+          <input
+            name="full_name"
+            value={form.full_name}
+            onChange={handleChange}
+            required
+            className="nt-input w-full"
+          />
         </div>
         <div>
-          <label className="block mb-1 text-sm text-slate-400">Email</label>
-          <input type="email" name="email" value={form.email} onChange={handleChange} required className={inputClass} />
+          <label className="block mb-1 text-sm text-[var(--color-muted)]">Email</label>
+          <input
+            type="email"
+            name="email"
+            value={form.email}
+            onChange={handleChange}
+            required
+            className="nt-input w-full"
+          />
         </div>
         <div>
-          <label className="block mb-1 text-sm text-slate-400">Password (min 8 characters)</label>
-          <input type="password" name="password" value={form.password} onChange={handleChange} required className={inputClass} />
+          <label className="block mb-1 text-sm text-[var(--color-muted)]">
+            Password (min 8 characters)
+          </label>
+          <input
+            type="password"
+            name="password"
+            value={form.password}
+            onChange={handleChange}
+            required
+            className="nt-input w-full"
+          />
         </div>
         <div>
-          <label className="block mb-1 text-sm text-slate-400">Confirm password</label>
-          <input type="password" name="confirm_password" value={form.confirm_password} onChange={handleChange} required className={inputClass} />
+          <label className="block mb-1 text-sm text-[var(--color-muted)]">Confirm password</label>
+          <input
+            type="password"
+            name="confirm_password"
+            value={form.confirm_password}
+            onChange={handleChange}
+            required
+            className="nt-input w-full"
+          />
         </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full rounded-lg bg-emerald-500 py-2 font-semibold text-slate-900 hover:bg-emerald-400 disabled:opacity-60"
-        >
+        <button type="submit" disabled={submitting} className="nt-btn nt-btn--primary w-full py-2.5">
           {submitting ? 'Creating account...' : 'Sign Up'}
         </button>
 
-        <p className="text-sm text-slate-400 text-center">
+        <p className="text-sm text-[var(--color-muted)] text-center pt-1">
           Already have an account?{' '}
-          <Link to="/login" className="text-emerald-400 hover:underline">Sign In</Link>
+          <Link to="/login" className="nt-link font-medium">
+            Sign In
+          </Link>
         </p>
       </form>
-    </div>
+    </main>
   )
 }

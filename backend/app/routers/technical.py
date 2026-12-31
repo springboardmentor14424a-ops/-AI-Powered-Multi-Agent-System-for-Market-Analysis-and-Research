@@ -5,6 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ..analysis.forecast import ForecastSummary, forecast_all
+from ..analysis.momentum import MomentumAnalysis, analyze_momentum
+from ..analysis.signals import SignalReport, analyze_signals
 from ..analysis.trend import TrendAnalysis, analyze_trend
 from ..database import get_db
 from ..deps import get_current_user
@@ -33,11 +36,19 @@ class ChartPoint(BaseModel):
     ema_20: float | None = None
     ema_26: float | None = None
     ema_50: float | None = None
+    rsi_14: float | None = None
+    macd: float | None = None
+    macd_signal: float | None = None
+    macd_hist: float | None = None
+    vol_20: float | None = None
 
 
 class TechnicalOut(BaseModel):
     period: str
     analysis: TrendAnalysis
+    momentum: MomentumAnalysis
+    signals: SignalReport
+    forecast: ForecastSummary
     series: list[ChartPoint]
 
 
@@ -78,9 +89,17 @@ def technical(
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
+    momentum, df = analyze_momentum(df)
+    signals, df = analyze_signals(df)
+    try:
+        forecast = forecast_all(df)
+    except Exception:  # the forecast is an extra: it must never break the technical page
+        forecast = ForecastSummary(available=False, note="The forecast could not be calculated for this stock.")
+
     days = SHOW_DAYS[period]
     view = df.iloc[-days:] if days else df
-    columns = ["sma_20", "sma_50", "sma_200", "ema_12", "ema_20", "ema_26", "ema_50"]
+    columns = ["sma_20", "sma_50", "sma_200", "ema_12", "ema_20", "ema_26", "ema_50",
+               "rsi_14", "macd", "macd_signal", "macd_hist", "vol_20"]
     series = [
         ChartPoint(
             date=str(idx)[:10],
@@ -90,4 +109,4 @@ def technical(
         )
         for idx, row in view.iterrows()
     ]
-    return TechnicalOut(period=period, analysis=analysis, series=series)
+    return TechnicalOut(period=period, analysis=analysis, momentum=momentum, signals=signals, forecast=forecast, series=series)

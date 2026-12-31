@@ -76,7 +76,11 @@ def analyze_fundamentals(ticker: str, market: str) -> dict:
 
     missing_flags = list(fin_data.get("notes", []))
 
-    rev_curr, rev_prev = _latest_and_prev(inc.get("Total Revenue"))
+    rev_series = inc.get("Total Revenue")
+    if not rev_series or all(v is None for v in rev_series):
+        rev_series = inc.get("Operating Revenue")
+
+    rev_curr, rev_prev = _latest_and_prev(rev_series)
     gp_curr, _ = _latest_and_prev(inc.get("Gross Profit"))
     op_curr, _ = _latest_and_prev(inc.get("Operating Income"))
     ni_curr, ni_prev = _latest_and_prev(inc.get("Net Income"))
@@ -116,7 +120,7 @@ def analyze_fundamentals(ticker: str, market: str) -> dict:
 
     # Historical comparison (up to 4 annual periods)
     historical = []
-    rev_list = inc.get("Total Revenue", [])
+    rev_list = rev_series or []
     ni_list = inc.get("Net Income", [])
     for i, per in enumerate(periods[:4]):
         r_val = rev_list[i] if i < len(rev_list) else None

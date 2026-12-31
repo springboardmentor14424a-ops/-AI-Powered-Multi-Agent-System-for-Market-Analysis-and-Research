@@ -40,8 +40,45 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
+def _clean_list_name(v: str) -> str:
+    v = v.strip()
+    if not v:
+        raise ValueError("Watchlist name cannot be empty")
+    if len(v) > 60:
+        raise ValueError("Watchlist name must be 60 characters or fewer")
+    return v
+
+
+class WatchlistCreate(BaseModel):
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, v: str) -> str:
+        return _clean_list_name(v)
+
+
+class WatchlistRename(BaseModel):
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, v: str) -> str:
+        return _clean_list_name(v)
+
+
+class WatchlistOut(BaseModel):
+    watchlist_id: int
+    name: str
+    created_at: datetime
+    item_count: int = 0
+
+    model_config = {"from_attributes": True}
+
+
 class SavedStockCreate(BaseModel):
     ticker: str
+    watchlist_id: int | None = None
 
     @field_validator("ticker")
     @classmethod
@@ -52,8 +89,13 @@ class SavedStockCreate(BaseModel):
         return v
 
 
+class SavedStockMove(BaseModel):
+    watchlist_id: int
+
+
 class SavedStockOut(BaseModel):
     saved_stock_id: int
+    watchlist_id: int
     ticker: str
     created_at: datetime
 
@@ -75,6 +117,7 @@ class ResearchCreate(BaseModel):
     ticker: str
     market: Market | None = None
     requested_period: Period | None = None
+    simulate_mode: Literal["none", "transient_news_retry", "missing_news"] = "none"
 
     @field_validator("ticker")
     @classmethod
@@ -170,3 +213,46 @@ class SourceOut(BaseModel):
     content_hash: str
 
     model_config = {"from_attributes": True}
+
+
+class AgentOutput(BaseModel):
+    agent_name: Literal["fundamental", "technical", "news", "risk"]
+    status: Literal["ok", "unavailable", "failed"]
+    data: dict | None = None
+    sources: list[dict] = []
+    limitations: list[str] = []
+    error_message: str | None = None
+    attempts: int = 1
+    duration_ms: int | None = None
+    generated_at: datetime
+
+
+class AgentResultOut(BaseModel):
+    result_id: int
+    agent_name: str
+    status: str
+    output_json: dict | None = None
+    error_message: str | None = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ResearchTaskDetailOut(ResearchTaskOut):
+    agent_results: list[AgentResultOut] = []
+    sources: list[SourceOut] = []
+
+
+class ResearchReportOut(BaseModel):
+    report_id: int
+    task_id: int
+    ticker: str
+    market: str
+    requested_period: str
+    status: str
+    summary: str | None = None
+    limitations: str | None = None
+    report_content: str
+    created_at: datetime
+    agent_results: list[AgentResultOut] = []
+    sources: list[SourceOut] = []

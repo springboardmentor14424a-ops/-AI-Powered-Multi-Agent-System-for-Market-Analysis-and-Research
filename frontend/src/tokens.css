@@ -1,0 +1,48 @@
+/* Dark Navy Financial Terminal Design Tokens */
+:root {
+  --color-paper: #070d1a;
+  --color-paper-2: #0f172a;
+  --color-paper-3: #162238;
+  --color-ink: #f1f5f9;
+  --color-ink-2: #cbd5e1;
+  --color-muted: #94a3b8;
+  --color-rule: #1e293b;
+  --color-rule-2: #334155;
+  --color-accent: #10b981;
+  --color-accent-2: #059669;
+  --color-accent-ink: #04130e;
+  --color-accent-soft: rgba(16, 185, 129, 0.14);
+  --color-focus: #14b8a6;
+  --color-ok: #10b981;
+  --color-ok-soft: rgba(16, 185, 129, 0.14);
+  --color-bad: #ef4444;
+  --color-bad-soft: rgba(239, 68, 68, 0.14);
+  --color-warn: #f59e0b;
+  --color-warn-soft: rgba(245, 158, 11, 0.14);
+
+  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-card: 10px;
+  --radius-pill: 8px;
+  --rule-hair: 1px;
+  --shadow-card: 0 1px 2px rgba(2, 6, 23, 0.45);
+}
+
+:root[data-theme="light"] {
+  --color-paper: #f1f5f9;
+  --color-paper-2: #ffffff;
+  --color-paper-3: #e2e8f0;
+  --color-ink: #0f172a;
+  --color-ink-2: #334155;
+  --color-muted: #475569;
+  --color-rule: #cbd5e1;
+  --color-rule-2: #94a3b8;
+  --color-accent: #059669;
+  --color-accent-2: #047857;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: rgba(5, 150, 105, 0.12);
+  --color-focus: #0d9488;
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.08);
+}

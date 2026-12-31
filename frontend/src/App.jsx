@@ -4,6 +4,9 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import Market from './pages/Market'
+import WatchlistPage from './pages/WatchlistPage'
+import HistoryPage from './pages/HistoryPage'
+import PreferencesPage from './pages/PreferencesPage'
 import ProtectedRoute from './components/ProtectedRoute'
 
 export default function App() {
@@ -25,6 +28,30 @@ export default function App() {
         element={
           <ProtectedRoute>
             <Market />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/watchlist"
+        element={
+          <ProtectedRoute>
+            <WatchlistPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/history"
+        element={
+          <ProtectedRoute>
+            <HistoryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/preferences"
+        element={
+          <ProtectedRoute>
+            <PreferencesPage />
           </ProtectedRoute>
         }
       />

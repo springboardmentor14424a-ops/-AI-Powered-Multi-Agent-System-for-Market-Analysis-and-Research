@@ -19,3 +19,7 @@ dist/
 Thumbs.db
 
 .ipynb_checkpoints/
+
+# Large ML datasets
+backend/ml/data/*.csv
+backend/ml/data/nifty50/

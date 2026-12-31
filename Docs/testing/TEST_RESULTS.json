@@ -1,0 +1,128 @@
+{
+  "execution_date": "2026-12-31T09:44:16+00:00",
+  "backend_pytest": {
+    "command": ".\\venv\\Scripts\\python.exe -m pytest -v",
+    "total": 95,
+    "passed": 95,
+    "failed": 0,
+    "duration_seconds": 15.49,
+    "suites": {
+      "test_api.py": 4,
+      "test_forecast.py": 14,
+      "test_fundamental.py": 2,
+      "test_market_data.py": 3,
+      "test_momentum.py": 17,
+      "test_news.py": 5,
+      "test_report.py": 3,
+      "test_risk.py": 3,
+      "test_security.py": 6,
+      "test_signals.py": 12,
+      "test_supervisor.py": 4,
+      "test_technical.py": 16,
+      "test_watchlists.py": 6
+    }
+  },
+  "live_evaluation": {
+    "command": ".\\venv\\Scripts\\python.exe scripts\\run_evaluation.py",
+    "sample": [
+      { "ticker": "AAPL", "market": "NASDAQ", "period": "1Y" },
+      { "ticker": "MSFT", "market": "NASDAQ", "period": "1Y" },
+      { "ticker": "TCS.NS", "market": "NSE", "period": "1Y" },
+      { "ticker": "INFY.NS", "market": "NSE", "period": "1Y" }
+    ],
+    "per_stock": [
+      {
+        "ticker": "AAPL",
+        "market": "NASDAQ",
+        "task_status": "Completed",
+        "wall_ms": 9298,
+        "agents": {
+          "fundamental": { "status": "ok", "attempts": 1, "duration_ms": 9238 },
+          "technical": { "status": "ok", "attempts": 1, "duration_ms": 7159 },
+          "news": { "status": "ok", "attempts": 1, "duration_ms": 2251 },
+          "risk": { "status": "ok", "attempts": 1, "duration_ms": 17 }
+        },
+        "source_count": 12,
+        "report_sections_present": 9,
+        "report_sections_total": 9
+      },
+      {
+        "ticker": "MSFT",
+        "market": "NASDAQ",
+        "task_status": "Completed",
+        "wall_ms": 3396,
+        "agents": {
+          "fundamental": { "status": "ok", "attempts": 1, "duration_ms": 3360 },
+          "technical": { "status": "ok", "attempts": 1, "duration_ms": 1700 },
+          "news": { "status": "ok", "attempts": 1, "duration_ms": 1031 },
+          "risk": { "status": "ok", "attempts": 1, "duration_ms": 14 }
+        },
+        "source_count": 12,
+        "report_sections_present": 9,
+        "report_sections_total": 9
+      },
+      {
+        "ticker": "TCS.NS",
+        "market": "NSE",
+        "task_status": "Completed",
+        "wall_ms": 2786,
+        "agents": {
+          "fundamental": { "status": "ok", "attempts": 1, "duration_ms": 2740 },
+          "technical": { "status": "ok", "attempts": 1, "duration_ms": 593 },
+          "news": { "status": "ok", "attempts": 1, "duration_ms": 250 },
+          "risk": { "status": "ok", "attempts": 1, "duration_ms": 22 }
+        },
+        "source_count": 12,
+        "report_sections_present": 9,
+        "report_sections_total": 9
+      },
+      {
+        "ticker": "INFY.NS",
+        "market": "NSE",
+        "task_status": "Completed",
+        "wall_ms": 1458,
+        "agents": {
+          "fundamental": { "status": "ok", "attempts": 1, "duration_ms": 1417 },
+          "technical": { "status": "ok", "attempts": 1, "duration_ms": 506 },
+          "news": { "status": "ok", "attempts": 1, "duration_ms": 356 },
+          "risk": { "status": "ok", "attempts": 1, "duration_ms": 15 }
+        },
+        "source_count": 12,
+        "report_sections_present": 9,
+        "report_sections_total": 9
+      }
+    ],
+    "error_recovery_check": {
+      "mode": "transient_news_retry",
+      "task_status": "Completed",
+      "news_status": "ok",
+      "news_attempts": 2
+    },
+    "aggregate_metrics": {
+      "total_tasks": 5,
+      "completed_tasks": 5,
+      "completion_rate_pct": 100.0,
+      "agent_completion_rate_pct": 100.0,
+      "avg_response_time_ms": 3865.2,
+      "p95_response_time_ms": 9431,
+      "citation_validity_pct": 100.0,
+      "report_completeness_pct": 100.0,
+      "avg_cost_per_report_usd": 0.0
+    }
+  },
+  "frontend": {
+    "build_command": "npm run build",
+    "build_status": "PASS",
+    "build_duration_seconds": 3.02,
+    "modules_transformed": 109,
+    "lint_command": "npm run lint",
+    "lint_status": "FAIL",
+    "lint_errors": 19,
+    "lint_warnings": 5,
+    "browser_checks": {
+      "public_routes_desktop_1440x900": "PASS (/, /login, /register)",
+      "public_routes_mobile_390x844": "PASS (/, /login, /register)",
+      "authenticated_routes": "UNAVAILABLE (not run in automated browser without live backend session; verified via Vite production build)"
+    }
+  }
+}

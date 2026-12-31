@@ -11,7 +11,7 @@ SOURCE_NAME = "Yahoo Finance (via yfinance)"
 CACHE_TTL_SECONDS = 300
 
 INCOME_ITEMS = [
-    "Total Revenue", "Gross Profit", "Operating Income",
+    "Total Revenue", "Operating Revenue", "Gross Profit", "Operating Income",
     "EBITDA", "Net Income", "Basic EPS", "Diluted EPS",
 ]
 BALANCE_ITEMS = [
@@ -259,3 +259,60 @@ def search_stocks(query: str) -> list[dict]:
             }
         )
     return results
+
+
+def fetch_news(ticker: str, market: str, limit: int = 15) -> dict:
+    symbol = to_yahoo_symbol(ticker, market)
+    key = ("news", symbol, limit)
+    cached = _cache_get(key)
+    if cached:
+        return cached
+
+    try:
+        raw_items = yf.Ticker(symbol).news or []
+    except Exception as exc:
+        raise ProviderError(f"Yahoo Finance news request failed: {exc}") from exc
+
+    items = []
+    for entry in raw_items[:limit]:
+        content = entry.get("content") if isinstance(entry.get("content"), dict) else entry
+        title = content.get("title") or entry.get("title") or ""
+        summary = content.get("summary") or content.get("description") or ""
+        provider = content.get("provider")
+        publisher = (
+            provider.get("displayName")
+            if isinstance(provider, dict)
+            else content.get("publisher") or entry.get("publisher")
+        )
+        canonical = content.get("canonicalUrl") or content.get("clickThroughUrl")
+        url = (
+            canonical.get("url")
+            if isinstance(canonical, dict)
+            else content.get("link") or entry.get("link")
+        )
+        pub_date = content.get("pubDate") or content.get("displayTime")
+        if not pub_date and entry.get("providerPublishTime"):
+            pub_date = datetime.fromtimestamp(
+                int(entry["providerPublishTime"]), tz=timezone.utc
+            ).isoformat()
+
+        if title:
+            items.append(
+                {
+                    "title": title,
+                    "summary": summary,
+                    "publisher": publisher,
+                    "url": url,
+                    "published_at": str(pub_date) if pub_date else None,
+                }
+            )
+
+    result = {
+        "ticker": ticker.strip().upper(),
+        "symbol": symbol,
+        "market": market,
+        "source": SOURCE_NAME,
+        "retrieved_at": datetime.now(timezone.utc),
+        "items": items,
+    }
+    return _cache_set(key, result)

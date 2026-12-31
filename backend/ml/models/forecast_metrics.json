@@ -1,0 +1,160 @@
+{
+  "trained_at": "2026-12-22T03:05:43",
+  "task": "Predict the price change over the next 5/10/15/21 trading days, in units of recent volatility",
+  "features": [
+    "ret_5",
+    "ret_20",
+    "ret_60",
+    "price_to_sma20",
+    "price_to_sma50",
+    "sma20_to_sma50",
+    "sma20_slope_5",
+    "ema12_to_ema26",
+    "volatility_20",
+    "volume_ratio_20"
+  ],
+  "split": "80/20 chronological within each dataset, 14-day gap",
+  "datasets": [
+    "kaggle_nifty50",
+    "kaggle_nyse",
+    "yahoo"
+  ],
+  "horizons": {
+    "5": {
+      "label": "1W",
+      "best_model": "Linear Regression (Ridge)",
+      "test_mae_pct": 2.821,
+      "naive_mae_pct": 2.811,
+      "direction_accuracy": 0.5155,
+      "direction_baseline": 0.5228,
+      "band_z_low": -1.38102320319947,
+      "band_z_high": 1.2399140456904065,
+      "band_coverage": 0.8222,
+      "n_rows": 184470,
+      "results": [
+        {
+          "name": "Linear Regression (Ridge)",
+          "cv_mae": 0.846,
+          "test_mae_pct": 2.821
+        },
+        {
+          "name": "Random Forest",
+          "cv_mae": 0.8489,
+          "test_mae_pct": 2.815
+        },
+        {
+          "name": "Decision Tree",
+          "cv_mae": 0.8507,
+          "test_mae_pct": 2.819
+        },
+        {
+          "name": "KNN",
+          "cv_mae": 0.8631,
+          "test_mae_pct": 2.876
+        }
+      ]
+    },
+    "10": {
+      "label": "2W",
+      "best_model": "Linear Regression (Ridge)",
+      "test_mae_pct": 3.904,
+      "naive_mae_pct": 3.892,
+      "direction_accuracy": 0.5203,
+      "direction_baseline": 0.5665,
+      "band_z_low": -1.3750212214642696,
+      "band_z_high": 1.2436879095751123,
+      "band_coverage": 0.8174,
+      "n_rows": 92191,
+      "results": [
+        {
+          "name": "Linear Regression (Ridge)",
+          "cv_mae": 0.8439,
+          "test_mae_pct": 3.904
+        },
+        {
+          "name": "Random Forest",
+          "cv_mae": 0.8452,
+          "test_mae_pct": 3.884
+        },
+        {
+          "name": "Decision Tree",
+          "cv_mae": 0.8464,
+          "test_mae_pct": 3.866
+        },
+        {
+          "name": "KNN",
+          "cv_mae": 0.8591,
+          "test_mae_pct": 3.99
+        }
+      ]
+    },
+    "15": {
+      "label": "3W",
+      "best_model": "Linear Regression (Ridge)",
+      "test_mae_pct": 4.951,
+      "naive_mae_pct": 4.947,
+      "direction_accuracy": 0.5372,
+      "direction_baseline": 0.5668,
+      "band_z_low": -1.4278076910870008,
+      "band_z_high": 1.2221726289348334,
+      "band_coverage": 0.8078,
+      "n_rows": 61158,
+      "results": [
+        {
+          "name": "Linear Regression (Ridge)",
+          "cv_mae": 0.8496,
+          "test_mae_pct": 4.951
+        },
+        {
+          "name": "Random Forest",
+          "cv_mae": 0.8556,
+          "test_mae_pct": 4.903
+        },
+        {
+          "name": "Decision Tree",
+          "cv_mae": 0.8605,
+          "test_mae_pct": 4.918
+        },
+        {
+          "name": "KNN",
+          "cv_mae": 0.8688,
+          "test_mae_pct": 5.017
+        }
+      ]
+    },
+    "21": {
+      "label": "1M",
+      "best_model": "Linear Regression (Ridge)",
+      "test_mae_pct": 5.612,
+      "naive_mae_pct": 5.631,
+      "direction_accuracy": 0.5458,
+      "direction_baseline": 0.5639,
+      "band_z_low": -1.488702776941431,
+      "band_z_high": 1.245551908690521,
+      "band_coverage": 0.8228,
+      "n_rows": 43676,
+      "results": [
+        {
+          "name": "Linear Regression (Ridge)",
+          "cv_mae": 0.8637,
+          "test_mae_pct": 5.612
+        },
+        {
+          "name": "Random Forest",
+          "cv_mae": 0.8677,
+          "test_mae_pct": 5.599
+        },
+        {
+          "name": "Decision Tree",
+          "cv_mae": 0.8725,
+          "test_mae_pct": 5.584
+        },
+        {
+          "name": "KNN",
+          "cv_mae": 0.8772,
+          "test_mae_pct": 5.739
+        }
+      ]
+    }
+  }
+}
