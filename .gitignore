@@ -12,6 +12,8 @@ __pycache__/
 .venv/
 backend/.venv/
 
+README.md
+
 
 # Dependencies & Virtual Environments
 node_modules/
@@ -52,3 +54,9 @@ project_structure.txt
 .stockpilot/
 .aistudio/
 **/aistudio/
+
+# Local diagnostic scripts
+diagnose_yahoo_longfmt.py
+diagnose_yahoo_statement_values.py
+diagnose_yahoo_statements.py
+patch_agent_resilience.py
