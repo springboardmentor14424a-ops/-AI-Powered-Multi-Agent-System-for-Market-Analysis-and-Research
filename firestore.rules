@@ -1,0 +1,291 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMarket(market) {
+      return market in ['NSE', 'BSE', 'NASDAQ', 'NYSE'];
+    }
+
+    function isValidPeriod(period) {
+      return period in ['1M', '3M', '6M', '1Y', '5Y'];
+    }
+
+    function isValidTheme(theme) {
+      return theme in ['light', 'dark'];
+    }
+
+    function isValidTaskStatus(status) {
+      return status in ['queued', 'running', 'completed', 'partial', 'failed', 'cancelled'];
+    }
+
+    function isTerminalTaskStatus(status) {
+      return status in ['completed', 'partial', 'failed', 'cancelled'];
+    }
+
+    function isValidAgentName(name) {
+      return name in ['fundamental', 'technical', 'news', 'risk'];
+    }
+
+    function isValidAgentStatus(status) {
+      return status in ['pending', 'running', 'completed', 'unavailable', 'failed'];
+    }
+
+    function isValidReportStatus(status) {
+      return status in ['final', 'partial', 'superseded'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'fullName', 'email', 'preferredMarket', 'defaultPeriod', 'theme', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'fullName', 'email', 'preferredMarket', 'defaultPeriod', 'theme', 'createdAt', 'updatedAt'
+      ])
+      && data.uid == userId
+      && data.uid == request.auth.uid
+      && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+      && (!('email' in request.auth.token) || data.email == request.auth.token.email)
+      && isValidMarket(data.preferredMarket)
+      && isValidPeriod(data.defaultPeriod)
+      && isValidTheme(data.theme)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchlistItem(data) {
+      return data.keys().hasAll([
+        'userId', 'ticker', 'companyName', 'exchange', 'providerSymbol', 'currency', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'userId', 'ticker', 'companyName', 'exchange', 'providerSymbol', 'currency', 'createdAt'
+      ])
+      && data.userId == request.auth.uid
+      && data.ticker is string && data.ticker.size() >= 1 && data.ticker.size() <= 24
+      && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160
+      && isValidMarket(data.exchange)
+      && data.providerSymbol is string && data.providerSymbol.size() >= 1 && data.providerSymbol.size() <= 32
+      && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 12
+      && data.createdAt is timestamp;
+    }
+
+    function isValidResearchTask(data) {
+      return data.keys().hasAll([
+        'userId', 'ticker', 'companyName', 'exchange', 'providerSymbol', 'currency',
+        'period', 'dataSourceMode', 'status', 'idempotencyKey', 'agentStatuses',
+        'errorSummary', 'durationMs', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId', 'ticker', 'companyName', 'exchange', 'providerSymbol', 'currency',
+        'period', 'dataSourceMode', 'status', 'idempotencyKey', 'agentStatuses',
+        'errorSummary', 'durationMs', 'createdAt', 'updatedAt', 'completedAt'
+      ])
+      && data.userId == request.auth.uid
+      && data.ticker is string && data.ticker.size() >= 1 && data.ticker.size() <= 24
+      && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160
+      && isValidMarket(data.exchange)
+      && data.providerSymbol is string && data.providerSymbol.size() >= 1 && data.providerSymbol.size() <= 32
+      && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 12
+      && isValidPeriod(data.period)
+      && data.dataSourceMode in ['live', 'demo', 'csv_import']
+      && isValidTaskStatus(data.status)
+      && data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 128
+      && data.agentStatuses is map && data.agentStatuses.keys().size() <= 10
+      && data.errorSummary is string && data.errorSummary.size() <= 1000
+      && data.durationMs is number && data.durationMs >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp
+      && (!('completedAt' in data) || data.completedAt == null || data.completedAt is timestamp);
+    }
+
+    function isValidAgentResult(data, taskId, agentName) {
+      return data.keys().hasAll([
+        'taskId', 'userId', 'agentName', 'status', 'summary', 'payload', 'retryCount', 'durationMs', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'taskId', 'userId', 'agentName', 'status', 'summary', 'payload', 'retryCount', 'durationMs', 'createdAt'
+      ])
+      && data.taskId == taskId
+      && data.userId == request.auth.uid
+      && data.agentName == agentName
+      && isValidAgentName(data.agentName)
+      && isValidAgentStatus(data.status)
+      && data.summary is string && data.summary.size() <= 4000
+      && data.payload is map && data.payload.keys().size() <= 40
+      && data.retryCount is number && data.retryCount >= 0 && data.retryCount <= 5
+      && data.durationMs is number && data.durationMs >= 0
+      && data.createdAt is timestamp;
+    }
+
+    function isValidResearchReport(data, taskId) {
+      return data.keys().hasAll([
+        'taskId', 'userId', 'version', 'status', 'title', 'executiveSummary', 'reportData', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'taskId', 'userId', 'version', 'status', 'title', 'executiveSummary', 'reportData', 'createdAt'
+      ])
+      && data.taskId == taskId
+      && data.userId == request.auth.uid
+      && data.version is number && data.version >= 1
+      && isValidReportStatus(data.status)
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+      && data.executiveSummary is string && data.executiveSummary.size() >= 1 && data.executiveSummary.size() <= 6000
+      && data.reportData is map && data.reportData.keys().size() <= 40
+      && data.createdAt is timestamp;
+    }
+
+    function isValidImportedDataset(data) {
+      return data.keys().hasAll([
+        'userId', 'fileName', 'ticker', 'companyName', 'exchange', 'currency',
+        'rowCount', 'dateFrom', 'dateTo', 'validationSummary', 'rows', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'userId', 'fileName', 'ticker', 'companyName', 'exchange', 'currency',
+        'rowCount', 'dateFrom', 'dateTo', 'validationSummary', 'rows', 'createdAt'
+      ])
+      && data.userId == request.auth.uid
+      && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+      && data.ticker is string && data.ticker.size() >= 1 && data.ticker.size() <= 24
+      && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160
+      && isValidMarket(data.exchange)
+      && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 12
+      && data.rowCount is number && data.rowCount >= 1 && data.rowCount <= 2500
+      && data.dateFrom is string && data.dateFrom.size() >= 4 && data.dateFrom.size() <= 32
+      && data.dateTo is string && data.dateTo.size() >= 4 && data.dateTo.size() <= 32
+      && data.validationSummary is map && data.validationSummary.keys().size() <= 24
+      && data.rows is list && data.rows.size() >= 1 && data.rows.size() <= 2500 && data.rows[0] is map
+      && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'email', 'preferredMarket', 'defaultPeriod', 'theme', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /watchlist/{itemId} {
+      allow get: if isVerifiedUser() && isValidId(itemId) && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(itemId)
+        && isValidWatchlistItem(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(itemId) && existing().userId == request.auth.uid;
+    }
+
+    match /researchTasks/{taskId} {
+      allow get: if isVerifiedUser() && isValidId(taskId) && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(taskId)
+        && isValidResearchTask(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(taskId)
+        && existing().userId == request.auth.uid
+        && !isTerminalTaskStatus(existing().status)
+        && isValidResearchTask(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'agentStatuses', 'errorSummary', 'durationMs', 'updatedAt', 'completedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(taskId) && existing().userId == request.auth.uid;
+
+      match /agentResults/{agentName} {
+        allow get: if isVerifiedUser()
+          && isValidId(taskId)
+          && isValidAgentName(agentName)
+          && get(/databases/$(database)/documents/researchTasks/$(taskId)).data.userId == request.auth.uid;
+        allow list: if isVerifiedUser()
+          && isValidId(taskId)
+          && get(/databases/$(database)/documents/researchTasks/$(taskId)).data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(taskId)
+          && isValidAgentName(agentName)
+          && isValidAgentResult(incoming(), taskId, agentName)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/researchTasks/$(taskId))
+          && get(/databases/$(database)/documents/researchTasks/$(taskId)).data.userId == request.auth.uid;
+        allow update, delete: if false;
+      }
+
+      match /reports/{reportId} {
+        allow get: if isVerifiedUser()
+          && isValidId(taskId)
+          && isValidId(reportId)
+          && get(/databases/$(database)/documents/researchTasks/$(taskId)).data.userId == request.auth.uid;
+        allow list: if isVerifiedUser()
+          && isValidId(taskId)
+          && get(/databases/$(database)/documents/researchTasks/$(taskId)).data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(taskId)
+          && isValidId(reportId)
+          && isValidResearchReport(incoming(), taskId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/researchTasks/$(taskId))
+          && get(/databases/$(database)/documents/researchTasks/$(taskId)).data.userId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    match /importedDatasets/{datasetId} {
+      allow get: if isVerifiedUser() && isValidId(datasetId) && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(datasetId)
+        && isValidImportedDataset(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(datasetId) && existing().userId == request.auth.uid;
+    }
+  }
+}

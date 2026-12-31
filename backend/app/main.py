@@ -1,73 +1,55 @@
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.database import settings
-from app.routes import (
-    auth,
-    dashboard,
-    research,
-    watchlist,
-    stock_search,
-    preferences,
-    stock_data
-)
+from .api.v1.router import router as v1_router
+from .core.config import settings
+from .workers.durable_worker import run_worker_forever, worker_instance
 
 
-# Initialize FastAPI
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    worker_task: asyncio.Task[None] | None = None
+    if os.getenv("STOCKPILOT_EMBEDDED_WORKER", "true").lower() == "true":
+        worker_task = asyncio.create_task(run_worker_forever())
+    try:
+        yield
+    finally:
+        if worker_task is not None:
+            worker_instance.stop()
+            worker_task.cancel()
+            try:
+                await worker_task
+            except asyncio.CancelledError:
+                pass
+
+
 app = FastAPI(
-    title="StockPilot API",
-    description="User Authentication and Research Workspace",
-    version="1.0.0"
+    title="StockPilot Multi-Agent Research API",
+    version="2.0.0",
+    lifespan=lifespan,
 )
-
-
-# CORS configuration
-allowed_origins = list({
-    settings.FRONTEND_ORIGIN,
-    "http://localhost:5173",
-    "http://127.0.0.1:5173"
-})
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
+    allow_origins=settings.allowed_origins,
     allow_credentials=True,
-    allow_methods=[
-        "GET",
-        "POST",
-        "PUT",
-        "DELETE",
-        "OPTIONS"
-    ],
-    allow_headers=[
-        "Content-Type",
-        "X-CSRF-Token"
-    ]
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "Idempotency-Key"],
 )
 
 
-# Register API routes
-app.include_router(auth.router)
-app.include_router(dashboard.router)
-app.include_router(research.router)
-app.include_router(watchlist.router)
-app.include_router(stock_search.router)
-app.include_router(preferences.router)
-app.include_router(stock_data.router)
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 
-# Home endpoint
-@app.get("/")
-def home():
-    return {
-        "message": "StockPilot API is running"
-    }
-
-
-# Health endpoint
-@app.get("/health")
-def health():
-    return {
-        "status": "healthy"
-    }
+app.include_router(v1_router)

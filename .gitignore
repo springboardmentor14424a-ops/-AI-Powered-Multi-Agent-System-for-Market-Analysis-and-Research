@@ -1,32 +1,54 @@
-# Environment variables
-.env
-.env.*
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
 !.env.example
-
-# Python
+.stockpilot/
 __pycache__/
 *.pyc
-venv/
 .venv/
+backend/.venv/
 
-# Node
+
+# Dependencies & Virtual Environments
 node_modules/
+.venv/
+venv/
+backend/.venv/
 
-# Credentials
-credentials/
-secrets/
-*.pem
-*.key
+# Build & Output
+build/
+dist/
+coverage/
+public/stockpilot-repository.zip
 
-# IDE
-.vscode/
-.idea/
+# Python Cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
-# System files
+# Environment Variables
+.env
+.env*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Logs, Backups & Temp Files
+*.log
+*.bak
 .DS_Store
-Thumbs.db
+database-backups/
+cleanup-backup/
+structure.txt
+files.txt
+project_structure.txt
 
----
-
-sqlq.txt
-
+# Project & IDE Specific
+.stockpilot/
+.aistudio/
+**/aistudio/

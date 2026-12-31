@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated researcher profile and default workspace preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "preferredMarket": { "type": "string", "enum": ["NSE", "BSE", "NASDAQ", "NYSE"] },
+        "defaultPeriod": { "type": "string", "enum": ["1M", "3M", "6M", "1Y", "5Y"] },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "preferredMarket", "defaultPeriod", "theme", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "A saved exchange-aware stock instrument in a user's watchlist.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticker": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "exchange": { "type": "string", "enum": ["NSE", "BSE", "NASDAQ", "NYSE"] },
+        "providerSymbol": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "currency": { "type": "string", "minLength": 1, "maxLength": 12 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "ticker", "companyName", "exchange", "providerSymbol", "currency", "createdAt"]
+    },
+    "ResearchTask": {
+      "title": "ResearchTask",
+      "description": "A user-owned multi-agent stock research task and lifecycle state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticker": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "exchange": { "type": "string", "enum": ["NSE", "BSE", "NASDAQ", "NYSE"] },
+        "providerSymbol": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "currency": { "type": "string", "minLength": 1, "maxLength": 12 },
+        "period": { "type": "string", "enum": ["1M", "3M", "6M", "1Y", "5Y"] },
+        "dataSourceMode": { "type": "string", "enum": ["live", "demo", "csv_import"] },
+        "status": { "type": "string", "enum": ["queued", "running", "completed", "partial", "failed", "cancelled"] },
+        "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "agentStatuses": { "type": "object" },
+        "errorSummary": { "type": "string", "maxLength": 1000 },
+        "durationMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "ticker", "companyName", "exchange", "providerSymbol", "currency", "period", "dataSourceMode", "status", "idempotencyKey", "agentStatuses", "errorSummary", "durationMs", "createdAt", "updatedAt"]
+    },
+    "AgentResult": {
+      "title": "AgentResult",
+      "description": "Structured specialist agent output linked to a parent ResearchTask.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentName": { "type": "string", "enum": ["fundamental", "technical", "news", "risk"] },
+        "status": { "type": "string", "enum": ["pending", "running", "completed", "unavailable", "failed"] },
+        "summary": { "type": "string", "maxLength": 4000 },
+        "payload": { "type": "object" },
+        "retryCount": { "type": "number" },
+        "durationMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "userId", "agentName", "status", "summary", "payload", "retryCount", "durationMs", "createdAt"]
+    },
+    "ResearchReport": {
+      "title": "ResearchReport",
+      "description": "Versioned consolidated research report persisted for a ResearchTask.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "number" },
+        "status": { "type": "string", "enum": ["final", "partial", "superseded"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "executiveSummary": { "type": "string", "minLength": 1, "maxLength": 6000 },
+        "reportData": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "userId", "version", "status", "title", "executiveSummary", "reportData", "createdAt"]
+    },
+    "ImportedDataset": {
+      "title": "ImportedDataset",
+      "description": "User-imported CSV/Excel OHLCV market data with provenance metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "ticker": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "exchange": { "type": "string", "enum": ["NSE", "BSE", "NASDAQ", "NYSE"] },
+        "currency": { "type": "string", "minLength": 1, "maxLength": 12 },
+        "rowCount": { "type": "number" },
+        "dateFrom": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "dateTo": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "validationSummary": { "type": "object" },
+        "rows": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fileName", "ticker", "companyName", "exchange", "currency", "rowCount", "dateFrom", "dateTo", "validationSummary", "rows", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and default market/period preferences."
+    },
+    "/watchlist/{itemId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "Saved instruments in user watchlists, keyed deterministically to prevent duplicates."
+    },
+    "/researchTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ResearchTask" },
+      "description": "User-owned stock research tasks and execution progress."
+    },
+    "/researchTasks/{taskId}/agentResults/{agentName}": {
+      "schema": { "$ref": "#/entities/AgentResult" },
+      "description": "Individual specialist agent structured results for a research task."
+    },
+    "/researchTasks/{taskId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ResearchReport" },
+      "description": "Immutable versioned research reports generated for a research task."
+    },
+    "/importedDatasets/{datasetId}": {
+      "schema": { "$ref": "#/entities/ImportedDataset" },
+      "description": "Validated user-uploaded CSV/Excel OHLCV datasets with explicit provenance."
+    }
+  }
+}

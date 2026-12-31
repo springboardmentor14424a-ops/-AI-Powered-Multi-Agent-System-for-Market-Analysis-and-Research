@@ -1,0 +1,6 @@
+{
+  "name": "StockPilot",
+  "description": "AI-powered multi-agent stock research platform combining fundamental, technical, news sentiment, and risk analysis with verifiable citations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
