@@ -1,4 +1,4 @@
-export type MarketCode = 'NSE' | 'BSE' | 'NASDAQ' | 'NYSE';
+﻿export type MarketCode = 'NSE' | 'BSE' | 'NASDAQ' | 'NYSE';
 export type AnalysisPeriod = '1M' | '3M' | '6M' | '1Y' | '5Y';
 export type DataSourceMode = 'live' | 'demo' | 'csv_import';
 export type ClaimType = 'source_fact' | 'calculated_metric' | 'ai_interpretation';
@@ -241,6 +241,7 @@ export interface CrossAgentConflict {
 }
 
 export interface SourceDocumentRef {
+  sourceId?: string;
   title: string;
   provider: string;
   url?: string;

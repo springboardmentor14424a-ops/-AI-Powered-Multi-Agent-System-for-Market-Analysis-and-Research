@@ -1,4 +1,4 @@
-import http from 'node:http';
+﻿import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
 import dotenv from 'dotenv';
@@ -9,7 +9,8 @@ import { createApiApp } from './server/app.ts';
 dotenv.config();
 
 const PORT = Number(process.env.PORT ?? 3000);
-const isProduction = process.env.NODE_ENV === 'production';
+const isProduction = [process.env.APP_ENV, process.env.NODE_ENV]
+  .some((value) => ['production', 'prod'].includes((value ?? '').trim().toLowerCase()));
 const FASTAPI_URL = process.env.FASTAPI_URL?.trim();
 
 function createFastApiProxyMiddleware(targetOrigin: string): express.RequestHandler {
@@ -63,15 +64,26 @@ async function isFastApiReachable(targetOrigin: string): Promise<boolean> {
 async function startServer() {
   let app: express.Express;
 
+  if (isProduction && !FASTAPI_URL) {
+    throw new Error(
+      'Production requires FASTAPI_URL. The legacy Express API fallback is disabled in production.',
+    );
+  }
+
   if (FASTAPI_URL && (await isFastApiReachable(FASTAPI_URL))) {
     app = express();
     app.set('trust proxy', 1);
     app.use('/api', createFastApiProxyMiddleware(FASTAPI_URL));
     console.log(`StockPilot gateway proxying /api/* to FastAPI backend at ${FASTAPI_URL}`);
   } else {
+    if (isProduction) {
+      throw new Error(
+        'Configured FastAPI backend is unreachable or failed its StockPilot health check. Refusing to start the production gateway.',
+      );
+    }
     if (FASTAPI_URL) {
       console.warn(
-        `FASTAPI_URL (${FASTAPI_URL}) did not respond as StockPilot FastAPI; using built-in Express /api/v1 runtime.`,
+        `FASTAPI_URL (${FASTAPI_URL}) did not respond as StockPilot FastAPI; using built-in Express /api/v1 runtime in development.`,
       );
     }
     const built = await createApiApp();

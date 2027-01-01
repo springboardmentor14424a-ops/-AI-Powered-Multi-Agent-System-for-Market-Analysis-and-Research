@@ -218,15 +218,9 @@ def _upsert_instrument(
 @router.get("/health")
 def health_check(db: Session = Depends(get_db)) -> dict[str, Any]:
     db.execute(text("SELECT 1"))
-    dialect = db.bind.dialect.name if db.bind is not None else "unknown"
     return {
         "status": "ok",
         "service": "stockpilot-fastapi",
-        "databaseDialect": dialect,
-        "workerId": worker_instance.worker_id,
-        "aiConfigured": bool(settings.gemini_api_key),
-        "aiModel": settings.gemini_model,
-        "supportedMarkets": ["NSE", "BSE", "NASDAQ", "NYSE"],
         "timestamp": _utcnow().isoformat(),
     }
 

@@ -34,10 +34,14 @@ JSONVariant = JSON().with_variant(JSONB(), "postgresql")
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("normalized_email", name="uq_users_normalized_email"),
+        Index("ix_users_normalized_email", "normalized_email"),
+    )
 
     user_id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: _uuid("usr"))
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    normalized_email: Mapped[str] = mapped_column(String(254), nullable=False, unique=True, index=True)
+    normalized_email: Mapped[str] = mapped_column(String(254), nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     auth_provider: Mapped[str] = mapped_column(String(24), nullable=False, default="local")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

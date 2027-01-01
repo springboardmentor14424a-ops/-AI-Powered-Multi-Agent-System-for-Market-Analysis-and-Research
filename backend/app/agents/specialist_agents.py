@@ -12,6 +12,7 @@ from ..analytics.financial_math import (
     compute_fundamental_metrics,
     compute_historical_volatility,
     compute_max_drawdown,
+    _to_float,
 )
 from ..core.config import settings
 
@@ -640,15 +641,32 @@ def run_risk_agent(
     data_source_mode: str,
 ) -> dict[str, Any]:
     t0 = time.monotonic()
-    closes = [float(b["close"]) for b in bars]
+    valid_bars = [
+        bar for bar in bars
+        if isinstance(bar, dict)
+        and (close := _to_float(bar.get("close"))) is not None
+        and close > 0
+    ]
+    closes = [float(_to_float(bar.get("close"))) for bar in valid_bars]
     ann_vol = compute_historical_volatility(closes, 252)
-    dd = compute_max_drawdown(bars)
+    dd = compute_max_drawdown(valid_bars)
 
+    # Historical 5th percentile using linear interpolation.
+    # The metric remains a signed return: negative values represent losses.
     daily_var_95: float | None = None
-    if len(closes) >= 20:
-        returns = sorted(((closes[i] - closes[i - 1]) / closes[i - 1]) * 100.0 for i in range(1, len(closes)))
-        idx = max(0, int(len(returns) * 0.05))
-        daily_var_95 = round(returns[idx], 2)
+    returns = [
+        ((closes[i] - closes[i - 1]) / closes[i - 1]) * 100.0
+        for i in range(1, len(closes))
+        if closes[i - 1] > 0
+    ]
+    if len(returns) >= 19 and all(math.isfinite(value) for value in returns):
+        ordered = sorted(returns)
+        position = 0.05 * (len(ordered) - 1)
+        lower = int(position)
+        upper = min(lower + 1, len(ordered) - 1)
+        fraction = position - lower
+        percentile = ordered[lower] + (ordered[upper] - ordered[lower]) * fraction
+        daily_var_95 = round(percentile, 2)
 
     metrics = [
         {
@@ -787,13 +805,36 @@ def run_risk_agent(
                 "You are the Risk Analysis Agent in StockPilot. Highlight cross-agent disagreements, volatility/drawdown risks, missing data risks, and balanced scenarios without issuing Buy/Sell advice or price targets.",
                 prompt,
             )
-            summary = str(ai_data.get("summary") or "")
-            negative_factors.extend([str(x) for x in (ai_data.get("sectorAndFinancialRisks") or [])][:4])
-            if isinstance(ai_data.get("scenarios"), dict):
-                sc = ai_data["scenarios"]
-                if all(sc.get(k) for k in ("bull", "base", "bear")):
-                    scenarios = {"bull": str(sc["bull"]), "base": str(sc["base"]), "bear": str(sc["bear"])}
-            limitations.extend([str(x) for x in (ai_data.get("limitations") or [])][:3])
+            raw_summary = ai_data.get("summary")
+            summary = raw_summary.strip()[:1200] if isinstance(raw_summary, str) else ""
+
+            raw_risks = ai_data.get("sectorAndFinancialRisks")
+            if isinstance(raw_risks, list):
+                negative_factors.extend(
+                    item.strip()[:300]
+                    for item in raw_risks
+                    if isinstance(item, str) and item.strip()
+                )
+                negative_factors = negative_factors[:8]
+
+            raw_scenarios = ai_data.get("scenarios")
+            if isinstance(raw_scenarios, dict):
+                bounded = {
+                    key: raw_scenarios.get(key).strip()[:600]
+                    for key in ("bull", "base", "bear")
+                    if isinstance(raw_scenarios.get(key), str) and raw_scenarios[key].strip()
+                }
+                if len(bounded) == 3:
+                    scenarios = bounded
+
+            raw_limitations = ai_data.get("limitations")
+            if isinstance(raw_limitations, list):
+                limitations.extend(
+                    item.strip()[:300]
+                    for item in raw_limitations
+                    if isinstance(item, str) and item.strip()
+                )
+                limitations = limitations[:8]
         except Exception as exc:
             warnings.append(f"AI risk narrative degraded ({exc}); presenting deterministic volatility, drawdown, and conflict checks.")
 

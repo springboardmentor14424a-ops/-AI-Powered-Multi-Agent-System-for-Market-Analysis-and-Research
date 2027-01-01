@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
@@ -65,7 +65,7 @@ class DurableWorker:
     def request_cancel(self, task_id: str) -> None:
         self._cancel_requested.add(task_id)
 
-    def recover_stale_tasks(self, *, force_recover_foreign: bool = False) -> dict[str, list[str]]:
+    def recover_stale_tasks(self) -> dict[str, list[str]]:
         now = _utcnow()
         requeued: list[str] = []
         finalized_from_report: list[str] = []
@@ -82,8 +82,7 @@ class DurableWorker:
             for task in rows:
                 exp = _as_aware_utc(task.lease_expires_at)
                 is_expired = exp is None or exp <= now
-                is_foreign = bool(force_recover_foreign and task.lease_owner != self.worker_id)
-                if not (is_expired or is_foreign):
+                if not is_expired:
                     continue
 
                 existing_report = db.scalar(
@@ -402,8 +401,10 @@ class DurableWorker:
 
                     report = final_state.get("report")
                     if report is not None:
-                        for src in report.get("sources") or []:
-                            db.add(SourceDocument(
+                        source_entries = report.get("sources") or []
+                        source_rows = []
+                        for src in source_entries:
+                            source_row = SourceDocument(
                                 task_id=task_id,
                                 source_type=str(src.get("sourceType") or "market_data"),
                                 title=str(src.get("title") or "Untitled Source")[:260],
@@ -413,7 +414,11 @@ class DurableWorker:
                                 retrieved_at=_parse_iso_dt(src.get("retrievedAt")) or now,
                                 content_hash=src.get("contentHash"),
                                 metadata_json={},
-                            ))
+                            )
+                            db.add(source_row)
+                            source_rows.append(source_row)
+
+                        db.flush()
 
                         max_ver = db.scalar(
                             select(ResearchReport.version)
@@ -423,6 +428,10 @@ class DurableWorker:
                         ) or 0
                         new_ver = max_ver + 1
                         report_copy = dict(report)
+                        report_copy["sources"] = [
+                            {**src, "sourceId": row.source_id}
+                            for src, row in zip(source_entries, source_rows)
+                        ]
                         report_copy["version"] = new_ver
                         db.add(ResearchReport(
                             task_id=task_id,
@@ -505,14 +514,14 @@ class DurableWorker:
 
     async def run_loop(self) -> None:
         self._running = True
-        await asyncio.to_thread(self.recover_stale_tasks, force_recover_foreign=True)
+        await asyncio.to_thread(self.recover_stale_tasks)
         last_sweep = time.monotonic()
         while self._running:
             processed = await self.process_single_task()
             if processed:
                 continue
             if time.monotonic() - last_sweep >= max(5.0, self.lease_seconds / 2.0):
-                await asyncio.to_thread(self.recover_stale_tasks, force_recover_foreign=False)
+                await asyncio.to_thread(self.recover_stale_tasks)
                 last_sweep = time.monotonic()
             await asyncio.sleep(self.poll_interval_seconds)
 

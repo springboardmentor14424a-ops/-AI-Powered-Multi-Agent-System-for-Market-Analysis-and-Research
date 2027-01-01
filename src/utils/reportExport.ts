@@ -253,8 +253,8 @@ export function downloadPdfReport(report: ConsolidatedReport): void {
     for (const m of agent.metrics) {
       addBullet(`${m.name}: ${m.formatted} [Formula: ${m.formula}] (${m.status})`);
     }
-    for (const f of agent.findings.slice(0, 5)) {
-      addBullet(`[${f.claimType}] ${f.statement} — ${f.evidenceRef}`);
+    for (const f of agent.findings) {
+      addBullet(`[${f.claimType}] ${f.statement} — ${f.evidenceRef}${f.sourceUrl ? ` | Source: ${f.sourceUrl}` : ""}`);
     }
   }
 
@@ -271,11 +271,14 @@ export function downloadPdfReport(report: ConsolidatedReport): void {
   addBullet(`Bull Scenario: ${report.scenarios.bull}`);
   addBullet(`Base Scenario: ${report.scenarios.base}`);
   addBullet(`Bear Scenario: ${report.scenarios.bear}`);
+  for (const missing of report.missingInformation) {
+    addBullet(`Missing information: ${missing}`);
+  }
   for (const lim of report.uncertaintyAndLimitations) {
     addBullet(`Limitation: ${lim}`);
   }
-  for (const src of report.sources.slice(0, 10)) {
-    addBullet(`${src.title} (${src.provider}, retrieved ${src.retrievedAt})${src.url ? ` — ${src.url}` : ''}`);
+  for (const src of report.sources) {
+    addBullet(`${src.title} (${src.provider}, ${src.sourceType}, retrieved ${src.retrievedAt})${src.url ? ` — ${src.url}` : ''}`);
   }
 
   addHeading('9. Methodology & Research Disclaimer');

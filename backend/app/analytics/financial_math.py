@@ -451,40 +451,65 @@ def compute_macd(
 
 
 def compute_historical_volatility(closes: list[float], trading_days: int = 252) -> float | None:
-    if len(closes) < 5:
+    if isinstance(trading_days, bool) or not isinstance(trading_days, int) or trading_days <= 0:
         return None
+    if not isinstance(closes, (list, tuple)) or len(closes) < 5:
+        return None
+
+    parsed = [_to_float(value) for value in closes]
+    if any(value is None or value <= 0 for value in parsed):
+        return None
+
+    values = [float(value) for value in parsed]
     log_returns = [
-        math.log(closes[i] / closes[i - 1])
-        for i in range(1, len(closes))
-        if closes[i] > 0 and closes[i - 1] > 0
+        math.log(values[i] / values[i - 1])
+        for i in range(1, len(values))
     ]
     if len(log_returns) < 3:
         return None
+
     mean = sum(log_returns) / len(log_returns)
-    var = sum((r - mean) ** 2 for r in log_returns) / (len(log_returns) - 1)
-    return round(math.sqrt(var) * math.sqrt(trading_days) * 100.0, 2)
+    variance = sum((value - mean) ** 2 for value in log_returns) / (len(log_returns) - 1)
+    result = math.sqrt(variance) * math.sqrt(trading_days) * 100.0
+    return round(result, 2) if math.isfinite(result) else None
 
 
 def compute_max_drawdown(bars: list[dict[str, Any]]) -> dict[str, Any]:
-    if not bars:
-        return {"maxDrawdownPct": None, "peakDate": None, "troughDate": None, "drawdownSeries": []}
-    peak = bars[0]["close"]
-    peak_date = bars[0]["date"]
+    empty = {"maxDrawdownPct": None, "peakDate": None, "troughDate": None, "drawdownSeries": []}
+    if not isinstance(bars, (list, tuple)) or not bars:
+        return empty
+
+    valid: list[tuple[float, Any]] = []
+    for bar in bars:
+        if not isinstance(bar, dict):
+            continue
+        close = _to_float(bar.get("close"))
+        date = bar.get("date")
+        if close is not None and close > 0 and isinstance(date, str) and date.strip():
+            valid.append((close, date))
+
+    if not valid:
+        return empty
+
+    peak, peak_date = valid[0]
     max_dd = 0.0
     max_peak_date = peak_date
     max_trough_date = peak_date
     series: list[float] = []
-    for bar in bars:
-        c = bar["close"]
-        if c > peak:
-            peak = c
-            peak_date = bar["date"]
-        dd = ((c - peak) / peak) * 100.0
-        series.append(round(dd, 2))
-        if dd < max_dd:
-            max_dd = dd
+
+    for close, date in valid:
+        if close > peak:
+            peak = close
+            peak_date = date
+        drawdown = ((close - peak) / peak) * 100.0
+        if not math.isfinite(drawdown):
+            continue
+        series.append(round(drawdown, 2))
+        if drawdown < max_dd:
+            max_dd = drawdown
             max_peak_date = peak_date
-            max_trough_date = bar["date"]
+            max_trough_date = date
+
     return {
         "maxDrawdownPct": round(max_dd, 2),
         "peakDate": max_peak_date,

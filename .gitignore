@@ -14,7 +14,6 @@ backend/.venv/
 
 README.md
 
-
 # Dependencies & Virtual Environments
 node_modules/
 .venv/
@@ -53,10 +52,48 @@ project_structure.txt
 # Project & IDE Specific
 .stockpilot/
 .aistudio/
-**/aistudio/
 
-# Local diagnostic scripts
+# StockPilot release security
+.env*
+!.env.example
+!**/.env.example
+.env.backup*
+StockPilot_Module8_Patch.zip
+module8-source.zip
+*.zip
+
+# Local development and diagnostic scripts (not application runtime)
 diagnose_yahoo_longfmt.py
 diagnose_yahoo_statement_values.py
 diagnose_yahoo_statements.py
 patch_agent_resilience.py
+
+# Local reference material and one-off development scripts
+/public/assets/aistudio/
+add_data_endpoints.py
+add_financial_statements.py
+
+# Local backups, archives and temporary files
+*.bak
+*.bak.*
+*.backup
+*.backup.*
+*.zip
+*.tmp
+database-backups/
+cleanup-backup/
+.aistudio/
+node_modules/
+dist/
+venv/
+.venv/
+.pytest_cache/
+.stockpilot/
+
+# Optional files not used by the current npm application
+/bun.lock
+/firebase-blueprint.json
+/firestore.rules
+
+# AI Studio project metadata (preserved locally)
+/metadata.json

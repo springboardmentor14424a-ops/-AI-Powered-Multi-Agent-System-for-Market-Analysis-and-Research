@@ -27,6 +27,8 @@ _PLACEHOLDER_SECRETS = {
 def _normalize_database_url(raw: str | None) -> str:
     url = (raw or "").strip()
     if not url:
+        if _is_production():
+            raise RuntimeError("Production requires an explicit DATABASE_URL.")
         return "postgresql+psycopg://postgres:postgres@localhost:5432/stockpilot"
     if url.startswith("postgres://"):
         return "postgresql+psycopg://" + url[len("postgres://") :]
@@ -35,11 +37,39 @@ def _normalize_database_url(raw: str | None) -> str:
     return url
 
 
+def _is_production() -> bool:
+    # Either service-level environment flag must activate production safeguards.
+    environments = {
+        (os.getenv("APP_ENV") or "").strip().lower(),
+        (os.getenv("NODE_ENV") or "").strip().lower(),
+    }
+    return bool(environments & {"production", "prod"})
+
+
 def _resolve_jwt_secret() -> str:
     configured = os.getenv("JWT_SECRET_KEY", "").strip()
-    if len(configured) >= 16 and configured not in _PLACEHOLDER_SECRETS:
+    valid = configured not in _PLACEHOLDER_SECRETS
+
+    if _is_production():
+        if len(configured) < 32 or not valid:
+            raise RuntimeError(
+                "Production requires JWT_SECRET_KEY to be a stable, non-placeholder "
+                "secret containing at least 32 characters."
+            )
+        return configured
+
+    if len(configured) >= 16 and valid:
         return configured
     return _RUNTIME_JWT_FALLBACK
+
+
+def _resolve_cookie_secure() -> bool:
+    configured = os.getenv("COOKIE_SECURE")
+    if _is_production():
+        if configured is not None and configured.strip().lower() not in {"true", "1", "yes", "on"}:
+            raise RuntimeError("COOKIE_SECURE must be true in production.")
+        return True
+    return (configured or "false").strip().lower() in {"true", "1", "yes", "on"}
 
 
 @dataclass(frozen=True)
@@ -64,7 +94,7 @@ class Settings:
         default_factory=lambda: int(os.getenv("STOCKPILOT_AGENT_TIMEOUT_MS", "25000"))
     )
     cookie_secure: bool = field(
-        default_factory=lambda: os.getenv("COOKIE_SECURE", "false").lower() == "true"
+        default_factory=_resolve_cookie_secure
     )
     allowed_origins: list[str] = field(
         default_factory=lambda: [
